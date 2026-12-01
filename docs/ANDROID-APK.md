@@ -8,7 +8,7 @@ DriveMate는 Expo 57 / React Native 0.86.3 소스로 Android 앱과 웹 화면�
 
 | 항목                 | 설정                                                |
 | -------------------- | --------------------------------------------------- |
-| 앱 ID / 버전         | `com.cloudprojectmobility.drivemate` / `1.0.0`      |
+| 앱 ID / 버전         | `com.cloudprojectmobility.drivemate` / `1.0.2` (versionCode 3) |
 | 최소 Android         | API 24 / Android 7.0                                |
 | compile / target SDK | API 36                                              |
 | 포함 ABI             | `arm64-v8a`, `x86_64`                               |

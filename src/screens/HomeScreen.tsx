@@ -55,26 +55,6 @@ export default function HomeScreen() {
   }
   return (
     <Screen>
-      {native && !session && (
-        <Card style={{ gap: 12 }}>
-          <Text accessibilityRole="header" style={s.sectionTitle}>
-            로그인하고 내 차를 연결하세요
-          </Text>
-          <Text style={shared.muted}>차량 정보를 저장하고 가격 분석과 AI 상담을 이용해요.</Text>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Button title="로그인" onPress={() => router.push('/settings?mode=login')} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button
-                title="회원가입"
-                variant="secondary"
-                onPress={() => router.push('/settings?mode=register')}
-              />
-            </View>
-          </View>
-        </Card>
-      )}
       {!vehicle ? (
         <Card style={s.empty}>
           <Text accessibilityRole="header" style={s.heading}>
@@ -86,7 +66,7 @@ export default function HomeScreen() {
       ) : (
         <Card style={[s.home, native && s.nativeHome]}>
           <View style={native && s.nativeVehicle}>
-            <VehiclePicker />
+            <VehiclePicker featured={native} />
           </View>
           {native && (
             <View style={s.shortcuts}>
@@ -105,7 +85,9 @@ export default function HomeScreen() {
                   style={s.shortcut}
                   android_ripple={{ color: '#2452E514' }}
                 >
-                  <Icon name={item.icon} size={23} color={C.primary} />
+                  <View style={s.shortcutIcon}>
+                    <Icon name={item.icon} size={20} color={C.primary} />
+                  </View>
                   <Text style={s.shortcutLabel}>{item.label}</Text>
                 </Pressable>
               ))}
@@ -265,14 +247,13 @@ const s = StyleSheet.create({
   nativeVehicle: {
     padding: 18,
     borderRadius: 20,
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.line,
+    backgroundColor: '#182F68',
   },
-  shortcuts: { flexDirection: 'row', gap: 10 },
+  shortcuts: { flexDirection: 'row', gap: 8 },
+  shortcutIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
   shortcut: {
     flex: 1,
-    minHeight: 80,
+    minHeight: 78,
     padding: 10,
     gap: 8,
     alignItems: 'center',

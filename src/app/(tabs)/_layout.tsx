@@ -54,7 +54,24 @@ export default function TabLayout() {
                 ))}
               </View>
             )}
-            {state.onboarded && (
+            {native && state.onboarded && !session ? (
+              <View style={s.authLinks}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.navigate('/settings?mode=register')}
+                  style={s.account}
+                >
+                  <Text style={s.accountText}>회원가입</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.navigate('/settings?mode=login')}
+                  style={[s.account, s.loginButton]}
+                >
+                  <Text style={s.loginText}>로그인</Text>
+                </Pressable>
+              </View>
+            ) : state.onboarded && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={session ? '계정 및 설정' : '로그인 및 설정'}
@@ -165,4 +182,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
   },
   accountText: { color: C.ink, fontSize: 14 },
+  authLinks: { flexDirection: 'row', alignItems: 'center' },
+  loginButton: { backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 16 },
+  loginText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 });

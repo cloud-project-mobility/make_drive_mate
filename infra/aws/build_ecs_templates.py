@@ -1,6 +1,7 @@
 """Generate separate ECS templates without changing the retained database stack."""
 import argparse
 import json
+from static_web import add_origin
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -175,12 +176,12 @@ def service():
     release_arn = sub("arn:${AWS::Partition}:s3:::${DataBucket}/${ReleaseKey}")
     resources["ApiTaskRole"] = role([statement(["s3:GetObject"], [
         release_arn, sub("arn:${AWS::Partition}:s3:::${DataBucket}/${RagPointerKey}"),
-        sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/latest.json")]),
+        sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/latest.json"),
+        sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/daily/state.json")]),
         {**statement(["s3:ListBucket"], sub("arn:${AWS::Partition}:s3:::${DataBucket}")),
-         "Condition": {"StringEquals": {"s3:prefix": "data/cycles/latest.json"}}}],
+         "Condition": {"StringEquals": {"s3:prefix": ["data/cycles/latest.json", "data/cycles/daily/state.json"]}}}],
         "API reads approved artifacts and aggregate report only; cannot write datasets or consume jobs")
     resources["CycleTaskRole"] = role([
-        statement(["s3:GetObject"], release_arn),
         statement(["s3:GetObject", "s3:PutObject"], sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/*")),
         {**statement(["s3:ListBucket"], sub("arn:${AWS::Partition}:s3:::${DataBucket}")),
          "Condition": {"StringLike": {"s3:prefix": "data/cycles/*"}}},
@@ -211,7 +212,7 @@ def service():
     nginx["MountPoints"] = [{"SourceVolume": "web", "ContainerPath": "/srv/drivemate-web", "ReadOnly": True},
                             {"SourceVolume": "nginx-tmp", "ContainerPath": "/tmp"}]
     resources["ApiTask"] = task_definition("api", "ExecutionRole", "ApiTaskRole", [api, nginx], ["runtime", "web", "api-tmp", "nginx-tmp"])
-    cycle = container("cycle", {**shared_env, "DRIVEMATE_CYCLE_QUEUE_URL": ref("RefreshQueueUrl"),
+    cycle = container("cycle", {"AWS_REGION": ref("AWS::Region"), "DRIVEMATE_CYCLE_QUEUE_URL": ref("RefreshQueueUrl"),
         "DRIVEMATE_DATA_BUCKET": ref("DataBucket")}, [secret("ONBID_SERVICE_KEY")])
     cycle["MountPoints"] = [{"SourceVolume": "runtime", "ContainerPath": "/opt/drivemate/runtime"},
                             {"SourceVolume": "cycle-tmp", "ContainerPath": "/tmp"}]
@@ -274,7 +275,7 @@ def service():
         "LoadBalancerArn": output(ref("LoadBalancer"), "Private application load balancer"),
         "DistributionId": output(ref("Distribution"), "CloudFront distribution"),
         "WebUrl": output(sub("https://${Distribution.DomainName}"), "Application HTTPS address")}
-    return data
+    return add_origin(data)
 
 
 def main():

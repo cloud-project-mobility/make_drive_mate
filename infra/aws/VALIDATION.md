@@ -1,5 +1,8 @@
 # Deployment validation
 
+The ECS schedule observations below describe a previous deployment. The current checkout declares a daily queue producer and a queue-aware dawn launcher. See [daily operations and verification](ECS-CYCLE-SCHEDULE.md) for the migration and local evidence.
+
+
 Checkpoint: **November 4, 2026, ECS API revision 2 and Nginx healthy; CloudFront deployed; service stack UPDATE_COMPLETE**. The full public HTTPS/WSS smoke passed at `https://d2a3l7qimjk3ir.cloudfront.net`. Temporary EC2, its old CloudFront distribution and VPC origin are deleted. Historical baseline and final ECS results are distinguished below.
 
 ## Final ECS public route

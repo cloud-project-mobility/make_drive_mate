@@ -181,7 +181,7 @@ test('same-name selected places retain coordinates, route provenance, backup com
   const savedRouteUrl = `/route?id=${encodeURIComponent(saved.id)}`;
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   await page.getByRole('button', { name: '계정 및 설정', exact: true }).click();
-  await page.getByRole('button', { name: '계정별 서버 백업', exact: true }).click();
+  await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await page.getByRole('button', { name: '현재 기기 데이터를 서버에 저장', exact: true }).click();
   await page.getByRole('button', { name: '서버에 저장 확정', exact: true }).click();
@@ -217,11 +217,19 @@ test('a late route calculation never overwrites a newer manual driving time', as
   const ready = new Promise<void>((resolve) => {
     reached = resolve;
   });
+  let finish!: () => void;
+  const settled = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
   await page.route('**/api/v1/routes', async (route) => {
     const response = await route.fetch();
     reached();
     await gate;
-    await route.fulfill({ response });
+    try {
+      await route.fulfill({ response });
+    } finally {
+      finish();
+    }
   });
   try {
     await page.getByRole('button', { name: '서버 경로 시간 적용', exact: true }).click();
@@ -230,9 +238,14 @@ test('a late route calculation never overwrites a newer manual driving time', as
   } finally {
     release();
   }
+  await settled;
   await expect(
-    page.getByText('검색 중 계획이 변경됐어요. 현재 정보로 다시 계산해 주세요.', { exact: true }),
+    page.getByText('직접 예상한 시간이에요. 실시간 교통은 반영하지 않아요.', { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/예시 경로 · .* km · .*분/)).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: '서버 경로 시간 적용', exact: true }),
+  ).toBeEnabled();
   await expect(page.getByRole('textbox', { name: '예상 운전 시간 (분)', exact: true })).toHaveValue(
     '23',
   );

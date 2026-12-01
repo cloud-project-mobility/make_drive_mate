@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useBackend } from '../state/BackendProvider';
 import { BackendError } from './backend';
+import { useLocationRelayCapability } from './useLocationRelayCapability';
 import { watchForegroundPosition } from './locationWatcher';
 import {
   LOCATION_TTL_MS,
@@ -17,6 +18,7 @@ type Status = 'disconnected' | 'connecting' | 'connected' | 'offline';
 
 export function useLiveLocation() {
   const { client, session, isCurrentClient } = useBackend();
+  const { status: capability, retry, markUnavailable } = useLocationRelayCapability();
   const [status, setStatus] = useState<Status>('disconnected');
   const [sharing, setSharing] = useState(false);
   const [ownPosition, setOwnPosition] = useState<LivePosition | null>(null);
@@ -128,6 +130,7 @@ export function useLiveLocation() {
   }, [disconnect]);
 
   const connect = useCallback(async () => {
+    if (capability !== 'enabled') return;
     if (!session || !isCurrentClient(client)) {
       setNotice('서버에 로그인한 뒤 같은 계정의 기기를 연결해 주세요.');
       return;
@@ -204,7 +207,12 @@ export function useLiveLocation() {
           disconnect('위치 서버에 연결하지 못했어요. 서버와 HTTPS 연결을 확인해 주세요.');
       };
     } catch (error) {
-      if (mounted.current && generation.current === current)
+      if (mounted.current && generation.current === current) {
+        if (error instanceof BackendError && error.code === 'location_relay_unavailable') {
+          disconnect();
+          markUnavailable();
+          return;
+        }
         disconnect(
           error instanceof BackendError && error.status === 401
             ? '로그인 세션을 확인한 뒤 다시 연결해 주세요.'
@@ -212,8 +220,9 @@ export function useLiveLocation() {
               ? '이 웹 주소에서는 위치 연결이 허용되지 않아요. 배포된 앱 주소를 확인해 주세요.'
               : '위치 연결을 시작하지 못했어요. 로그인·같은 웹 주소·서버 설정을 확인해 주세요.',
         );
+      }
     }
-  }, [client, session, isCurrentClient, disconnect]);
+  }, [client, session, isCurrentClient, disconnect, capability, markUnavailable]);
 
   const startSharing = useCallback(async () => {
     if (
@@ -299,6 +308,8 @@ export function useLiveLocation() {
 
   return {
     status,
+    capability,
+    retry,
     sharing,
     ownPosition,
     peerPositions,

@@ -31,7 +31,12 @@ export default function VehicleScreen() {
   const [name, setName] = useState(existing?.name ?? '');
   const [model, setModel] = useState(existing?.model ?? '');
   const [catalogId, setCatalogId] = useState(existing?.catalogId);
-  const [year, setYear] = useState(existing?.model.match(/\b(?:19|20)\d{2}\b/)?.[0] ?? '');
+  const [year, setYear] = useState(
+    existing?.modelYear?.toString() ?? existing?.model.match(/\b(?:19|20)\d{2}\b/)?.[0] ?? '',
+  );
+  const [manufacturer, setManufacturer] = useState(existing?.manufacturer ?? '');
+  const [modelName, setModelName] = useState(existing?.modelName ?? '');
+  const [fuel, setFuel] = useState(existing?.fuel ?? '');
   const [km, setKm] = useState(existing?.odometerKm.toString() ?? '');
   const [type, setType] = useState<Powertrain>(existing?.powertrain ?? 'ICE');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -50,6 +55,9 @@ export default function VehicleScreen() {
   const disabled = locked || busy;
   function selectCatalog(entry: VehicleCatalogEntry) {
     setCatalogId(entry.id);
+    setManufacturer(entry.manufacturer);
+    setModelName(entry.model);
+    if (entry.id !== catalogId) setFuel('');
     if (!name.trim()) setName(`나의 ${entry.model}`);
     if (!entry.powertrains.includes(type)) setType(entry.powertrains[0]);
     if (Number(year) < entry.yearFrom || (entry.yearTo !== null && Number(year) > entry.yearTo))
@@ -78,6 +86,8 @@ export default function VehicleScreen() {
         (selected.yearTo !== null && Number(year) > selected.yearTo))
     )
       next.year = `${selected.yearFrom}${selected.yearTo === null ? '년 이후' : `–${selected.yearTo}년 중`} 차량등록증의 연식을 입력해 주세요.`;
+    if (year && (!/^\d{4}$/.test(year) || Number(year) < 1886 || Number(year) > 2100))
+      next.year = '연식은 1886~2100년의 네 자리 연도로 입력해 주세요.';
     if (!n.ok) next.km = n.error;
     setErrors(next);
     if (Object.keys(next).length || !n.ok) return;
@@ -88,6 +98,14 @@ export default function VehicleScreen() {
       odometerKm: n.value,
       powertrain: type,
       ...(catalogId ? { catalogId } : {}),
+      ...((selected?.manufacturer ?? manufacturer.trim())
+        ? { manufacturer: selected?.manufacturer ?? manufacturer.trim() }
+        : {}),
+      ...((selected?.model ?? modelName.trim())
+        ? { modelName: selected?.model ?? modelName.trim() }
+        : {}),
+      ...(year ? { modelYear: Number(year) } : {}),
+      ...(fuel.trim() ? { fuel: fuel.trim() } : {}),
     };
     const action: AppAction = { type: existing ? 'UPDATE_VEHICLE' : 'ADD_VEHICLE', vehicle };
     busyRef.current = true;
@@ -295,13 +313,62 @@ export default function VehicleScreen() {
           <Field
             label="제조사 · 모델 · 연식"
             value={model}
-            onChangeText={setModel}
+            onChangeText={(value) => {
+              setModel(value);
+              setManufacturer('');
+              setModelName('');
+              setYear('');
+              setFuel('');
+            }}
             placeholder="예: 현대 아반떼 2023"
             maxLength={80}
             error={errors.model}
             editable={!disabled}
           />
         )}
+        <SettingsDisclosure
+          title="분석에 사용할 차량 세부 정보"
+          description="차량등록증 등에서 확인한 값만 입력해 주세요."
+        >
+          {!selected && (
+            <>
+              <Field
+                label="제조사 (선택)"
+                value={manufacturer}
+                onChangeText={setManufacturer}
+                maxLength={60}
+                editable={!disabled}
+              />
+              <Field
+                label="모델명 (선택)"
+                value={modelName}
+                onChangeText={setModelName}
+                maxLength={100}
+                editable={!disabled}
+              />
+              <Field
+                label="차량 연식 (년, 선택)"
+                value={year}
+                onChangeText={setYear}
+                maxLength={4}
+                keyboardType="number-pad"
+                error={errors.year}
+                editable={!disabled}
+              />
+            </>
+          )}
+          <Field
+            label="등록 연료 (선택)"
+            value={fuel}
+            onChangeText={setFuel}
+            maxLength={60}
+            editable={!disabled}
+            placeholder="예: 휘발유"
+          />
+          <Text style={shared.muted}>
+            연식으로 차령을 추정해요. 최초등록일과 사고 이력은 확인한 값으로 간주하지 않아요.
+          </Text>
+        </SettingsDisclosure>
         <Field
           label="현재 누적 주행거리 (km)"
           value={km}

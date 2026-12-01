@@ -119,6 +119,8 @@ function providerHarness(
   const module = { exports: {} as { BackendProvider: (props: { children: null }) => Scope } };
   const requireModule = (name: string) => {
     if (name === 'react') return { __esModule: true, default: hooks, ...hooks };
+    if (name === './AppProvider')
+      return { useApp: () => ({ selectAccountGarage: async () => undefined }) };
     if (name === 'react-native') return { Platform: { OS: surface.platform } };
     if (name === '@react-native-async-storage/async-storage')
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };

@@ -22,7 +22,7 @@ export function VehiclePicker() {
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="차량 선택"
+            accessibilityLabel={`${vehicle.name} · 차량 선택`}
             accessibilityState={{ expanded }}
             aria-expanded={expanded}
             onPress={() => setExpanded(!expanded)}

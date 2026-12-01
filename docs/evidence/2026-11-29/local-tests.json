@@ -1,0 +1,44 @@
+{
+  "source_revision": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+  "environment": {
+    "java": "17.0.21.1",
+    "node": "24.22.3",
+    "python": "3.12.16",
+    "chromium": "148.0.7778.178",
+    "playwright": "1.64.1",
+    "system": "Linux x86_64"
+  },
+  "spring": 100,
+  "python": {
+    "ml_rag": 88,
+    "aws": 85,
+    "finops": 19,
+    "container": 12,
+    "study": 3
+  },
+  "expo_install_check": true,
+  "node_domain": 125,
+  "typescript_and_eslint": true,
+  "workflow_contracts": 4,
+  "desktop_chromium": {
+    "entry": "/_expo/static/js/web/entry-b69c65029b25a1b63a6b19f73a91e9e5.js",
+    "entry_sha256": "7c0a442dd74199b0b3d4ca69fdd7be082d5a3ab1d521c78fdf43c2e7aa815fca",
+    "passed_on_final": 71,
+    "paid_quota_template_fallback_exercised": true,
+    "final_zero_row_count_rendering_exercised": true
+  },
+  "mobile_chromium": {
+    "entry": "/_expo/static/js/web/entry-b69c65029b25a1b63a6b19f73a91e9e5.js",
+    "entry_sha256": "7c0a442dd74199b0b3d4ca69fdd7be082d5a3ab1d521c78fdf43c2e7aa815fca",
+    "passed_on_final": 71,
+    "paid_quota_template_fallback_exercised": true,
+    "final_zero_row_count_rendering_exercised": true
+  },
+  "a11y": {
+    "see": "accessibility.json"
+  },
+  "historical_ci_on_baseline_only": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/45563298780",
+  "maven_verify_tests": 99,
+  "identical_packaged_classes_and_resources": 82,
+  "python_total": 207
+}

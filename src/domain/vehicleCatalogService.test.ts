@@ -148,3 +148,28 @@ test('registration helpers preserve backend authentication failures and leave lo
   );
   assert.equal(JSON.stringify(vehicle), before);
 });
+
+test('user-confirmed manufacturer, model, approximate year and fuel round-trip without inferring missing fields', async () => {
+  const detailed = {
+    ...vehicle,
+    manufacturer: '현대',
+    modelName: '아반떼',
+    modelYear: 2023,
+    fuel: '휘발유',
+  };
+  const saved = await saveRegisteredVehicle(mockClient({ vehicle: detailed }).client, detailed);
+  assert.deepEqual(saved, detailed);
+  assert.deepEqual(
+    await listRegisteredVehicles(
+      mockClient({ vehicles: [vehicle, detailed].map((v, i) => ({ ...v, id: String(i) })) }).client,
+    ),
+    [
+      { ...vehicle, id: '0' },
+      { ...detailed, id: '1' },
+    ],
+  );
+  assert.equal(
+    (await listRegisteredVehicles(mockClient({ vehicles: [vehicle] }).client))[0].fuel,
+    undefined,
+  );
+});

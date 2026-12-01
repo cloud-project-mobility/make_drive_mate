@@ -4,7 +4,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     PATH=/opt/drivemate/venv/bin:$PATH \
     AWS_EC2_METADATA_DISABLED=true \
-    OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openjdk-17-jre-headless python3 python3-venv nginx ca-certificates curl libgomp1 libpcre2-8-0 \

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, C, Card, Icon, Screen, shared } from '../components/ui';
 import { VehiclePicker } from '../components/VehiclePicker';
@@ -14,6 +14,7 @@ import { useNow } from './useNow';
 const money = (won: number) => Math.round(won / 10_000).toLocaleString('ko-KR');
 
 export default function HomeScreen() {
+  const native = Platform.OS !== 'web';
   const { state } = useApp();
   const { session } = useBackend();
   const [question, setQuestion] = useState('');
@@ -54,6 +55,26 @@ export default function HomeScreen() {
   }
   return (
     <Screen>
+      {native && !session && (
+        <Card style={{ gap: 12 }}>
+          <Text accessibilityRole="header" style={s.sectionTitle}>
+            로그인하고 내 차를 연결하세요
+          </Text>
+          <Text style={shared.muted}>차량 정보를 저장하고 가격 분석과 AI 상담을 이용해요.</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button title="로그인" onPress={() => router.push('/settings?mode=login')} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="회원가입"
+                variant="secondary"
+                onPress={() => router.push('/settings?mode=register')}
+              />
+            </View>
+          </View>
+        </Card>
+      )}
       {!vehicle ? (
         <Card style={s.empty}>
           <Text accessibilityRole="header" style={s.heading}>
@@ -63,9 +84,34 @@ export default function HomeScreen() {
           <Button title="내 차 등록" icon="plus" onPress={() => router.push('/vehicle')} />
         </Card>
       ) : (
-        <Card style={s.home}>
-          <VehiclePicker />
-          <View style={s.valuation} testID="home-auction-summary">
+        <Card style={[s.home, native && s.nativeHome]}>
+          <View style={native && s.nativeVehicle}>
+            <VehiclePicker />
+          </View>
+          {native && (
+            <View style={s.shortcuts}>
+              {(
+                [
+                  { label: '이동 계획', icon: 'navigation', path: '/plan' },
+                  { label: '유지비 비교', icon: 'bar-chart-2', path: '/analysis' },
+                  { label: '차량 관리', icon: 'truck', path: '/garage' },
+                ] as const
+              ).map((item) => (
+                <Pressable
+                  key={item.path}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  onPress={() => router.push(item.path)}
+                  style={s.shortcut}
+                  android_ripple={{ color: '#2452E514' }}
+                >
+                  <Icon name={item.icon} size={23} color={C.primary} />
+                  <Text style={s.shortcutLabel}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <View style={[s.valuation, native && s.nativeValuation]} testID="home-auction-summary">
             <View style={s.priceCopy}>
               <View style={s.titleRow}>
                 <Text style={s.sectionTitle}>공매 참고 가격</Text>
@@ -81,6 +127,9 @@ export default function HomeScreen() {
                     참고 범위 {money(evidence.interval_low_krw!)} ~{' '}
                     {money(evidence.interval_high_krw!)}만원
                   </Text>
+                  {evidence.data_as_of && (
+                    <Text style={s.caption}>모델 자료 기준 {evidence.data_as_of}</Text>
+                  )}
                   <Text style={s.caption}>
                     같은 모델 학습 자료 {evidence.training_same_model_count.toLocaleString('ko-KR')}
                     건 · 소비자 시세와 달라요
@@ -129,25 +178,20 @@ export default function HomeScreen() {
                 ))}
               </View>
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="공매 가격 비교"
-              onPress={() => ask()}
-              style={s.priceLink}
-            >
+            <Pressable accessibilityRole="button" onPress={() => ask()} style={s.priceLink}>
               <Text style={s.linkText}>{supported ? '비교 내용 보기' : '공매 가격 분석하기'}</Text>
               <Icon name="chevron-right" size={17} color={C.primary} />
             </Pressable>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={nextPlan ? '다음 이동 계획 보기' : '새 이동 계획'}
+            accessibilityHint={nextPlan ? '다음 이동 계획 보기' : '새 이동 계획'}
             onPress={() =>
               nextPlan
                 ? router.push({ pathname: '/route', params: { id: nextPlan.id } })
                 : router.push('/plan')
             }
-            style={s.row}
+            style={[s.row, native && s.nativeRow]}
           >
             <View style={s.rowIcon}>
               <Icon name="calendar" size={19} color={C.primary} />
@@ -167,9 +211,9 @@ export default function HomeScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="차량 점검 기록 보기"
+            accessibilityHint="차량 점검 기록 보기"
             onPress={() => router.push('/maintenance')}
-            style={s.row}
+            style={[s.row, native && s.nativeRow]}
           >
             <View style={[s.rowIcon, { backgroundColor: '#FFF4E9' }]}>
               <Icon name="tool" size={19} color="#8A5A2B" />
@@ -189,7 +233,7 @@ export default function HomeScreen() {
             </View>
             <Icon name="chevron-right" size={17} color={C.muted} />
           </Pressable>
-          <View style={s.composer}>
+          <View style={[s.composer, native && s.nativeComposer]}>
             <Icon name="message-circle" size={19} color={C.muted} />
             <TextInput
               accessibilityLabel="AI에게 물어볼 질문"
@@ -199,6 +243,7 @@ export default function HomeScreen() {
               onChangeText={setQuestion}
               maxLength={1000}
               onSubmitEditing={() => ask()}
+              returnKeyType="go"
               style={s.input}
             />
             <Pressable
@@ -216,6 +261,46 @@ export default function HomeScreen() {
   );
 }
 const s = StyleSheet.create({
+  nativeHome: { padding: 0, borderWidth: 0, backgroundColor: 'transparent', gap: 16 },
+  nativeVehicle: {
+    padding: 18,
+    borderRadius: 20,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  shortcuts: { flexDirection: 'row', gap: 10 },
+  shortcut: {
+    flex: 1,
+    minHeight: 80,
+    padding: 10,
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.line,
+    overflow: 'hidden',
+  },
+  shortcutLabel: { fontSize: 13, fontWeight: '600', color: C.ink, textAlign: 'center' },
+  nativeValuation: {
+    padding: 18,
+    borderRadius: 18,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  nativeRow: {
+    padding: 16,
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.line,
+    flexWrap: 'nowrap',
+    gap: 10,
+  },
+  nativeComposer: { backgroundColor: C.surface, borderRadius: 16 },
   home: { gap: 24 },
   heading: { fontSize: 24, lineHeight: 32, fontWeight: '700', color: C.ink },
   empty: { gap: 20, paddingVertical: 32 },

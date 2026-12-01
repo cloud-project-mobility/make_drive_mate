@@ -77,6 +77,25 @@ class DocumentRagTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rag.validate_index(index)
 
+    def test_changed_chunks_resume_without_reembedding_completed_batches(self):
+        chunks = [{"document_title": "fixture", "location": str(i), "quote": "본문"} for i in range(33)]
+        vector = [1.] + [0.] * (rag.DIMENSIONS - 1)
+        def measured(texts, _key):
+            return [vector] * len(texts), {"embedding_input_tokens": len(texts)}
+        with tempfile.TemporaryDirectory() as root:
+            cache = Path(root)
+            with patch.object(rag, "embed", side_effect=[measured(chunks[:32], ""), RuntimeError("interrupted")]):
+                with self.assertRaises(RuntimeError):
+                    rag.cached_embeddings({"chunks": chunks}, cache, "fixture")
+            with patch.object(rag, "embed", side_effect=measured) as provider:
+                _, usage = rag.cached_embeddings({"chunks": chunks}, cache, "fixture")
+                self.assertEqual((usage["embedded_chunks"], usage["reused_chunks"]), (1, 32))
+                self.assertEqual(provider.call_count, 1)
+                revised = [chunks[1], dict(chunks[1], quote="수정"), chunks[1]]
+                active, usage = rag.cached_embeddings({"chunks": revised}, cache, "fixture")
+                self.assertEqual(len(active), 3)
+                self.assertEqual((usage["embedded_chunks"], usage["reused_chunks"]), (1, 2))
+
     def test_unanswerable_retrieval_does_not_call_llm(self):
         with patch.object(rag, "embed", return_value=([[1.] * 1536], {})), \
              patch.object(rag, "retrieve", return_value=([], {"evidence_gate_passed": False})), \

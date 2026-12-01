@@ -2,9 +2,9 @@
 
 확인일: 2026-11-25 (Asia/Seoul).
 
-- 최초 작업 폴더 `/home/hyuksu/projects/drivemate_hyundai_developers`는 비어 있었고 Git 저장소가 아니었습니다. 제공 ZIP과 설정 파일도 이 폴더에는 없었습니다.
+- 최초 실험 폴더는 비어 있었고 Git 저장소가 아니었습니다. 제공 ZIP과 설정 파일도 이 폴더에는 없었습니다.
 - WSL은 접근 가능했습니다. 기본 격리 환경의 WSL 접근 오류 후 허용된 실행으로 Ubuntu에서 파일·실행 환경을 확인했습니다.
-- DriveMate 실제 폴더: `/home/hyuksu/projects/cloud-project-mobility-20261104-Af613H/make_drive_mate`.
+- 참조한 DriveMate 저장소는 `cloud-project-mobility/make_drive_mate`입니다.
 - 사용자 요청으로 `origin/main`을 `fcad7a6`에서 `dde036b`로 fast-forward pull했습니다. 새 커밋 9개, 기존 수정/미추적 파일 15개는 전후 SHA-256 비교로 보존을 확인했습니다. 처음 pull은 전역 rebase 기본 설정 때문에 거절됐고 이번 명령에만 `--no-rebase --ff-only`를 적용했습니다. 사용자 Git 설정은 변경하지 않았습니다.
 - 로컬 웹 주소 `http://127.0.0.1:8081`, Spring API `http://127.0.0.1:18085`. 확인 당시 WSL에서 두 포트 모두 서비스가 실행 중이지 않았습니다. 카카오 검증 시에는 별도의 임시 루프백 포트에서 Spring을 실행하고 종료했습니다.
 - 같은 상위 폴더의 `hyundai_devloper_api_experiments`에서 추적된 파일 40개를 새 프로젝트로 복사했습니다. 참조 커밋 `9949aa1ea49d00690135defd8baa0e6d280b6096`.

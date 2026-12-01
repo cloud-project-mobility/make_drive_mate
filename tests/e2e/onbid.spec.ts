@@ -112,7 +112,7 @@ async function login(page: Page, destination: 'analysis' | 'documents' = 'analys
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '로컬 테스트 계정 만들기', exact: true }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '참고 자료', exact: true }).click();
+  await page.getByRole('button', { name: /^참고 자료(?:\s|$)/ }).click();
   await page
     .getByRole('button', {
       name: destination === 'analysis' ? '가격 분석 상세' : '프로젝트 자료',
@@ -128,9 +128,22 @@ test('analytics shows whole-test and supported-subset errors together and clears
     expect(route.request().headers().authorization).toMatch(/^Bearer /);
     await route.fulfill({ json: analytics });
   });
+  await page.route('**/api/v1/analytics/freshness', (route) =>
+    route.fulfill({
+      json: {
+        source_from: '2026-11-01',
+        source_through: '2026-11-22',
+        published_at: '2026-11-23T03:10:00+09:00',
+        data_version: 'a'.repeat(64),
+        clean_count: 0,
+        overdue: false,
+      },
+    }),
+  );
   await login(page);
   await page.getByTestId('load-onbid-analytics').click();
   await expect(page.getByText('모델별 검증 오차', { exact: true })).toBeVisible();
+  await expect(page.getByText(/확인된 국산 승용차\s*0건/)).toBeVisible();
   await expect(page.getByText('240만원', { exact: true })).toBeVisible();
   await expect(page.getByText('130만원', { exact: true })).toBeVisible();
   for (const width of [360, 1440]) {
@@ -199,6 +212,146 @@ test('auction analysis preserves won units and explicitly avoids paid LLM calls'
   await expect(page.getByTestId('onbid-result')).toContainText('합성 테스트 근거');
   await page.setViewportSize({ width: 360, height: 1000 });
   await expectNoHorizontalOverflow(page);
+});
+
+test('unconfigured model offers a local holding comparison using only previously entered values', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByRole('button', { name: '공매 차량 분석 열기', exact: true }).click();
+  await page.getByLabel('공매 분석 차종', { exact: true }).fill('쏘나타');
+  await page.getByLabel('공매 분석 연식', { exact: true }).fill('2018');
+  await page.getByLabel('공매 분석 월 주행거리 (km)', { exact: true }).fill('700');
+  const calls: string[] = [];
+  page.on('request', (request) => {
+    if (/\/api\/v1\/(?:valuation|assistant)\//.test(request.url())) calls.push(request.url());
+  });
+  const response = page.waitForResponse((response) =>
+    response.url().endsWith('/api/v1/valuation/simulations'),
+  );
+  await page.getByRole('button', { name: '학습 모델로 비교', exact: true }).click();
+  const unavailable = await response;
+  expect(unavailable.status()).toBe(503);
+  expect((await unavailable.json()).error.code).toBe('model_unavailable');
+  expect(unavailable.request().postDataJSON().use_llm).toBe(false);
+  await expect(page.getByText('분석을 완료하지 못했어요', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('onbid-result')).toHaveCount(0);
+  await expect(page.getByTestId('manual-holding-result')).toHaveCount(0);
+  await page.getByRole('button', { name: '직접 입력한 유지비 비교', exact: true }).click();
+  await expect(page.getByLabel('직접 입력 월 예상 주행거리 (km)', { exact: true })).toHaveValue(
+    '700',
+  );
+  const upkeep = page.getByLabel('직접 입력 월 유지비 (만원)', { exact: true });
+  await expect(upkeep).toHaveValue('');
+  await upkeep.fill('14');
+  await page.getByRole('button', { name: '보유 기간별 유지비 계산', exact: true }).click();
+  await expect(page.getByTestId('manual-holding-result')).toContainText('누적 유지비 1,680,000원');
+  await expect(page.getByTestId('onbid-result')).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+});
+
+test('a paid-only quota preserves price and shows template evidence', async ({ page }) => {
+  const requests: boolean[] = [];
+  await page.route('**/api/v1/valuation/simulations', async (route) => {
+    const paid = route.request().postDataJSON().use_llm;
+    requests.push(paid);
+    if (paid) {
+      await route.fulfill({
+        status: 429,
+        json: { error: { code: 'rate_limited', scope: 'paid_api', message: '유료 호출 한도' } },
+      });
+    } else {
+      await route.fulfill({ json: auction });
+    }
+  });
+  await login(page);
+  await page.getByRole('button', { name: '공매 차량 분석 열기', exact: true }).click();
+  await page.getByRole('textbox', { name: '공매 분석 차종', exact: true }).fill('쏘나타');
+  await page.getByRole('textbox', { name: '공매 분석 연식', exact: true }).fill('2018');
+  await page.getByRole('button', { name: 'GPT 근거 설명과 함께 비교', exact: true }).click();
+  const result = page.getByTestId('onbid-result');
+  await expect(result).toContainText('예상 공매 낙찰가 800만원');
+  await expect(result).toContainText('GPT 설명을 사용할 수 없어 서버의 기본 근거를 표시해요.');
+  expect(requests).toEqual([true, false]);
+});
+
+test('holding conditions use won and show a conditional horizon, then clear on input change', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/valuation/simulations', async (route) => {
+    const input = route.request().postDataJSON();
+    expect(input.holding_criteria).toEqual({
+      minimum_hold_months: 6,
+      target_sale_krw: 7_000_000,
+      holding_budget_krw: 2_000_000,
+    });
+    expect(input.months).toEqual([0, 6, 12, 24]);
+    const scenarios = input.months.map((months: number) => {
+      if (months >= 12)
+        return {
+          months,
+          status: 'deferred',
+          age_years: 8 + months / 12,
+          odometer_km: 48000 + 1000 * months,
+          defer_reasons: ['outside_same_model_range:odometer_km'],
+          holding: { status: 'deferred', minimum_hold_met: true },
+        };
+      return {
+        ...auction.evidence.scenarios[0],
+        months,
+        age_years: 8 + months / 12,
+        odometer_km: 48000 + 1000 * months,
+        prediction_krw: months ? 7500000 : 8000000,
+        assumed_upkeep_krw: months * 150000,
+        depreciation_krw: months ? 500000 : 0,
+        assumed_combined_cost_krw: months ? 1400000 : 0,
+        holding: {
+          status: months ? 'conditional' : 'unmet',
+          minimum_hold_met: months >= 6,
+          target_sale_met: true,
+          holding_budget_met: true,
+          low_price_conditions_met: false,
+        },
+      };
+    });
+    await route.fulfill({
+      json: {
+        ...auction,
+        evidence: {
+          ...auction.evidence,
+          data_as_of: '2026-10-31',
+          analysis_date: '2026-11-29',
+          model_version: 'synthetic-browser',
+          scenarios,
+          holding_comparison: {
+            criteria: input.holding_criteria,
+            preference: 'longest_eligible_requested_horizon',
+            status: 'conditional',
+            months: 6,
+          },
+        },
+      },
+    });
+  });
+  await login(page);
+  await page.getByRole('button', { name: '공매 차량 분석 열기', exact: true }).click();
+  await page.getByLabel('공매 분석 차종', { exact: true }).fill('쏘나타');
+  await page.getByLabel('공매 분석 연식', { exact: true }).fill('2018');
+  await page.getByLabel('최소 보유기간 (개월, 선택)', { exact: true }).fill('6');
+  await page.getByLabel('목표 매도가 (만원, 선택)', { exact: true }).fill('700');
+  await page.getByLabel('누적 비용 한도 (만원, 선택)', { exact: true }).fill('200');
+  await page.getByRole('button', { name: '24개월 비교 추가', exact: true }).click();
+  await page.getByRole('button', { name: '학습 모델로 비교', exact: true }).click();
+  const result = page.getByTestId('onbid-result');
+  await expect(result).toContainText('가장 늦은 비교 시점은 6개월');
+  await expect(result).toContainText('추가 보유 부담 1,400,000원');
+  await expect(result).toContainText('같은 차종에서 관측한 주행거리 범위');
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNoHorizontalOverflow(page);
+  }
+  await page.getByLabel('공매 분석 월 유지비 (만원)', { exact: true }).fill('25');
+  await expect(result).toHaveCount(0);
 });
 
 test('malformed analytics never becomes a success dashboard', async ({ page }) => {

@@ -54,6 +54,11 @@ CREATE TABLE IF NOT EXISTS registered_vehicles (
   updated_at VARCHAR(40) NOT NULL,
   PRIMARY KEY (user_id, vehicle_id)
 );
+ALTER TABLE registered_vehicles ADD COLUMN IF NOT EXISTS manufacturer VARCHAR(60);
+ALTER TABLE registered_vehicles ADD COLUMN IF NOT EXISTS model_name VARCHAR(100);
+ALTER TABLE registered_vehicles ADD COLUMN IF NOT EXISTS model_year INTEGER;
+ALTER TABLE registered_vehicles ADD COLUMN IF NOT EXISTS fuel VARCHAR(60);
+
 
 CREATE TABLE IF NOT EXISTS vehicle_sample_status (
   user_id VARCHAR(36) NOT NULL,
@@ -66,3 +71,17 @@ CREATE TABLE IF NOT EXISTS vehicle_sample_status (
   FOREIGN KEY (user_id, vehicle_id) REFERENCES registered_vehicles(user_id, vehicle_id) ON DELETE CASCADE
 );
 
+
+CREATE TABLE IF NOT EXISTS paid_budget_lock (id INTEGER PRIMARY KEY);
+INSERT INTO paid_budget_lock (id) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM paid_budget_lock WHERE id=1);
+CREATE TABLE IF NOT EXISTS paid_api_calls (
+  id VARCHAR(36) PRIMARY KEY,
+  utc_day VARCHAR(10) NOT NULL,
+  subject_hash VARCHAR(64) NOT NULL,
+  feature VARCHAR(16) NOT NULL,
+  amount_microusd BIGINT NOT NULL,
+  lease_until BIGINT NOT NULL,
+  status VARCHAR(12) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS paid_api_calls_utc_idx ON paid_api_calls(utc_day);
+CREATE INDEX IF NOT EXISTS paid_api_calls_lease_idx ON paid_api_calls(lease_until);

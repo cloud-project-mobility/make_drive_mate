@@ -219,7 +219,7 @@ def rank_sources(question, chunks, ranked, *, lexical=None):
     return chosen
 
 
-def retrieve(question, identity, pointer, backend, api_key, index=None, embedder=None):
+def retrieve(question, identity, pointer, backend, api_key, index=None, embedder=None, usage=None):
     validate_pointer(pointer)
     validate_identity(identity)
     documents.secret_check(question)
@@ -268,8 +268,15 @@ def retrieve(question, identity, pointer, backend, api_key, index=None, embedder
         if not lexical:
             return empty_result("no_match", method)
         query = question + ("\n차량 입력: " + documents.canonical(identity) if identity else "")
-        embedder = embedder or (lambda value: documents.embed([value], api_key, timeout=15)[0][0])
-        vector = embedder(query)
+        if embedder is None:
+            if usage is not None:
+                usage["embedding_input_tokens"] = None  # ambiguous until a metered response arrives
+            vectors, measured = documents.embed([query], api_key, timeout=15)
+            if usage is not None:
+                usage.update(measured)
+            vector = vectors[0]
+        else:
+            vector = embedder(query)
         query_vector = documents.vector_literal(vector)
         if connection is not None:
             identifiers = [chunk["source_id"] for chunk in eligible]
@@ -289,7 +296,7 @@ def retrieve(question, identity, pointer, backend, api_key, index=None, embedder
             connection.close()
 
 
-def retrieve_for_assistant(question, identity, pointer_file, expected_sha256, backend, api_key):
+def retrieve_for_assistant(question, identity, pointer_file, expected_sha256, backend, api_key, usage=None):
     try:
         pointer = load_pointer(pointer_file, expected_sha256)
         index = None
@@ -302,7 +309,7 @@ def retrieve_for_assistant(question, identity, pointer_file, expected_sha256, ba
             if not path.is_relative_to(base):
                 raise ValueError("Public collection path leaves its directory.")
             index, _ = read_json(path, MAX_INDEX_BYTES)
-        return retrieve(question, identity, pointer, backend, api_key, index)
+        return retrieve(question, identity, pointer, backend, api_key, index, usage=usage)
     except Exception:
         # Provider, DB and filesystem details never enter answers or process logs.
         return empty_result("unavailable")

@@ -1,0 +1,22 @@
+{
+  "version": "public-aggregate-v1",
+  "tick_seconds": 300,
+  "metric_ttl_seconds": 360,
+  "max_workers": 2,
+  "jobs_per_second_per_worker": 0.05,
+  "clear_queue_seconds": 600,
+  "startup_p95_seconds": 120,
+  "worker_lifetime_seconds": 900,
+  "idle_poll_seconds": 20,
+  "daily_starts": 8,
+  "hourly_starts": 2,
+  "monthly_starts": 100,
+  "apply_forecast": false,
+  "max_prewarm_per_day": 0,
+  "min_training_days": 14,
+  "max_model_age_days": 28,
+  "api_replicas": 1,
+  "worker_vcpu": 0.25,
+  "worker_gib": 0.5,
+  "storage_gib": 20
+}

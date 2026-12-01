@@ -1,12 +1,23 @@
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { Vehicle } from '../domain/types';
 import { useApp } from '../state/AppProvider';
 import { useBackend } from '../state/BackendProvider';
 import { backendMessage } from './backend';
-import { requestAuction, type AuctionResult } from './onbidValuation';
+import { priceFallbackReason, requestAuction, type AuctionResult } from './onbidValuation';
 import {
   auctionVehicleKey,
+  auctionCacheExpiry,
+  clearAuctionCache,
   readAuctionCache,
+  reserveAuctionRevision,
+  isCurrentAuctionRevision,
   subscribeAuctionCache,
   writeAuctionCache,
   type AuctionAnalysisInput,
@@ -35,11 +46,24 @@ export function useAuctionValuation(vehicle?: Vehicle) {
     useCallback(() => (session ? readAuctionCache(client, key) : null), [client, key, session]),
     () => null,
   );
+  useEffect(() => {
+    if (!cached) return;
+    const expiresAt = auctionCacheExpiry(client, key);
+    if (expiresAt === null) return;
+    const timer = setTimeout(
+      () => {
+        if (auctionCacheExpiry(client, key) === expiresAt) clearAuctionCache(client, key);
+      },
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [cached, client, key]);
   const remember = useCallback(
-    (result: AuctionResult, input: AuctionAnalysisInput) => {
+    (result: AuctionResult, input: AuctionAnalysisInput, revision: number) => {
       if (
         !vehicle ||
         !isCurrentClient(client) ||
+        !isCurrentAuctionRevision(client, key, revision) ||
         current.current.key !== key ||
         current.current.client !== client
       )
@@ -57,15 +81,31 @@ export function useAuctionValuation(vehicle?: Vehicle) {
     if (!session || !vehicle || current.current.pending) return null;
     current.current.pending = true;
     const sequence = ++generation.current;
+    const revision = reserveAuctionRevision(client, key);
+    const latest = () =>
+      sequence === generation.current &&
+      isCurrentClient(client) &&
+      isCurrentAuctionRevision(client, key, revision);
     setRequestState({ key, client, busy: true, error: '' });
     try {
-      const result = await requestAuction(client, { ...input, use_llm: useLlm });
-      if (sequence !== generation.current || !isCurrentClient(client)) return null;
-      remember(result, input);
+      let result: AuctionResult;
+      try {
+        result = await requestAuction(client, { ...input, use_llm: useLlm });
+      } catch (error) {
+        const reason = useLlm ? priceFallbackReason(error) : null;
+        if (!reason) throw error;
+        if (!latest()) return null;
+        const modelResult = await requestAuction(client, { ...input, use_llm: false });
+        result = {
+          ...modelResult,
+          explanation: { ...modelResult.explanation, fallback_reason: reason },
+        };
+      }
+      if (!latest()) return null;
+      remember(result, input, revision);
       return result;
     } catch (cause) {
-      if (sequence === generation.current && isCurrentClient(client))
-        setRequestState({ key, client, busy: false, error: backendMessage(cause) });
+      if (latest()) setRequestState({ key, client, busy: false, error: backendMessage(cause) });
       return null;
     } finally {
       if (sequence === generation.current) {
@@ -80,6 +120,14 @@ export function useAuctionValuation(vehicle?: Vehicle) {
     error,
     analyze,
     remember,
-    clearError: () => setRequestState((previous) => ({ ...previous, error: '' })),
+    reserve: () => reserveAuctionRevision(client, key),
+    isLatest: (revision: number) => isCurrentAuctionRevision(client, key, revision),
+    forget: () => {
+      generation.current += 1;
+      reserveAuctionRevision(client, key);
+      current.current.pending = false;
+      clearAuctionCache(client, key);
+      setRequestState({ key, client, busy: false, error: '' });
+    },
   };
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Platform, View, Text, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { Button, C, Card, Icon, Notice, Screen, shared } from '../components/ui';
 import { useApp } from '../state/AppProvider';
 import { useBackend } from '../state/BackendProvider';
 
 export default function WelcomeScreen() {
+  const native = Platform.OS !== 'web';
   const { dispatch } = useApp();
   const { session } = useBackend();
   const [error, setError] = useState('');
@@ -25,14 +26,22 @@ export default function WelcomeScreen() {
   }
   return (
     <Screen>
-      <View style={s.content}>
+      <View style={[s.content, native && s.nativeContent]}>
         <View style={shared.row}>
           <Icon name="navigation" color={C.primary} size={26} />
           <Text style={s.brand}>DriveMate</Text>
         </View>
+        {native && (
+          <View style={s.nativeHero}>
+            <View style={s.carMark}>
+              <Icon name="truck" color={C.primary} size={52} />
+            </View>
+            <Text style={s.heroCaption}>차량 관리 · 보유 비용 · 이동 계획</Text>
+          </View>
+        )}
         <View style={{ gap: 10 }}>
           <Text accessibilityRole="header" style={s.title}>
-            내 차 등록부터 시작해요
+            {native ? '내 차 관리,\n손안에서 시작해요' : '내 차 등록부터 시작해요'}
           </Text>
           <Text style={shared.muted}>
             계정을 만들고 차량 정보를 등록하면 내 차 관리와 분석을 시작할 수 있어요.
@@ -45,14 +54,14 @@ export default function WelcomeScreen() {
             <Text style={shared.muted}>2 차량 등록</Text>
           </View>
           <Button
-            title={session ? '차량 등록 계속하기' : '계정 만들기'}
+            title={session ? '차량 등록 계속하기' : native ? '회원가입' : '계정 만들기'}
             icon="arrow-right"
             testID="start-account"
             onPress={startAccount}
           />
           {!session && (
             <Button
-              title="이미 계정이 있어요"
+              title={native ? '로그인' : '이미 계정이 있어요'}
               variant="secondary"
               onPress={() => router.push('/settings?onboarding=1&mode=login')}
             />
@@ -83,6 +92,25 @@ export default function WelcomeScreen() {
 }
 
 const s = StyleSheet.create({
+  nativeContent: { gap: 20, paddingVertical: 8 },
+  nativeHero: {
+    minHeight: 144,
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: C.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+  },
+  carMark: {
+    width: 88,
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.surface,
+    borderRadius: 24,
+  },
+  heroCaption: { color: C.primary, fontSize: 13, fontWeight: '600' },
   content: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 28, paddingVertical: 24 },
   brand: { color: C.ink, fontWeight: '800', fontSize: 24 },
   title: { color: C.ink, fontSize: 28, lineHeight: 38, fontWeight: '700' },

@@ -488,6 +488,9 @@ export default function BackendSettings({
                 }
               />
             )}
+            {health?.location_relay_enabled === false && (
+              <Text style={shared.muted}>이 서버에서는 기기 간 위치 공유를 지원하지 않아요.</Text>
+            )}
           </View>
         )}
       </Card>

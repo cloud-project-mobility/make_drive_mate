@@ -1,0 +1,7 @@
+{"fixture": true, "business_date": "2026-11-24", "result": "published", "clean_events": 2, "new": 2, "changed": 0, "query_start": "2026-11-17", "query_end": "2026-11-23"}
+{"fixture": true, "business_date": "2026-11-25", "result": "published", "clean_events": 2, "new": 0, "changed": 1, "query_start": "2026-11-18", "query_end": "2026-11-24"}
+{"fixture": true, "business_date": "2026-11-26", "result": "published", "clean_events": 1, "new": 0, "changed": 1, "query_start": "2026-11-19", "query_end": "2026-11-25"}
+{"fixture": true, "business_date": "2026-11-26", "result": "already_published", "clean_events": 1, "new": 0, "changed": 1, "query_start": "2026-11-19", "query_end": "2026-11-25"}
+{"fixture": true, "failed": "empty_collection", "retained_date": "2026-11-26"}
+{"fixture": true, "failed": "unconfirmed_outcome_change", "retained_date": "2026-11-26"}
+{"fixture": true, "business_date": "2026-11-27", "result": "published", "confirmed_award_cancellations": 1, "clean_events": 0}

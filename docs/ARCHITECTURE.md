@@ -20,7 +20,7 @@ flowchart LR
     RAG -->|벡터 검색| Vectors[(RDS pgvector)]
     ML -->|요청 시 설명| OpenAI[OpenAI API]
     RAG -->|질문 임베딩·선택적 설명| OpenAI
-    Timer[주간 실행 설정] --> Queue[SQS 작업 큐]
+    Timer[일일 03시 KST 요청] --> Queue[SQS 작업 큐]
     Queue --> Worker
     Worker --> Onbid[온비드 API]
     Worker --> S3[(S3 원본·정제·평가·차트)]
@@ -60,4 +60,4 @@ flowchart LR
 
 배포는 승인된 main 검사 결과를 지정해서 실행한다. API 키·개인 문서·학습 데이터·모델은 코드 배포 파일에 넣지 않는다. 코드 교체 때 짧은 중단이 있으며, 의존성 변경과 데이터베이스 구조 변경은 별도 검증이 필요하다.
 
-무료 플랜 유지 요청에 따라 RDS는 단일 서버와 1일 백업으로 구성한다. 다중 가용 영역 자동 전환 구성은 아니다. 주간 실행은 운영 환경에서 첫 데이터 갱신을 검증한 후 활성화한다.
+무료 플랜 유지 요청에 따라 RDS는 단일 서버와 1일 백업으로 구성한다. 다중 가용 영역 자동 전환 구성은 아니다. 일일 새벽 규칙은 기존 stack에 적용하고 원격 게시 흐름을 확인한 뒤 활성화한다. [일일 운영 절차](../infra/aws/ECS-CYCLE-SCHEDULE.md)

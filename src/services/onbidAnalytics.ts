@@ -165,3 +165,35 @@ export async function loadOnbidAnalytics(client: BackendClient): Promise<OnbidAn
     throw new BackendError('완료된 분석 결과의 형식을 확인할 수 없어요.', 502, 'invalid_response');
   return value;
 }
+
+export interface OnbidFreshness {
+  source_from: string;
+  source_through: string;
+  published_at: string;
+  data_version: string;
+  clean_count: number;
+  overdue: boolean;
+}
+
+export async function loadOnbidFreshness(client: BackendClient): Promise<OnbidFreshness> {
+  const value = await client.request<Partial<OnbidFreshness> | null>('/analytics/freshness');
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (
+    !value ||
+    typeof value.source_from !== 'string' ||
+    !day.test(value.source_from) ||
+    typeof value.source_through !== 'string' ||
+    !day.test(value.source_through) ||
+    typeof value.published_at !== 'string' ||
+    !Number.isFinite(Date.parse(value.published_at)) ||
+    typeof value.data_version !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(value.data_version) ||
+    typeof value.clean_count !== 'number' ||
+    !Number.isSafeInteger(value.clean_count) ||
+    value.clean_count < 0 ||
+    typeof value.overdue !== 'boolean'
+  ) {
+    throw new Error('일일 공매 자료의 기준일을 확인할 수 없어요.');
+  }
+  return value as OnbidFreshness;
+}

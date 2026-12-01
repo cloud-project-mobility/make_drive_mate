@@ -1,0 +1,56 @@
+{
+  "artifact": "DriveMate-Android-1.0.1.apk",
+  "bytes": 84191844,
+  "sha256": "7ff3566a40b30f1307ffcfc90d35e9476fffaab7339c5fa2c1c288b5664590f8",
+  "package": "com.cloudprojectmobility.drivemate",
+  "version_name": "1.0.1",
+  "version_code": 2,
+  "minimum_android_api": 24,
+  "target_android_api": 36,
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "apk_zip_integrity": true,
+  "signature_verified_v2": true,
+  "signer_certificate_sha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "matches_previous_internal_apk_signer": true,
+  "internal_debug_certificate": true,
+  "debuggable": false,
+  "software_keyboard_mode": "adjustResize",
+  "hermes_header_hex": "c61fbc03c103191f",
+  "bundle_checks": {
+    "embedded_api_origin": true,
+    "updated_price_compatibility_message": true,
+    "updated_native_welcome": true,
+    "visible_login_and_signup_entry": true
+  },
+  "build": "assembleRelease and lintVitalRelease passed",
+  "domain_tests": {
+    "passed": 129
+  },
+  "web_ui_tests": {
+    "passed": 26,
+    "runs": {"app_and_fields": 20, "onboarding": 6},
+    "projects": [
+      "desktop-chromium",
+      "mobile-chromium"
+    ]
+  },
+  "expo_dependency_check": "passed",
+  "ecs_configuration_preservation_tests": {"passed": 15, "live_aws_calls": false},
+  "web_export": "passed",
+  "physical_device_test": "not performed",
+  "emulator": {
+    "status": "passed_smoke_test",
+    "api": 37,
+    "abi": "x86_64",
+    "viewport_dp": [360, 800],
+    "install": "success",
+    "launch": "success",
+    "observed": ["welcome and explicit sample mode", "home, AI, trips and garage tabs", "new trip form and back navigation", "visible home login and signup buttons", "login and signup forms opened from home", "login fields and button above software keyboard"],
+    "not_tested": ["native real-account end-to-end login", "real GPS driving", "native map markers", "Google OAuth consent"]
+  },
+  "google_calendar": "server OAuth configuration deferred by user",
+  "hyundai": "server adapter not configured / implementation pending"
+}

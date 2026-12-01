@@ -55,6 +55,7 @@ async function main() {
   }
   const directory = await mkdtemp(path.join(tmpdir(), 'drivemate-verification-'));
   const env = { ...process.env };
+  delete env.DEBUG;
   for (const key of Object.keys(env))
     if (
       /^(DRIVEMATE_|GOOGLE_|KAKAO_|HYUNDAI_|OPENAI_|GEMINI_|SPRING_DATASOURCE_|SERVER_)/.test(key)

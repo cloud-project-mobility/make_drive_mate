@@ -51,7 +51,13 @@ def make_fact_cards(evidence: dict) -> list[dict]:
         for index, reason in enumerate(evidence.get("defer_reasons", [])):
             if reason == "unseen_model_or_make_model_combination":
                 statement = "입력한 모델·제조사 조합에 해당하는 학습 사례가 없습니다."
-            elif reason.startswith("outside_training_range:"):
+            elif reason == "unreviewed_make_model":
+                statement = "국산 승용 분석 목록에서 제조사와 차종 조합을 확인할 수 없습니다. 정확한 제조사와 모델명을 확인해 주세요."
+            elif reason == "unsupported_vehicle_category":
+                statement = "승용차·SUV·경차 범위에 해당하는 차량만 분석합니다."
+            elif reason == "ambiguous_training_alias":
+                statement = "학습 자료의 여러 차종 표기가 이 이름에 해당해 분석을 보류했습니다."
+            elif reason.startswith(("outside_training_range:", "outside_same_model_range:")):
                 names = {"age_years": "차령", "odometer_km": "주행거리", "engine_cc": "배기량"}
                 name = names.get(reason.split(":", 1)[1], "입력값")
                 statement = f"{name}가 학습 자료에서 관측한 범위를 벗어났습니다."
@@ -88,6 +94,19 @@ def make_fact_cards(evidence: dict) -> list[dict]:
                 f"시장 조건을 고정하고 {month}개월 뒤 차령·주행거리로 바꾼 비교값은 "
                 f"{amount(scenario['prediction_krw'])}, 가정한 감가와 유지비의 합은 "
                 f"{amount(scenario['assumed_combined_cost_krw'])}입니다. 달력시간의 미래 시세 예측은 아닙니다.")
+    comparison = evidence.get("holding_comparison")
+    if comparison:
+        month = comparison["months"]
+        if month is None:
+            add("holding_preference", "caution",
+                "현재 금액을 유보했거나 모든 조건을 만족한 비교 시점이 없어 보유 시점을 제안하지 않습니다.", True)
+        else:
+            when = f"{month}개월" if month else "현재"
+            add("holding_preference", "evidence",
+                f"입력한 최소 보유기간·목표 매도가·비용 한도를 만족하는 비교 시점 중 가장 늦은 시점은 {when}입니다.")
+            if comparison["status"] == "conditional":
+                add("holding_downside", "caution",
+                    "해당 시점의 참고 범위 하단 가격에서는 입력 조건이 깨지므로 조건부 제안입니다.", True)
     for index, warning in enumerate(evidence.get("warnings", [])):
         if warning == "similar_model_training_rows_below_10":
             statement = "비슷한 모델의 학습 표본이 적어 결과의 불확실성이 큽니다."
@@ -278,9 +297,12 @@ def openai_selector(
         }
         if model_name == "gpt-6-astra":
             body["reasoning"] = {"effort": "medium"}
+        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        if len(encoded) > 60000:
+            raise ValueError("Provider input exceeds the approved token reservation.")
         request = urllib.request.Request(
             OPENAI_ENDPOINT,
-            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            data=encoded,
             headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
             method="POST",
         )

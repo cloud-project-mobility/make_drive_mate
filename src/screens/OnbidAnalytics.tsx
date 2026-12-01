@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, C, Card, Chip, Notice, SectionTitle, shared } from '../components/ui';
 import { backendMessage } from '../services/backend';
-import { loadOnbidAnalytics, type OnbidAnalytics as Analytics } from '../services/onbidAnalytics';
+import {
+  loadOnbidAnalytics,
+  loadOnbidFreshness,
+  type OnbidAnalytics as Analytics,
+  type OnbidFreshness,
+} from '../services/onbidAnalytics';
 import { useBackend } from '../state/BackendProvider';
 
 const format = (value: number, digits = 0) =>
@@ -76,6 +81,7 @@ function AnalyticsContent() {
   const { client, session, isCurrentClient } = useBackend();
   const wide = useWindowDimensions().width >= 820;
   const [data, setData] = useState<Analytics | null>(null);
+  const [freshness, setFreshness] = useState<OnbidFreshness | 'unavailable' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function refresh() {
@@ -83,11 +89,16 @@ function AnalyticsContent() {
     setBusy(true);
     setError('');
     setData(null);
+    setFreshness(null);
     try {
-      const result = await loadOnbidAnalytics(client);
-      if (isCurrentClient(client)) setData(result);
-    } catch (cause) {
-      if (isCurrentClient(client)) setError(backendMessage(cause));
+      const [report, daily] = await Promise.allSettled([
+        loadOnbidAnalytics(client),
+        loadOnbidFreshness(client),
+      ]);
+      if (!isCurrentClient(client)) return;
+      if (report.status === 'fulfilled') setData(report.value);
+      else setError(backendMessage(report.reason));
+      setFreshness(daily.status === 'fulfilled' ? daily.value : 'unavailable');
     } finally {
       setBusy(false);
     }
@@ -125,6 +136,25 @@ function AnalyticsContent() {
           조회 버튼은 저장된 결과를 읽어요. 데이터 재수집이나 모델 교체를 실행하지 않아요.
         </Text>
       </Card>
+      {freshness === 'unavailable' && (
+        <Text style={shared.muted}>일일 공매 자료의 기준일을 확인할 수 없어요.</Text>
+      )}
+      {freshness && freshness !== 'unavailable' && (
+        <Card>
+          <SectionTitle
+            title={freshness.overdue ? '일일 공매 자료 · 갱신 지연' : '일일 공매 자료'}
+          />
+          <Text style={shared.muted}>
+            개찰일 {freshness.source_from} ~ {freshness.source_through} · 확인된 국산 승용차{' '}
+            {format(freshness.clean_count)}건
+          </Text>
+          <Text style={s.detail}>
+            게시 {new Date(freshness.published_at).toLocaleString('ko-KR')} · 자료 버전{' '}
+            {freshness.data_version.slice(0, 12)}
+          </Text>
+          <Text style={s.detail}>이 집계와 가격 모델의 학습 자료는 갱신 주기가 달라요.</Text>
+        </Card>
+      )}
       {error ? <Notice title="분석 결과를 불러오지 못했어요" body={error} tone="error" /> : null}
       {data && support && (
         <>

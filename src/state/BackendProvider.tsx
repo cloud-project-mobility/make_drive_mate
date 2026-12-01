@@ -1,3 +1,4 @@
+import { useApp } from './AppProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import React, {
@@ -30,6 +31,7 @@ interface BackendContextValue {
 }
 const Context = createContext<BackendContextValue | null>(null);
 export function BackendProvider({ children }: { children: React.ReactNode }) {
+  const { selectAccountGarage } = useApp();
   const [url, setUrl] = useState(() => {
     const fallback =
       Platform.OS === 'web' &&
@@ -143,10 +145,18 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         void new BackendClient(startedUrl, next.access_token).logout().catch(() => undefined);
         throw new BackendError('서버 설정이 변경됐어요. 다시 로그인해 주세요.');
       }
+      try {
+        await selectAccountGarage(startedUrl, next.user.id, () => generation.current === current);
+        if (generation.current !== current)
+          throw new BackendError('서버 설정이 변경됐어요. 다시 로그인해 주세요.');
+      } catch (error) {
+        void new BackendClient(startedUrl, next.access_token).logout().catch(() => undefined);
+        throw error;
+      }
       sessionRef.current = next;
       setSessionData({ value: next, notice: '' });
     },
-    [],
+    [selectAccountGarage],
   );
   const logout = useCallback(async () => {
     const current = sessionRef.current;

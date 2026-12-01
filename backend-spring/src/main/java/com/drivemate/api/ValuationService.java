@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 public class ValuationService {
     static final int MAX_OUTPUT_BYTES = JsonWorkerProcess.MAX_OUTPUT_BYTES;
     private final JsonWorkerProcess runner;
+    private final ResidentPriceWorker resident;
+    @Value("${DRIVEMATE_RESIDENT_PRICE:true}")
+    private boolean useResident;
     private final String python;
     private final String worker;
     private final String model;
@@ -30,6 +33,7 @@ public class ValuationService {
             @Value("${DRIVEMATE_PREDICTION_TIMEOUT_SECONDS:120}") int timeoutSeconds) {
         if (timeoutSeconds < 1 || timeoutSeconds > 120) throw new IllegalArgumentException("Prediction timeout must be 1..120 seconds");
         this.runner = new JsonWorkerProcess(json);
+        this.resident = new ResidentPriceWorker(json);
         this.python = python;
         this.worker = worker;
         this.model = model;
@@ -37,19 +41,29 @@ public class ValuationService {
         this.timeoutSeconds = timeoutSeconds;
     }
 
-    public JsonNode simulate(JsonNode request) {
-        validate(request);
-        boolean useLlm = request.path("use_llm").asBoolean(false);
+    void requireConfigured(boolean useLlm) {
         if (useLlm && !allowLlm) {
             throw new ApiException("llm_disabled", "이 서버에서는 GPT 설명을 아직 사용 설정하지 않았어요.", 503);
         }
         if (model.isBlank() || worker.isBlank() || python.isBlank()) {
             throw new ApiException("model_unavailable", "검증된 가격 모델이 아직 연결되지 않았어요.", 503);
         }
+    }
+
+    public JsonNode simulate(JsonNode request) {
+        validate(request);
+        boolean useLlm = request.path("use_llm").asBoolean(false);
+        requireConfigured(useLlm);
         try {
             List<String> command = new ArrayList<>(List.of(python, worker, "--model-bundle", model));
             if (useLlm) command.add("--allow-llm");
-            JsonWorkerProcess.Result response = runner.run(command, request, timeoutSeconds, this::start, "prediction");
+            JsonWorkerProcess.Result response;
+            if (useResident && !useLlm) {
+                command.add("--resident");
+                response = resident.run(command, request, timeoutSeconds, this::start);
+            } else {
+                response = runner.run(command, request, timeoutSeconds, this::start, "prediction");
+            }
             JsonNode result = response.body();
             if (result == null || !result.isObject() || !result.path("ok").isBoolean()) throw new IOException("Invalid worker response");
             if (response.exitCode() != 0 || !result.get("ok").booleanValue()) {
@@ -83,23 +97,33 @@ public class ValuationService {
         // The model worker needs its own API key, never database or cloud management credentials.
         builder.environment().keySet().retainAll(Set.of("PATH", "HOME", "LANG", "LC_ALL", "LD_LIBRARY_PATH",
                 "SYSTEMROOT", "TMPDIR", "TMP", "TEMP", "OPENAI_API_KEY", "OPENAI_MODEL", "DRIVEMATE_MODEL_SHA256"));
+        if (!command.contains("--allow-llm")) {
+            builder.environment().remove("OPENAI_API_KEY");
+            builder.environment().remove("OPENAI_MODEL");
+        }
         builder.environment().put("PYTHONUTF8", "1");
-        builder.environment().put("OMP_NUM_THREADS", "2");
-        builder.environment().put("OPENBLAS_NUM_THREADS", "2");
-        builder.environment().put("MKL_NUM_THREADS", "2");
+        builder.environment().put("OMP_NUM_THREADS", "1");
+        builder.environment().put("OPENBLAS_NUM_THREADS", "1");
+        builder.environment().put("MKL_NUM_THREADS", "1");
         return builder.start();
     }
 
     static void validate(JsonNode request) {
-        SnapshotValidator.fields(request, Set.of("vehicle"), Set.of("monthly_km", "months", "monthly_upkeep_krw", "use_llm"));
+        SnapshotValidator.fields(request, Set.of("vehicle"), Set.of("monthly_km", "months", "monthly_upkeep_krw", "holding_criteria", "use_llm"));
         if (request.toString().getBytes(StandardCharsets.UTF_8).length > 32768) throw ApiException.invalid();
         JsonNode vehicle = request.get("vehicle");
         SnapshotValidator.fields(vehicle, Set.of("model", "age_years", "odometer_km"),
-                Set.of("make", "fuel", "vehicle_category", "engine_cc"));
+                Set.of("make", "fuel", "vehicle_category", "engine_cc", "model_year"));
         for (String field : List.of("make", "model", "fuel", "vehicle_category")) {
             if (!vehicle.hasNonNull(field) && !field.equals("model")) continue;
             String text = SnapshotValidator.text(vehicle, field, 100);
             if (text.chars().anyMatch(character -> character < 32)) throw ApiException.invalid();
+        }
+        if (vehicle.has("model_year")) {
+            JsonNode year = vehicle.get("model_year");
+            int currentYear = java.time.Year.now(java.time.ZoneId.of("Asia/Seoul")).getValue();
+            if (!year.isIntegralNumber() || !year.canConvertToInt() || year.intValue() < 1970
+                    || year.intValue() > currentYear) throw ApiException.invalid();
         }
         SnapshotValidator.number(vehicle, "age_years", 0, 100);
         SnapshotValidator.number(vehicle, "odometer_km", 0, 2_000_000);
@@ -107,6 +131,18 @@ public class ValuationService {
         if (request.has("monthly_km")) SnapshotValidator.number(request, "monthly_km", 0, 100_000);
         if (request.has("monthly_upkeep_krw")) SnapshotValidator.number(request, "monthly_upkeep_krw", 0, 100_000_000);
         if (request.has("use_llm") && !request.get("use_llm").isBoolean()) throw ApiException.invalid();
+        if (request.has("holding_criteria")) {
+            JsonNode criteria = request.get("holding_criteria");
+            Set<String> fields = Set.of("minimum_hold_months", "target_sale_krw", "holding_budget_krw");
+            SnapshotValidator.fields(criteria, Set.of(), fields);
+            for (String field : fields) {
+                if (!criteria.has(field)) continue;
+                JsonNode value = criteria.get(field);
+                long limit = field.equals("minimum_hold_months") ? 24 : 1_000_000_000;
+                if (!value.isIntegralNumber() || !value.canConvertToLong() || value.longValue() < 0
+                        || value.longValue() > limit) throw ApiException.invalid();
+            }
+        }
         if (request.has("months")) {
             JsonNode months = request.get("months");
             if (!months.isArray() || months.isEmpty() || months.size() > 25) throw ApiException.invalid();
@@ -120,6 +156,7 @@ public class ValuationService {
 
     @PreDestroy
     public void close() {
+        resident.close();
         runner.close();
     }
 }

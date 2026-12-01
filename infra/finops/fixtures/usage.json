@@ -1,0 +1,119 @@
+{
+  "period": "hypothetical 24 hours, November 2026 Seoul list price",
+  "source_kind": "historical configuration extrapolated, no metered usage",
+  "items": [
+    {
+      "category": "ALB_base",
+      "rate": "alb_hour",
+      "quantity": 24
+    },
+    {
+      "category": "RDS_Postgres_Single_AZ",
+      "rate": "rds_hour",
+      "quantity": 24
+    },
+    {
+      "category": "fargate_cycle",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "public_verification",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "ALB_LCU",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "RDS_storage",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "RDS_backup",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "S3",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "ECR",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "CloudFront",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "egress_cross_AZ",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "VPC_endpoints",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "CloudWatch",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "EventBridge_SQS",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "Lambda_DynamoDB",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "Secrets_Manager_KMS",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "OpenAI",
+      "rate": null,
+      "quantity": null
+    },
+    {
+      "category": "discounts_credits_tax",
+      "rate": null,
+      "quantity": null
+    }
+  ],
+  "tasks": [
+    {
+      "category": "online_API_including_public_IPv4",
+      "seconds": 86400,
+      "vcpu": 1,
+      "gib": 3,
+      "ipv4": true
+    }
+  ],
+  "counts": {
+    "valid_arrivals": null,
+    "supported_prices": null,
+    "abstained": null,
+    "completed_updates": null,
+    "llm_explanations": null,
+    "embedded_chunks": null
+  },
+  "freshness": {
+    "source_checked_at": null,
+    "published_at": null,
+    "data_through": null,
+    "serving_model": null
+  }
+}

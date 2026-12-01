@@ -1,0 +1,26 @@
+{
+  "postgres": "17.5",
+  "pgvector": "0.8.1",
+  "tls": "verify-full",
+  "data": "synthetic",
+  "pgvector_store_reimport_retrieve": "passed",
+  "parallel_vehicle_put": [
+    200,
+    200,
+    200,
+    409
+  ],
+  "synthetic_valuation_ms_cold_then_warm": [
+    6739.7,
+    86.7,
+    75.7
+  ],
+  "tested_months": [
+    0,
+    6,
+    12
+  ],
+  "vehicles_after_restart": 3,
+  "foreign_brand": "deferred",
+  "rag_unlisted_http": 403
+}

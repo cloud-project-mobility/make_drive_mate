@@ -47,16 +47,17 @@ public class AssistantService implements AutoCloseable {
         this.vehicleRagBackend = vehicleRagBackend;
     }
 
-    void requireEnabled() {
+    void requireConfigured(JsonNode request) {
         if (!enabled) throw new ApiException("llm_disabled", "이 서버에서는 AI 상담을 아직 사용 설정하지 않았어요.", 503);
+        if (request.has("analysis") && model.isBlank())
+            throw new ApiException("model_unavailable", "검증된 가격 모델이 아직 연결되지 않았어요.", 503);
     }
 
     public JsonNode query(JsonNode request) {
         validate(request);
-        requireEnabled();
+        requireConfigured(request);
         List<String> command = new ArrayList<>(List.of(python, worker, "--allow-llm"));
         if (request.has("analysis")) {
-            if (model.isBlank()) throw new ApiException("model_unavailable", "검증된 가격 모델이 아직 연결되지 않았어요.", 503);
             command.addAll(List.of("--model-bundle", model));
         }
         if (vehicleRagEnabled) command.addAll(List.of("--vehicle-rag-enabled", "--vehicle-collection", vehicleCollection,
@@ -86,7 +87,7 @@ public class AssistantService implements AutoCloseable {
                 "DRIVEMATE_PG_HOST", "DRIVEMATE_PG_PORT", "DRIVEMATE_PG_DATABASE", "DRIVEMATE_PG_USER",
                 "DRIVEMATE_PG_PASSWORD", "DRIVEMATE_PG_SSLROOTCERT"));
         builder.environment().put("PYTHONUTF8", "1");
-        for (String key : List.of("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")) builder.environment().put(key, "2");
+        for (String key : List.of("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")) builder.environment().put(key, "1");
         return builder.start();
     }
 

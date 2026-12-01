@@ -1,0 +1,18 @@
+{
+  "kind": "replacement_deck_with_final_local_demo",
+  "app_source": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+  "pdf_pages": 16,
+  "editable_slides": 16,
+  "slides_with_speaker_notes": 16,
+  "artifacts_sha256": {
+    "DriveMate-최종발표-교체본.pdf": "b59859fb6b0d3a430565d04b530928e19c4d981fe4db3cc2874eebacf54b6b8a",
+    "DriveMate-최종발표-교체본.pptx": "98f45157247e322a3914932a99297a3a04cf3a3fa7fb02ac75ca343cf1b2b387",
+    "demo-comparison-1440.png": "aa7bab874c4d5e292e8b31ca9d472d481cc42e97a47f97ee14ffe731eb9723b5",
+    "demo-comparison-360.png": "64400c6239f5a02ca7136a5231537ca6da852a601c80835f0963d8340b1627d1",
+    "demo-home-1440.png": "59ebb03787d6d12edae78cf5a148cf1eae6eb4faf330fb033c1dcae07cf25f5f",
+    "demo-home-360.png": "21f23b1b795b9ffb6d8bb75461f9f3671d9c593bd580ec051ec71cc08118d7f1"
+  },
+  "web_entry_sha256": "7c0a442dd74199b0b3d4ca69fdd7be082d5a3ab1d521c78fdf43c2e7aa815fca",
+  "capture_verified_at": "2026-11-29T06:01:46.531Z",
+  "recaptured_identical_pngs": 4
+}

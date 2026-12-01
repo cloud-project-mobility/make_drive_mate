@@ -1,0 +1,145 @@
+{
+  "region": "ap-northeast-2",
+  "currency": "USD",
+  "checked_kst": "2026-11-29",
+  "os": "Linux",
+  "purchase_option": "public on-demand, before free tier, tax, credits and discounts",
+  "rates": {
+    "vcpu_x86": {
+      "usd": "0.0465600000",
+      "unit": "hours",
+      "sku": "DS579H2QDYXPJDKE",
+      "usage_type": "APN2-Fargate-vCPU-Hours:perCPU",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/20261125150250/ap-northeast-2/index.json"
+    },
+    "gib_x86": {
+      "usd": "0.0051100000",
+      "unit": "hours",
+      "sku": "KJE68NNYFF2BQG98",
+      "usage_type": "APN2-Fargate-GB-Hours",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/20261125150250/ap-northeast-2/index.json"
+    },
+    "gib_arm": {
+      "usd": "0.0040900000",
+      "unit": "hours",
+      "sku": "HNBF4GM42YHAVRU3",
+      "usage_type": "APN2-Fargate-ARM-GB-Hours",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/20261125150250/ap-northeast-2/index.json"
+    },
+    "vcpu_arm": {
+      "usd": "0.0372500000",
+      "unit": "hours",
+      "sku": "27GM5GDE29DV8J8U",
+      "usage_type": "APN2-Fargate-ARM-vCPU-Hours:perCPU",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/20261125150250/ap-northeast-2/index.json"
+    },
+    "extra_ephemeral_gib": {
+      "usd": "0.0001270000",
+      "unit": "GB-Hours",
+      "sku": "29T7D747FJ3ND7H7",
+      "usage_type": "APN2-Fargate-EphemeralStorage-GB-Hours",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/20261125150250/ap-northeast-2/index.json"
+    },
+    "alb_hour": {
+      "usd": "0.0225000000",
+      "unit": "Hrs",
+      "sku": "VUV9M7PZ543S2SC9",
+      "usage_type": "APN2-LoadBalancerUsage",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/20261125185832/ap-northeast-2/index.json"
+    },
+    "alb_lcu_hour": {
+      "usd": "0.0080000000",
+      "unit": "LCU-Hrs",
+      "sku": "CX4ZBV2SE6F5HJV3",
+      "usage_type": "APN2-LCUUsage",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/20261125185832/ap-northeast-2/index.json"
+    },
+    "public_ipv4": {
+      "usd": "0.0050000000",
+      "unit": "Hrs",
+      "sku": "ZKBHEVDXYBRCKFQ8",
+      "usage_type": "APN2-PublicIPv4:InUseAddress",
+      "effective": "2026-11-17T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/20261125055256/ap-northeast-2/index.json"
+    },
+    "lambda_request": {
+      "usd": "0.0000002000",
+      "unit": "Request",
+      "sku": "NFXH9EUGP7BUPE4A",
+      "usage_type": "APN2-Request",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/20261125205755/ap-northeast-2/index.json"
+    },
+    "lambda_gb_second": {
+      "usd": "0.0000166667",
+      "unit": "Lambda-GB-Second",
+      "sku": "AW8K7Q9ZMMBBP9W6",
+      "usage_type": "APN2-Lambda-GB-Second",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/20261125205755/ap-northeast-2/index.json"
+    },
+    "sqs_request": {
+      "usd": "0.0000004000",
+      "unit": "Requests",
+      "sku": "5Y72GBZYEX3K6HZD",
+      "usage_type": "APN2-Requests-Tier1",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSQueueService/20261125150123/ap-northeast-2/index.json"
+    },
+    "dynamo_read_unit": {
+      "usd": "0.0000001355",
+      "unit": "ReadRequestUnits",
+      "sku": "CA48KP239QD7QGET",
+      "usage_type": "APN2-ReadRequestUnits",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/20261125150209/ap-northeast-2/index.json"
+    },
+    "dynamo_write_unit": {
+      "usd": "0.0000006800",
+      "unit": "WriteRequestUnits",
+      "sku": "CRY85JPX766TWE8M",
+      "usage_type": "APN2-WriteRequestUnits",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/20261125150209/ap-northeast-2/index.json"
+    },
+    "s3_put": {
+      "usd": "0.0000045000",
+      "unit": "Requests",
+      "sku": "D3S5DN86CFPGUM5G",
+      "usage_type": "APN2-Requests-Tier1",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261127223327/ap-northeast-2/index.json"
+    },
+    "s3_get": {
+      "usd": "0.0000003500",
+      "unit": "Requests",
+      "sku": "84G6KSFBGCU9CEC9",
+      "usage_type": "APN2-Requests-Tier2",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261127223327/ap-northeast-2/index.json"
+    },
+    "cw_metric_request": {
+      "usd": "0.0000100000",
+      "unit": "Requests",
+      "sku": "CY5JMB5JBHJAY5XB",
+      "usage_type": "APN2-CW:Requests",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261125150240/ap-northeast-2/index.json"
+    },
+    "rds_hour": {
+      "usd": "0.0250000000",
+      "unit": "Hrs",
+      "sku": "ZBMXF2F4CYQ2FT96",
+      "usage_type": "APN2-InstanceUsage:db.t4g.micro",
+      "effective": "2026-11-01T00:00:00Z",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/20261127003842/ap-northeast-2/index.json"
+    }
+  }
+}

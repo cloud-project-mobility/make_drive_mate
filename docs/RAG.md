@@ -101,3 +101,25 @@ python backend/scripts/document_rag.py query --backend pgvector \
 - [pgvector 공식 저장소](https://github.com/pgvector/pgvector): `vector`, 코사인 `<=>`, 정확 검색
 - [AWS RDS PostgreSQL 확장 목록](https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-extensions.html): PostgreSQL 18.6의 pgvector 0.8.2 지원. 실제 리전/엔진 가용성은 배포 API 확인값을 따른다.
 - [온비드 목록](https://www.data.go.kr/data/15157252/openapi.do), [온비드 상세](https://www.data.go.kr/data/15157254/openapi.do): 원천 정의·연결 번호·이용 조건
+
+## 버전 고정과 공개 원문 점검 · 2026-11-29
+
+`prepare --public-only`는 개인 자료와 임베딩 키 없이 온비드 공식 목록·상세 카탈로그를 확인하고, 훈령 제417호와 서울시 2026년 표에 대한 출처·위치·날짜가 붙은 짧은 프로젝트 요약을 추가한다. 새 공개 전용 자료는 4문서 6청크였다. 기존 비공개 운영 컬렉션 6문서 83청크와 별개다. 아래 명령은 새 디렉터리에 실행한다. 최초 실행에는 공공데이터포털의 공개 카탈로그 조회가 필요하다.
+
+```sh
+python backend/scripts/document_rag.py prepare --public-only --output-dir /tmp/drivemate-public-rag
+python backend/scripts/document_rag.py evaluate-public-bm25 --output-dir /tmp/drivemate-public-rag
+python -m unittest discover -s backend/scripts -p 'test_document_rag*.py' -v
+```
+
+공개 자료 출처를 찾는 사전 정의 문항 4개 중 BM25의 1위 출처가 허용 출처에 포함된 경우는 4개였다. 임베딩 및 답변 호출은 0회다. 두 문서 모두 답을 뒷받침하는 상세 API 연결 문항에는 복수 정답을 인정했다. 적은 개발자 문항의 출처 검색 결과이며, 새 코퍼스에서의 벡터·생성 성능은 미측정이다. [공개 실행 산출물](evidence/2026-11-29/public-rag-bm25.json)
+
+모델 평가를 현재 운영 근거로 쓰려면 승인된 release-manifest의 `file_sha256`에 `model/metrics.json`과 `model/model_bundle.joblib`가 함께 있어야 한다. 빌드는 두 파일의 실제 바이트를 대조하고 날짜, metrics 해시와 번들 해시를 청크에 넣는다. 평가용 번들을 deserialize하지 않는다. “현재 사용 중인 모델의 오차”와 같이 현재 실행값을 묻는 검색은 서버의 `DRIVEMATE_MODEL_SHA256`과 맞는 평가 청크에서만 답을 고른다. 기존 색인에 핀이 없거나 모델이 바뀌면 이 질문은 근거 부족으로 유보한다. 명시적인 과거 계획 질문은 계획·중간보고 출처를 계속 찾을 수 있다. 시점 판별은 제한된 한국어 규칙이며 모호한 복합 질문의 의미까지 보장하지 않는다.
+
+```sh
+python backend/scripts/document_rag.py prepare --repo-root "$DRIVEMATE_CHECKOUT" \
+  --metrics-dir "$REVIEWED_MODEL_DIR" --release-manifest "$REVIEWED_RELEASE_MANIFEST" \
+  --output-dir "$PRIVATE_RAG_OUTPUT"
+```
+
+새 하이브리드 평가 시 `evaluate`는 BM25·벡터·RRF의 상위 후보 20개, RRF 상수 60, 부모 절 중복 제거 후 최대 6개를 비교한다. 보고서의 `source_ranking_comparison`에는 방식별 hit@1/3/6, MRR@6과 n이 들어간다. 확장 정답은 공개한 문서 ID·직접 인용의 표현을 대조하고, 기존 10문항의 단일 출처 점수는 별도 유지한다. 평가 포인터와 인덱스의 corpus SHA, 질문 벡터 캐시의 모델·차원·질문 목록을 일치시킨다. 출력은 `evaluation-v2-{backend}.json`으로 구 버전 결과를 보존한다. 승인된 LLM 평가에서 직접 근거 일치·검색 출처 ID 유효성과 답 없는 질문 유보율을 기록한다. 서버가 원문 그대로 제시한 인용의 ID가 유효해도 의미적으로 충분한 답인지는 별도 사람 검토 대상이다. LLM 비활성 시 답변 유보율은 미측정이다.

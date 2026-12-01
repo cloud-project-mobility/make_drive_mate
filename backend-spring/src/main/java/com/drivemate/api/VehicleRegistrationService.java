@@ -36,10 +36,12 @@ public class VehicleRegistrationService {
         return transactions.execute(status -> {
             lockOwner(userId);
             // The identity and original registration timestamp are immutable on updates.
-            int updated = jdbc.update("UPDATE registered_vehicles SET catalog_id=?,name=?,model=?,powertrain=?,odometer_km=?,updated_at=?"
+            int updated = jdbc.update("UPDATE registered_vehicles SET catalog_id=?,name=?,model=?,powertrain=?,odometer_km=?,updated_at=?,"
+                            + " manufacturer=?,model_name=?,model_year=?,fuel=?"
                             + " WHERE user_id=? AND vehicle_id=?", catalogId, body.get("name").textValue().strip(),
                     body.get("model").textValue().strip(), body.get("powertrain").textValue(), body.get("odometerKm").doubleValue(),
-                    Instant.now().toString(), userId, id);
+                    Instant.now().toString(), body.path("manufacturer").asText(null), body.path("modelName").asText(null),
+                    body.has("modelYear") ? body.get("modelYear").intValue() : null, body.path("fuel").asText(null), userId, id);
             if (updated == 0) {
                 insert(userId, id, body, catalogId);
             }
@@ -71,15 +73,18 @@ public class VehicleRegistrationService {
         if (count != null && count >= 3) {
             throw new ApiException("vehicle_limit", "차량은 계정당 최대 3대까지 등록할 수 있어요.", 409);
         }
-        jdbc.update("INSERT INTO registered_vehicles (user_id,vehicle_id,catalog_id,name,model,powertrain,odometer_km,created_at,updated_at)"
-                        + " VALUES (?,?,?,?,?,?,?,?,?)", userId, id, catalogId, body.get("name").textValue().strip(),
+        jdbc.update("INSERT INTO registered_vehicles (user_id,vehicle_id,catalog_id,name,model,powertrain,odometer_km,created_at,updated_at,manufacturer,model_name,model_year,fuel)"
+                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", userId, id, catalogId, body.get("name").textValue().strip(),
                 body.get("model").textValue().strip(), body.get("powertrain").textValue(), body.get("odometerKm").doubleValue(),
-                body.get("createdAt").textValue(), Instant.now().toString());
+                body.get("createdAt").textValue(), Instant.now().toString(), body.path("manufacturer").asText(null),
+                body.path("modelName").asText(null), body.has("modelYear") ? body.get("modelYear").intValue() : null,
+                body.path("fuel").asText(null));
     }
 
     private void validate(String id, JsonNode body) {
         validId(id);
-        SnapshotValidator.fields(body, Set.of("id", "name", "model", "powertrain", "odometerKm", "createdAt"), Set.of("catalogId"));
+        SnapshotValidator.fields(body, Set.of("id", "name", "model", "powertrain", "odometerKm", "createdAt"), SnapshotValidator.VEHICLE_OPTIONAL);
+        SnapshotValidator.validateVehicleDetails(body);
         if (!id.equals(text(body, "id", 100))) throw ApiException.invalid();
         text(body, "name", 60);
         String model = text(body, "model", 100);
@@ -101,6 +106,9 @@ public class VehicleRegistrationService {
             int modelYear = compatible ? Integer.parseInt(year.group(1)) : 0;
             compatible = compatible && !year.find() && modelYear >= entry.yearFrom()
                     && (entry.yearTo() == null || modelYear <= entry.yearTo())
+                    && (!body.has("modelYear") || modelYear == body.get("modelYear").intValue())
+                    && (!body.has("modelName") || normalize(entry.model()).equals(normalize(body.get("modelName").textValue())))
+                    && (!body.has("manufacturer") || normalize(entry.manufacturer()).equals(normalize(body.get("manufacturer").textValue())))
                     && entry.powertrains().contains(powertrain)
                     && normalize(model).contains(normalize(entry.model()));
             if (!compatible) {
@@ -133,6 +141,10 @@ public class VehicleRegistrationService {
         value.put("createdAt", row.getString("created_at"));
         String catalogId = row.getString("catalog_id");
         if (catalogId != null) value.put("catalogId", catalogId);
+        for (var column : Map.of("manufacturer", "manufacturer", "modelName", "model_name", "modelYear", "model_year", "fuel", "fuel").entrySet()) {
+            Object detail = row.getObject(column.getValue());
+            if (detail != null) value.put(column.getKey(), detail);
+        }
         return value;
     }
 }

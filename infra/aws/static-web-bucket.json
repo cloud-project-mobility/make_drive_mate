@@ -1,0 +1,30 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Dedicated private Expo web artifacts for an existing DriveMate distribution",
+  "Parameters": {"DistributionId": {"Type": "String", "AllowedPattern": "[A-Z0-9]{8,32}"}},
+  "Resources": {
+    "WebBucket": {
+      "Type": "AWS::S3::Bucket", "DeletionPolicy": "Retain", "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "VersioningConfiguration": {"Status":"Enabled"},
+        "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]},
+        "PublicAccessBlockConfiguration": {"BlockPublicAcls": true, "IgnorePublicAcls": true, "BlockPublicPolicy": true, "RestrictPublicBuckets": true},
+        "BucketEncryption": {"ServerSideEncryptionConfiguration": [{"ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]},
+        "Tags": [{"Key": "Project", "Value": "DriveMate"}, {"Key": "Workload", "Value": "web"}]
+      }
+    },
+    "WebPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {"Bucket": {"Ref": "WebBucket"}, "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect":"Deny","Principal":"*","Action":"s3:*","Resource":[{"Fn::GetAtt":["WebBucket","Arn"]},{"Fn::Sub":"${WebBucket.Arn}/*"}],
+         "Condition":{"Bool":{"aws:SecureTransport":"false"}}},
+        {"Effect":"Deny","Principal":"*","Action":"s3:PutObject","Resource":{"Fn::Sub":"${WebBucket.Arn}/web/*"},
+         "Condition":{"Null":{"s3:if-none-match":"true"}}},
+        {"Effect": "Allow", "Principal": {"Service": "cloudfront.amazonaws.com"}, "Action": "s3:GetObject",
+         "Resource": {"Fn::Sub": "${WebBucket.Arn}/web/*"},
+         "Condition": {"StringEquals": {"AWS:SourceArn": {"Fn::Sub": "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}"}}}}
+      ]}}
+    }
+  },
+  "Outputs": {"StaticWebBucket": {"Value": {"Ref": "WebBucket"}}}
+}

@@ -1,0 +1,94 @@
+{
+  "kind": "local_synthetic_worker_comparison",
+  "captured_at": "2026-11-29T14:18:43.755828+09:00",
+  "python": "3.12.16",
+  "dataset_sha256": "2f9e254f05d06d4e79b9cba13391dc19e9c124fb8b8dbdbeaa05bf8d0408f9b8",
+  "model_sha256": "a278d87e28b0d596446c08fa20b6424b68d9d45d52871da81448e6c9c18a50d8",
+  "model_bytes": 65791,
+  "threads": 1,
+  "nice": 10,
+  "limits": {
+    "version": 2,
+    "cpu_quota_cores": null,
+    "memory_limit_bytes": null
+  },
+  "one_shot": {
+    "process_count": 5,
+    "successful_model_loads": 4,
+    "load_ms": [
+      1307.07,
+      1337.45,
+      1326.4,
+      1352.43
+    ],
+    "wall_ms": 6706.24,
+    "requests": [
+      {
+        "case": "supported",
+        "outcome": "supported_exploratory",
+        "elapsed_ms": 1638.69
+      },
+      {
+        "case": "invalid",
+        "outcome": "INVALID_INPUT",
+        "elapsed_ms": 91.25
+      },
+      {
+        "case": "repeat",
+        "outcome": "supported_exploratory",
+        "elapsed_ms": 1668.6
+      },
+      {
+        "case": "changed",
+        "outcome": "supported_exploratory",
+        "elapsed_ms": 1652.11
+      },
+      {
+        "case": "unsupported",
+        "outcome": "deferred",
+        "elapsed_ms": 1655.55
+      }
+    ],
+    "total_worker_cpu_ms": 6524.91,
+    "max_worker_peak_rss_kib": 159380
+  },
+  "resident": {
+    "process_count": 1,
+    "successful_model_loads": 1,
+    "load_ms": [
+      1308.22
+    ],
+    "wall_ms": 1674.8,
+    "requests": [
+      {
+        "case": "supported",
+        "outcome": "supported_exploratory",
+        "elapsed_ms": 1406.44
+      },
+      {
+        "case": "invalid",
+        "outcome": "INVALID_INPUT",
+        "elapsed_ms": 0.2
+      },
+      {
+        "case": "repeat",
+        "outcome": "supported_exploratory",
+        "elapsed_ms": 19.72
+      },
+      {
+        "case": "changed",
+        "outcome": "supported_exploratory",
+        "elapsed_ms": 19.37
+      },
+      {
+        "case": "unsupported",
+        "outcome": "deferred",
+        "elapsed_ms": 2.19
+      }
+    ],
+    "total_worker_cpu_ms": 1646.5,
+    "max_worker_peak_rss_kib": 158832
+  },
+  "all_responses_identical": true,
+  "resident_timeout_recovery": "stopped_fixture_worker_timed_out_reaped_new_pid_and_request_id_verified"
+}

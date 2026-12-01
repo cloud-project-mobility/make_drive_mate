@@ -13,20 +13,50 @@ jobs:
   spring:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - name: Check the tested pull request merge for documentation-only changes
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          docs_only=false
+          if [[ -n "$PR_BASE" && -n "$PR_HEAD" &&
+                "$(git rev-parse --verify HEAD^1 2>/dev/null)" == "$PR_BASE" &&
+                "$(git rev-parse --verify HEAD^2 2>/dev/null)" == "$PR_HEAD" ]] &&
+             git diff --quiet --no-renames --no-ext-diff HEAD^1 HEAD -- . \
+               ':(top,exclude)README.md' ':(top,exclude)AGENTS.md' \
+               ':(top,exclude,glob)docs/*.md' ':(top,exclude,glob)infra/aws/*.md' \
+               ':(top,exclude,glob)docs/implementations/**/*.md' \
+               ':(top,exclude,glob)docs/evidence/**'; then
+            # Empty merges and unexpected Git errors still get the full build.
+            diff_status=0
+            git diff --quiet --no-renames --no-ext-diff HEAD^1 HEAD || diff_status=$?
+            if [[ $diff_status == 1 ]]; then docs_only=true; fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
       - run: sh backend-spring/mvnw -f pom.xml -B verify
+        if: steps.scope.outputs.docs_only != 'true'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           name: spring-jar
           path: backend-spring/target/drivemate-api-0.2.0.jar
+          if-no-files-found: error
           retention-days: 7
   python:
     runs-on: ubuntu-24.04
@@ -47,18 +77,20 @@ jobs:
       - run: python -m pip check
       - name: Key-free ML, extraction, RAG and AWS adapter tests
         run: |
-          python -m unittest discover -s backend/scripts -p 'test_onbid*.py' -v
-          python -m unittest discover -s backend/scripts -p 'test_document_rag.py' -v
+          python -m unittest discover -s backend/scripts -p 'test_*.py' -v
+          python -m unittest discover -s infra/finops -p 'test_*.py' -v
+          python -m unittest discover -s scripts -p 'test_*.py' -v
           python -m unittest discover -s infra/aws -p 'test_*.py' -v
           python -m unittest discover -s infra/containers -p 'test_*.py' -v
   web:
     needs: spring
+    if: needs.spring.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       EXPO_NO_TELEMETRY: '1'
       EXPO_NO_DOTENV: '1'
-      EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY: ${{ vars.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY }}
+      EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY: ${{ vars.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY || secrets.DRIVEMATE_KAKAO_JAVASCRIPT_KEY }}
       CI: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -90,6 +122,7 @@ jobs:
         with:
           name: web-dist
           path: dist/
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
@@ -125,4 +158,5 @@ jobs:
         with:
           name: code-release-${{ github.sha }}
           path: release-artifacts/
+          if-no-files-found: error
           retention-days: 14

@@ -1,0 +1,8 @@
+{
+  "open_listener_rejected": true,
+  "first_shutdown_exit": 0,
+  "restart_invoked_immediately": true,
+  "ready_seconds_after_restart": 14.071,
+  "web_proxy_http": 200,
+  "provider_mode": "mock"
+}

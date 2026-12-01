@@ -12,6 +12,9 @@ import json
 import math
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from domestic_scope import PASSENGER_CATEGORIES, SCOPE_VERSION, classify_make_model
 
 try:
     import joblib
@@ -97,7 +100,7 @@ def _write_json(path, value):
     )
 
 
-def load_data(csv_path):
+def load_data(csv_path, *, require_event_id=False):
     """Validate the collector contract; only pre-auction vehicle attributes enter X."""
     frame = pd.read_csv(csv_path, dtype={"vehicle_group_id": str, "source_record_id": str})
     aliases = {
@@ -111,6 +114,8 @@ def load_data(csv_path):
         if target not in frame and source in frame:
             frame = frame.rename(columns={source: target})
     required = {"sold_at", "vehicle_group_id", "model", "model_year", "odometer_km", "price_krw"}
+    if require_event_id:
+        required.add("source_record_id")
     missing = sorted(required - set(frame.columns))
     if missing:
         raise ValueError("Missing required clean-data columns: " + ", ".join(missing))
@@ -130,6 +135,11 @@ def load_data(csv_path):
     frame["engine_cc"] = pd.to_numeric(frame["engine_cc"], errors="coerce")
     if frame["vehicle_group_id"].isna().any() or frame["vehicle_group_id"].str.strip().eq("").any():
         raise ValueError("Vehicle group IDs must be present to prevent repeated-car leakage.")
+    if require_event_id:
+        frame["vehicle_group_id"] = frame["vehicle_group_id"].str.strip()
+        frame["source_record_id"] = frame["source_record_id"].str.strip()
+        if frame["source_record_id"].isna().any() or frame["source_record_id"].eq("").any():
+            raise ValueError("The common holdout requires a source_record_id on every event.")
     invalid = (
         frame[["price_krw", "odometer_km", "model_year"]].isna().any(axis=1)
         | ~np.isfinite(frame[["price_krw", "odometer_km", "model_year"]]).all(axis=1)
@@ -275,12 +285,62 @@ def assess_support(features, reference, support_ranges):
     return reasons, warnings, same_model
 
 
-def train(csv_path, output_dir, n_estimators=200, n_jobs=-1):
+def domestic_training_frame(frame):
+    """Return a reviewed, normalized copy, without mutating the historical dataset."""
+    identities = [classify_make_model(make, model) for make, model in zip(frame.make, frame.model)]
+    accepted = [identity is not None and category in PASSENGER_CATEGORIES
+                for identity, category in zip(identities, frame.vehicle_category)]
+    result = frame.loc[accepted].copy()
+    selected = [identity for identity, include in zip(identities, accepted) if include]
+    result["make"] = [item[0] for item in selected]
+    result["model"] = [item[1] for item in selected]
+    return result, {"policy": SCOPE_VERSION, "source_rows": len(frame), "included_rows": len(result),
+                    "unreviewed_identity": sum(item is None for item in identities),
+                    "non_passenger_with_reviewed_identity": sum(
+                        item is not None and category not in PASSENGER_CATEGORIES
+                        for item, category in zip(identities, frame.vehicle_category))}
+
+
+def model_bounds(values, reference):
+    # A global extreme from a different nameplate is not evidence for this model.
+    return [name for name in ("age_years", "odometer_km") if not reference.empty
+            and not reference[name].min() <= values[name] <= reference[name].max()]
+
+
+def service_support(features, reference, ranges):
+    """Match a reviewed entry to categories actually seen by this fitted estimator."""
+    row = features.iloc[0]
+    identity = classify_make_model(row["make"], row["model"])
+    if identity is None or row["vehicle_category"] not in PASSENGER_CATEGORIES | {"unknown"}:
+        reason = ("unreviewed_make_model" if identity is None else "unsupported_vehicle_category")
+        return [reason], [], reference.iloc[0:0]
+    pairs = reference[["make", "model"]].drop_duplicates().itertuples(index=False, name=None)
+    matches = [pair for pair in pairs if classify_make_model(*pair) == identity]
+    supplied = (row["make"], row["model"])
+    if supplied in matches:
+        pair = supplied
+    elif len(matches) == 1:
+        pair = matches[0]
+    elif identity in matches:
+        pair = identity
+    else:
+        reason = "ambiguous_training_alias" if matches else "unseen_model_or_make_model_combination"
+        return [reason], [], reference.iloc[0:0]
+    features.loc[:, ["make", "model"]] = pair
+    reasons, warnings, peers = assess_support(features, reference, ranges)
+    reasons.extend("outside_same_model_range:" + key for key in model_bounds(features.iloc[0], peers))
+    return reasons, warnings, peers
+
+
+def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=False):
     """Fit on train only, choose on validation, calibrate, then evaluate once on test."""
     csv_path, output_dir = Path(csv_path), Path(output_dir)
     if output_dir.exists() and any(output_dir.iterdir()):
         raise ValueError("Output directory is not empty; choose a new model run directory.")
     frame = load_data(csv_path)
+    scope = {"policy": "historical_all_passenger", "source_rows": len(frame), "included_rows": len(frame)}
+    if domestic_only:
+        frame, scope = domestic_training_frame(frame)
     splits, dropped, split_info = chronological_group_split(frame)
     train_frame, validation, calibration, test = (splits[name] for name in SPLIT_NAMES)
     candidates = make_candidates(n_estimators=n_estimators, n_jobs=n_jobs)
@@ -336,8 +396,9 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1):
         column: {"min": float(train_frame[column].min()), "max": float(train_frame[column].max())}
         for column in NUMERIC_FEATURES if train_frame[column].notna().any()
     }
+    support_rule = service_support if domestic_only else assess_support
     support_reasons = [
-        assess_support(test.iloc[[index]][FEATURES], train_frame, support_ranges)[0]
+        support_rule(test.iloc[[index]][FEATURES], train_frame, support_ranges)[0]
         for index in range(len(test))
     ]
     supported = np.asarray([not reasons for reasons in support_reasons])
@@ -361,6 +422,7 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1):
         },
         "features": FEATURES,
         "split": split_info,
+        "dataset_scope": scope,
         "selection_metric": "validation_mae_krw",
         "selected_model": winner_name,
         "validation_scores": validation_scores,
@@ -374,7 +436,8 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1):
         },
         "support_ranges": support_ranges,
         "service_support_audit": {
-            "rule": "same_inference_rule_known_model_make_and_training_numeric_bounds",
+            "rule": (SCOPE_VERSION + "_same_model_numeric_bounds" if domestic_only else
+                     "historical_known_model_make_and_training_numeric_bounds"),
             "test_rows": len(test),
             "supported_rows": int(supported.sum()),
             "deferred_rows": int((~supported).sum()),
@@ -449,21 +512,33 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
         raise ValueError("monthly_km must be finite and non-negative.")
     if not math.isfinite(monthly_upkeep_krw) or monthly_upkeep_krw < 0:
         raise ValueError("monthly_upkeep_krw must be finite and non-negative.")
-    if not months or any(not isinstance(month, int) or month < 0 or month > 24 for month in months):
+    if (not months or any(type(month) is not int or month < 0 or month > 24 for month in months)
+            or len(set(months)) != len(months)):
         raise ValueError("Scenario months must be integers between 0 and 24.")
     features = _vehicle_frame(vehicle)
     metadata, reference = bundle["metadata"], bundle["reference_train"]
-    reasons, warnings, same_model = assess_support(features, reference, metadata["support_ranges"])
+    submitted = features.copy()
+    reasons, warnings, same_model = service_support(features, reference, metadata["support_ranges"])
     safe_input = {
         name: (None if pd.isna(value) else value)
-        for name, value in features.iloc[0].to_dict().items()
+        for name, value in submitted.iloc[0].to_dict().items()
     }
+    if "model_year" in vehicle:
+        safe_input["model_year"] = vehicle["model_year"]
     evidence = {
         "status": "deferred" if reasons else "supported_exploratory",
         "price_kind": "auction_award",
         "selected_model": metadata["selected_model"],
         "model_created_at": metadata["created_at"],
+        "analysis_date": datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat(),
+        "data_as_of": (pd.Timestamp(metadata["split"]["end_exclusive"]) - pd.Timedelta(days=1)).date().isoformat(),
+        "data_version": metadata["source_sha256"],
+        "model_version": metadata["selected_model"] + "@" + metadata["created_at"],
+        "scope_policy": SCOPE_VERSION,
+        "model_dataset_scope": metadata.get("dataset_scope", {}).get("policy", "historical_all_passenger"),
         "input": safe_input,
+        "assumptions": {"monthly_km": monthly_km, "monthly_upkeep_krw": monthly_upkeep_krw,
+                        "months": list(months)},
         "training_same_model_count": len(same_model),
         "validation_mae_krw": metadata["validation_scores"][metadata["selected_model"]]["mae_krw"],
         "test_mae_krw": metadata["test_metrics"]["mae_krw"],
@@ -476,44 +551,57 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
         "llm_status": "not_called",
     }
     if reasons:
-        return evidence
-    current_prediction = float(bundle["model"].predict(features)[0])
-    radius = metadata["interval"]["absolute_radius_krw"]
-    evidence["prediction_krw"] = round(current_prediction)
-    evidence["interval_low_krw"] = round(max(0, current_prediction - radius))
-    evidence["interval_high_krw"] = round(current_prediction + radius)
-    for month in sorted(set(months)):
-        changed = features.copy()
-        changed["age_years"] += month / 12
-        changed["odometer_km"] += monthly_km * month
-        outside = [
-            name for name, bounds in metadata["support_ranges"].items()
-            if pd.notna(changed.iloc[0][name])
-            and not bounds["min"] <= changed.iloc[0][name] <= bounds["max"]
+        evidence["scenarios"] = [
+            {"evidence_id": f"scenario_{month}", "months": month, "status": "deferred",
+             "age_years": float(features.iloc[0]["age_years"]) + month / 12,
+             "odometer_km": float(features.iloc[0]["odometer_km"]) + monthly_km * month,
+             "market_assumption": "held_constant_not_calendar_forecast", "defer_reasons": reasons}
+            for month in sorted(months)
         ]
+        return evidence
+    # Run one bounded prediction batch. Month zero supplies the common cost baseline
+    # even if a legacy caller asks for future horizons only.
+    horizons = sorted(set(months) | {0})
+    base = features.iloc[0]
+    local_ranges = {key: (same_model[key].min(), same_model[key].max()) for key in ("age_years", "odometer_km")}
+    inputs, eligible, scenarios = [], [], {}
+    for month in horizons:
+        row = base.copy()
+        row["age_years"] += month / 12
+        row["odometer_km"] += monthly_km * month
+        outside = [key for key, bounds in metadata["support_ranges"].items()
+                   if pd.notna(row[key]) and not bounds["min"] <= row[key] <= bounds["max"]]
+        outside_local = [key for key, (low, high) in local_ranges.items() if not low <= row[key] <= high]
         scenario = {
             "evidence_id": "scenario_" + str(month), "months": month,
-            "age_years": float(changed.iloc[0]["age_years"]),
-            "odometer_km": float(changed.iloc[0]["odometer_km"]),
+            "age_years": float(row["age_years"]), "odometer_km": float(row["odometer_km"]),
             "market_assumption": "held_constant_not_calendar_forecast",
         }
-        if outside:
-            scenario.update(status="deferred", outside_training_range=outside)
+        if outside or outside_local:
+            scenario.update(status="deferred", outside_training_range=outside,
+                            defer_reasons=["outside_training_range:" + key for key in outside]
+                            + ["outside_same_model_range:" + key for key in outside_local])
         else:
-            value = float(bundle["model"].predict(changed)[0])
-            scenario.update(
-                status="conditional_scenario", prediction_krw=round(value),
-                interval_low_krw=round(max(0, value - radius)),
-                interval_high_krw=round(value + radius),
-                depreciation_krw=round(current_prediction - value),
-                assumed_upkeep_krw=round(monthly_upkeep_krw * month),
-                assumed_combined_cost_krw=round(
-                    current_prediction - value + monthly_upkeep_krw * month
-                ),
-            )
-            if month and value > current_prediction:
-                warnings.append("non_monotonic_scenario_at_month:" + str(month))
-        evidence["scenarios"].append(scenario)
+            eligible.append(month)
+            inputs.append(row)
+        scenarios[month] = scenario
+    predictions = bundle["model"].predict(pd.DataFrame(inputs, columns=FEATURES))
+    current = round(float(predictions[0]))
+    radius = metadata["interval"]["absolute_radius_krw"]
+    for month, prediction in zip(eligible, predictions, strict=True):
+        price = round(float(prediction))
+        upkeep = round(monthly_upkeep_krw * month)
+        scenarios[month].update(
+            status="conditional_scenario", prediction_krw=price,
+            interval_low_krw=round(max(0, prediction - radius)),
+            interval_high_krw=round(prediction + radius),
+            depreciation_krw=current - price, assumed_upkeep_krw=upkeep,
+            assumed_combined_cost_krw=current - price + upkeep,
+        )
+        if month and price > current:
+            warnings.append("non_monotonic_scenario_at_month:" + str(month))
+    evidence.update({key: scenarios[0][key] for key in ("prediction_krw", "interval_low_krw", "interval_high_krw")})
+    evidence["scenarios"] = [scenarios[month] for month in sorted(months)]
     ranked = same_model.assign(
         distance=(same_model["age_years"] - features.iloc[0]["age_years"]).abs() / 3
         + (same_model["odometer_km"] - features.iloc[0]["odometer_km"]).abs() / 50000
@@ -521,6 +609,7 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
     for rank, (_, row) in enumerate(ranked.head(3).iterrows(), 1):
         evidence["comparable_cases"].append({
             "evidence_id": "comparison_" + str(rank),
+            "source_ref": hashlib.sha256(str(row["source_record_id"]).encode()).hexdigest()[:16],
             "event_date": row["sold_at"].date().isoformat(),
             "model": row["model"], "age_years": float(row["age_years"]),
             "odometer_km": float(row["odometer_km"]), "auction_award_krw": round(row["price_krw"]),
@@ -536,8 +625,9 @@ def main():
     training.add_argument("--input", required=True)
     training.add_argument("--output-dir", required=True)
     training.add_argument("--n-estimators", type=int, default=200)
+    training.add_argument("--domestic-only", action="store_true", help="Train a separate reviewed domestic candidate")
     args = parser.parse_args()
-    metadata = train(args.input, args.output_dir, args.n_estimators)
+    metadata = train(args.input, args.output_dir, args.n_estimators, domestic_only=args.domestic_only)
     print(json.dumps(
         {"selected_model": metadata["selected_model"], "test_metrics": metadata["test_metrics"]},
         ensure_ascii=False, indent=2,

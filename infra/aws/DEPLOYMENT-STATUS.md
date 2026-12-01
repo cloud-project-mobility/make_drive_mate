@@ -1,5 +1,8 @@
 # AWS execution status — November 5, 2026
 
+The ECS schedule observations below describe a previous deployment. The current checkout declares a daily queue producer and a queue-aware dawn launcher. See [daily operations and verification](ECS-CYCLE-SCHEDULE.md) for the migration and local evidence.
+
+
 The application is running at **[https://d2a3l7qimjk3ir.cloudfront.net](https://d2a3l7qimjk3ir.cloudfront.net)** on ECS Fargate. Source `9c50cfc982f7ca0fc8e87213b55a687fbfc37956` is deployed as the v7 image with UI 03. API task-definition revision 6 and Nginx are `HEALTHY`, with one running task, zero pending tasks and a completed rollout. The service and cycle-schedule stacks are `UPDATE_COMPLETE`; the enabled worker rule and its exact `ecs:RunTask` resource both reference ACTIVE cycle revision 6. Public health, HTML and JavaScript returned HTTP 200, and the deployed web files match the reviewed export hashes. One authorized live assistant request also passed. Earlier revision-specific account, Kakao, ML, RAG and WSS observations below are historical evidence, not repeated checks of every feature on v7. The existing RDS database and serving model/data are preserved. Temporary EC2, its old CloudFront distribution and VPC origin remain removed.
 
 ## Completed and verified

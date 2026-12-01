@@ -37,8 +37,8 @@ public class KnowledgeController {
         }
         KnowledgeService.validate(request);
         store.rateLimit("knowledge:" + user.get("id"), 12, 60);
+        knowledge.requireConfigured(request.path("use_llm").asBoolean(false));
         // Retrieval-only requests also call the paid embedding API.
-        budget.consume();
-        return knowledge.query(request);
+        return budget.run("knowledge", (String) user.get("id"), () -> knowledge.query(request));
     }
 }

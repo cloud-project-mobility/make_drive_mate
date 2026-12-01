@@ -2,7 +2,7 @@
   "expo": {
     "name": "DriveMate",
     "slug": "drivemate-fe-test",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,13 +11,15 @@
       "bundleIdentifier": "com.cloudprojectmobility.drivemate"
     },
     "android": {
+      "versionCode": 2,
+      "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#11695F",
+        "backgroundColor": "#2452E5",
         "foregroundImage": "./assets/icon.png"
       },
       "predictiveBackGestureEnabled": false,

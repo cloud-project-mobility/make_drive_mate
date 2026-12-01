@@ -35,11 +35,9 @@
 - 공식 Sample 미지원 확정: 0개. 설정 URL 404나 표시 부재만으로 전체 미지원을 단정하지 않습니다.
 - 실차 연동·사용자 OAuth·차량 동의·운영 DB 저장: 미검증.
 
-## 실제 경로와 환경
+## 실행 환경
 
-`/home/hyuksu/projects/drivemate_hyundai_developers/hyundai-api-experiments`
-
-Windows 탐색기 경로는 `\\wsl$\Ubuntu\home\hyuksu\projects\drivemate_hyundai_developers\hyundai-api-experiments`입니다.
+현재 저장소의 실험 폴더는 `experiments/hyundai-api-experiments/`입니다.
 WSL Ubuntu에서 프로젝트 전용 uv 0.12.23, 관리형 Python 3.11.17, .venv를 실제 생성해 실행했습니다.
 다른 프로젝트/시스템 Python의 패키지는 변경하지 않았습니다. [재사용·pull 내역](PROVENANCE.md)을 참고하세요.
 

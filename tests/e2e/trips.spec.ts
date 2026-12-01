@@ -112,7 +112,7 @@ test('scheduled list keeps vehicle binding, dates and truthful route/notificatio
   page,
 }, testInfo) => {
   await openTrips(page);
-  await expect(page.getByRole('tab', { name: '예정', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: /^예정 \d+$/ })).toHaveAttribute(
     'aria-selected',
     'true',
   );
@@ -134,7 +134,7 @@ test('scheduled list keeps vehicle binding, dates and truthful route/notificatio
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(manual.getByText('출발 알림 · 앱에서 설정', { exact: true })).toBeVisible();
   await expect(
-    page.getByText('기기 간 위치 확인은 로그인 후 사용할 수 있어요.', { exact: true }),
+    page.getByText('이 기기의 GPS로 주행을 기록할 수 있어요.', { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('scheduled.png'), fullPage: true });
   await manual.getByRole('button', { name: '자정 이후 미팅 이동 계획 보기', exact: true }).click();
@@ -209,7 +209,7 @@ test('360px schedule layout retains usable actions without horizontal overflow',
   expect(bounds?.height).toBeGreaterThanOrEqual(44);
   await page.getByRole('tab', { name: '완료', exact: true }).click();
   await expect(page.getByText('완료한 실제 기록', { exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: '예정', exact: true }).click();
+  await page.getByRole('tab', { name: /^예정 \d+$/ }).click();
   await expect(page.getByTestId('trip-plan-manual')).toBeVisible();
 });
 

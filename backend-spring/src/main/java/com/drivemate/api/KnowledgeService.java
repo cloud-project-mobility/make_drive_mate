@@ -41,13 +41,17 @@ public class KnowledgeService {
         if (request.has("use_llm") && !request.get("use_llm").isBoolean()) throw ApiException.invalid();
     }
 
-    public JsonNode query(JsonNode request) {
-        validate(request);
+    void requireConfigured(boolean useLlm) {
         if (collection.isBlank() || worker.isBlank() || python.isBlank()) {
             throw new ApiException("knowledge_unavailable", "검증된 문서 검색 자료가 아직 연결되지 않았어요.", 503);
         }
-        boolean useLlm = request.path("use_llm").asBoolean(false);
         if (useLlm && !allowLlm) throw new ApiException("llm_disabled", "이 서버에서는 GPT 문서 정리를 아직 사용 설정하지 않았어요.", 503);
+    }
+
+    public JsonNode query(JsonNode request) {
+        validate(request);
+        boolean useLlm = request.path("use_llm").asBoolean(false);
+        requireConfigured(useLlm);
         List<String> command = new ArrayList<>(List.of(python, worker, "query", "--backend", backend, "--collection-file", collection));
         if (useLlm) command.add("--allow-llm");
         JsonWorkerProcess.Result output = runner.run(command, request, 115, this::start, "knowledge");
@@ -70,11 +74,11 @@ public class KnowledgeService {
         ProcessBuilder builder = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD);
         builder.environment().keySet().retainAll(Set.of("PATH", "HOME", "LANG", "LC_ALL", "LD_LIBRARY_PATH",
                 "SYSTEMROOT", "TMPDIR", "TMP", "TEMP", "OPENAI_API_KEY", "OPENAI_MODEL",
-                "OPENAI_EMBEDDING_MODEL", "DRIVEMATE_PG_HOST", "DRIVEMATE_PG_PORT", "DRIVEMATE_PG_DATABASE",
+                "OPENAI_EMBEDDING_MODEL", "DRIVEMATE_MODEL_SHA256", "DRIVEMATE_PG_HOST", "DRIVEMATE_PG_PORT", "DRIVEMATE_PG_DATABASE",
                 "DRIVEMATE_PG_USER", "DRIVEMATE_PG_PASSWORD", "DRIVEMATE_PG_SSLROOTCERT"));
         builder.environment().put("PYTHONUTF8", "1");
-        builder.environment().put("OMP_NUM_THREADS", "2");
-        builder.environment().put("OPENBLAS_NUM_THREADS", "2");
+        builder.environment().put("OMP_NUM_THREADS", "1");
+        builder.environment().put("OPENBLAS_NUM_THREADS", "1");
         return builder.start();
     }
 

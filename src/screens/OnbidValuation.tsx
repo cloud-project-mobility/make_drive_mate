@@ -1,83 +1,50 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, C, Card, Field, Notice, shared } from '../components/ui';
 import type { Vehicle } from '../domain/types';
-import { requestAuction, type AuctionResult } from '../services/onbidValuation';
+import {
+  createAuctionDraft,
+  auctionInputFromDraft,
+  type AuctionDraft,
+} from '../domain/aiConsultation';
+import { useAuctionValuation } from '../services/useAuctionValuation';
+import { isTemplateFallback } from '../services/onbidValuation';
+import { HoldingComparison } from '../components/HoldingComparison';
+import {
+  ManualHoldingComparison,
+  useEnteredHoldingInputs,
+} from '../components/ManualHoldingComparison';
 import { useBackend } from '../state/BackendProvider';
 
 const money = (won: number) => (won / 10_000).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
 function ValuationContent({ vehicle }: { vehicle: Vehicle }) {
-  const { client, session, isCurrentClient } = useBackend();
-  const [make, setMake] = useState('');
-  const [model, setModel] = useState('');
-  const [year, setYear] = useState(vehicle.model.match(/(?:19|20)\d{2}/g)?.at(-1) ?? '');
-  const [mileage, setMileage] = useState(String(vehicle.odometerKm));
-  const [fuel, setFuel] = useState('');
-  const [category, setCategory] = useState('승용차');
-  const [engine, setEngine] = useState('');
-  const [monthlyKm, setMonthlyKm] = useState('1000');
-  const [upkeep, setUpkeep] = useState('15');
-  const [result, setResult] = useState<AuctionResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { session } = useBackend();
+  const valuation = useAuctionValuation(vehicle);
+  const holdingInputs = useEnteredHoldingInputs();
+  const [draft, setDraft] = useState(() => ({
+    ...createAuctionDraft(vehicle),
+    category: '승용차',
+    upkeep: '15',
+  }));
+  const [include24, setInclude24] = useState(false);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const sequence = useRef(0);
-  useEffect(() => {
-    return () => {
-      sequence.current += 1;
-    };
-  }, []);
-  async function analyze(useLlm: boolean) {
-    const numeric = (value: string) =>
-      /^\d+(\.\d+)?$/.test(value.trim()) ? Number(value) : Number.NaN;
-    const modelYear = numeric(year);
-    const distance = numeric(mileage);
-    const monthly = numeric(monthlyKm);
-    const cost = numeric(upkeep);
-    const cc = engine.trim() ? numeric(engine) : null;
-    if (
-      !model.trim() ||
-      !Number.isInteger(modelYear) ||
-      modelYear < 1970 ||
-      modelYear > new Date().getFullYear() ||
-      !Number.isFinite(distance) ||
-      distance < 0 ||
-      distance > 2_000_000 ||
-      !Number.isFinite(monthly) ||
-      monthly > 100_000 ||
-      !Number.isFinite(cost) ||
-      cost > 10_000 ||
-      (cc !== null && (!Number.isFinite(cc) || cc > 30_000))
-    ) {
-      setError('차종, 실제 연식, 주행거리와 비용을 확인해 주세요.');
-      return;
-    }
-    const current = ++sequence.current;
-    setBusy(true);
+  const result = valuation.cached?.result;
+  const busy = valuation.busy;
+  const update = (key: keyof AuctionDraft, value: string) => {
+    holdingInputs.record(key, value);
+    setDraft((previous) => ({ ...previous, [key]: value }));
     setError('');
-    setResult(null);
+    valuation.forget();
+  };
+  async function analyze(useLlm: boolean) {
     try {
-      const next = await requestAuction(client, {
-        vehicle: {
-          make: make.trim() || null,
-          model: model.trim(),
-          fuel: fuel.trim() || null,
-          vehicle_category: category.trim() || null,
-          age_years: new Date().getFullYear() - modelYear,
-          odometer_km: distance,
-          engine_cc: cc,
-        },
-        monthly_km: monthly,
-        months: [0, 6, 12],
-        monthly_upkeep_krw: Math.round(cost * 10_000),
-        use_llm: useLlm,
-      });
-      if (sequence.current === current && isCurrentClient(client)) setResult(next);
+      const input = auctionInputFromDraft(draft);
+      if (include24) input.months.push(24);
+      setError('');
+      await valuation.analyze(input, useLlm);
     } catch (cause) {
-      if (sequence.current === current && isCurrentClient(client))
-        setError(cause instanceof Error ? cause.message : '분석 요청을 처리하지 못했어요.');
-    } finally {
-      if (sequence.current === current) setBusy(false);
+      setError(cause instanceof Error ? cause.message : '차량 조건을 확인해 주세요.');
     }
   }
   return (
@@ -91,8 +58,8 @@ function ValuationContent({ vehicle }: { vehicle: Vehicle }) {
       </Text>
       {!session ? (
         <Notice
-          title="서버 로그인 후 사용할 수 있어요"
-          body="설정에서 서버에 로그인하면 학습 모델과 근거 설명을 사용할 수 있어요."
+          title="공매 가격 분석에는 서버 로그인이 필요해요"
+          body="직접 입력한 유지비는 로그인 없이 비교할 수 있어요."
         />
       ) : (
         <Button
@@ -111,62 +78,93 @@ function ValuationContent({ vehicle }: { vehicle: Vehicle }) {
             <View style={s.column}>
               <Field
                 label="공매 분석 제조사 (선택)"
-                value={make}
-                onChangeText={setMake}
+                value={draft.make}
+                onChangeText={(v) => update('make', v)}
                 placeholder="현대"
               />
               <Field
                 label="공매 분석 차종"
-                value={model}
-                onChangeText={setModel}
+                value={draft.model}
+                onChangeText={(v) => update('model', v)}
                 placeholder="아반떼"
               />
               <Field
                 label="공매 분석 연식"
-                value={year}
-                onChangeText={setYear}
+                value={draft.year}
+                onChangeText={(v) => update('year', v)}
                 keyboardType="numeric"
               />
               <Field
                 label="공매 분석 주행거리 (km)"
-                value={mileage}
-                onChangeText={setMileage}
+                value={draft.mileage}
+                onChangeText={(v) => update('mileage', v)}
                 keyboardType="numeric"
               />
             </View>
             <View style={s.column}>
               <Field
                 label="연료 (선택)"
-                value={fuel}
-                onChangeText={setFuel}
+                value={draft.fuel}
+                onChangeText={(v) => update('fuel', v)}
                 placeholder="휘발유 / 경유 / LPG"
               />
               <Field
                 label="차량 분류"
-                value={category}
-                onChangeText={setCategory}
+                value={draft.category}
+                onChangeText={(v) => update('category', v)}
                 placeholder="승용차 / SUV / 경차"
               />
               <Field
                 label="배기량 (cc, 선택)"
-                value={engine}
-                onChangeText={setEngine}
+                value={draft.engine}
+                onChangeText={(v) => update('engine', v)}
                 keyboardType="numeric"
               />
               <Field
                 label="공매 분석 월 주행거리 (km)"
-                value={monthlyKm}
-                onChangeText={setMonthlyKm}
+                value={draft.monthlyKm}
+                onChangeText={(v) => update('monthlyKm', v)}
                 keyboardType="numeric"
               />
               <Field
                 label="공매 분석 월 유지비 (만원)"
-                value={upkeep}
-                onChangeText={setUpkeep}
+                value={draft.upkeep}
+                onChangeText={(v) => update('upkeep', v)}
                 keyboardType="numeric"
               />
             </View>
           </View>
+          <Text style={shared.muted}>
+            월 유지비는 보험·세금·정비 중 사용자가 포함한 금액이에요. 정비 기록을 자동으로 더하지
+            않아요.
+          </Text>
+          <Field
+            label="최소 보유기간 (개월, 선택)"
+            value={draft.minimumHold}
+            onChangeText={(v) => update('minimumHold', v)}
+            keyboardType="numeric"
+          />
+          <Field
+            label="목표 매도가 (만원, 선택)"
+            value={draft.targetSale}
+            onChangeText={(v) => update('targetSale', v)}
+            keyboardType="numeric"
+          />
+          <Field
+            label="누적 비용 한도 (만원, 선택)"
+            hint="현재 대비 가치 차이와 누적 유지비를 합한 한도예요."
+            value={draft.holdingBudget}
+            onChangeText={(v) => update('holdingBudget', v)}
+            keyboardType="numeric"
+          />
+          <Button
+            title={include24 ? '24개월 비교 제외' : '24개월 비교 추가'}
+            variant="ghost"
+            onPress={() => {
+              setInclude24(!include24);
+              valuation.forget();
+            }}
+          />
           <Button title="학습 모델로 비교" loading={busy} onPress={() => void analyze(false)} />
           <Button
             title="GPT 근거 설명과 함께 비교"
@@ -180,7 +178,15 @@ function ValuationContent({ vehicle }: { vehicle: Vehicle }) {
           </Text>
         </View>
       )}
-      {!!error && <Notice title="분석을 완료하지 못했어요" body={error} tone="error" />}
+      {!!(error || valuation.error) && (
+        <Notice title="분석을 완료하지 못했어요" body={error || valuation.error} tone="error" />
+      )}
+      <ManualHoldingComparison initial={holdingInputs.entered} />
+      {result && (
+        <Text style={shared.muted}>
+          이 분석 결과는 현재 세션에서 30분 동안 볼 수 있어요. 이후에는 다시 분석해 주세요.
+        </Text>
+      )}
       {result && (
         <View style={s.stack} testID="onbid-result">
           <Text style={s.title}>
@@ -198,34 +204,41 @@ function ValuationContent({ vehicle }: { vehicle: Vehicle }) {
             전체 시험 평균 오차 {money(result.evidence.test_mae_krw)}만원 · 참고 구간 포함률{' '}
             {result.evidence.test_interval_coverage_pct.toFixed(1)}%
           </Text>
-          {result.evidence.scenarios.map((scenario) => (
-            <View key={scenario.months} style={s.scenario}>
-              <Text style={s.label}>
-                {scenario.months === 0 ? '현재 조건' : `${scenario.months}개월 보유 가정`}
-              </Text>
-              <Text style={s.label}>
-                {scenario.prediction_krw === undefined
-                  ? '범위를 벗어나 보류'
-                  : `${money(scenario.prediction_krw)}만원`}
-              </Text>
-              {scenario.assumed_combined_cost_krw !== undefined && (
-                <Text style={shared.muted}>
-                  가정 감가 + 유지비 {money(scenario.assumed_combined_cost_krw)}만원
+          {result.evidence.scenarios
+            .filter((item) => item.age_years === undefined)
+            .map((scenario) => (
+              <View key={scenario.months} style={s.scenario}>
+                <Text style={s.label}>
+                  {scenario.months === 0 ? '현재 조건' : `${scenario.months}개월 보유 가정`}
                 </Text>
-              )}
-            </View>
-          ))}
+                <Text style={s.label}>
+                  {scenario.prediction_krw === undefined
+                    ? '범위를 벗어나 보류'
+                    : `${money(scenario.prediction_krw)}만원`}
+                </Text>
+                {scenario.assumed_combined_cost_krw !== undefined && (
+                  <Text style={shared.muted}>
+                    가정 감가 + 유지비 {money(scenario.assumed_combined_cost_krw)}만원
+                  </Text>
+                )}
+              </View>
+            ))}
+          <HoldingComparison evidence={result.evidence} />
+          {result.explanation.mode === 'template' &&
+            (['not_configured', 'call_or_validation_failed'].includes(
+              result.evidence.llm_status ?? '',
+            ) ||
+              isTemplateFallback(result.explanation.fallback_reason)) && (
+              <Text style={shared.muted}>
+                GPT 설명을 사용할 수 없어 서버의 기본 근거를 표시해요.
+              </Text>
+            )}
           <Text style={s.label}>
             {result.explanation.mode === 'llm_selected_verified_facts'
               ? 'GPT가 선택한 근거 설명'
               : '검증된 근거 요약'}
           </Text>
           <Text style={s.explanation}>{result.explanation.text}</Text>
-          {result.evidence.warnings.map((warning) => (
-            <Text key={warning} style={shared.muted}>
-              {warning}
-            </Text>
-          ))}
         </View>
       )}
     </Card>
@@ -235,7 +248,7 @@ export default function OnbidValuation({ vehicle }: { vehicle: Vehicle }) {
   const { url, session } = useBackend();
   return (
     <ValuationContent
-      key={`${url}:${session?.user.id ?? 'anonymous'}:${session?.expires_at ?? ''}:${vehicle.id}`}
+      key={JSON.stringify([url, session?.user.id, session?.expires_at, vehicle])}
       vehicle={vehicle}
     />
   );

@@ -215,18 +215,44 @@ class VehicleCatalogApiTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM vehicle_catalog", Long.class)).isEqualTo(count);
     }
 
+    @Test void storedDetailsSurviveListingAndFollowCatalogIdentity() throws Exception {
+        String token = token();
+        var entry = firstEntry();
+        var row = vehicle("details", true).put("manufacturer", entry.manufacturer()).put("modelName", entry.model())
+                .put("modelYear", entry.yearFrom()).put("fuel", "확인한 연료");
+        http.perform(put("/api/v1/vehicles/details").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(row.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.vehicle.modelYear").value(entry.yearFrom()));
+        http.perform(get("/api/v1/vehicles").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.vehicles[0].fuel").value("확인한 연료"))
+                .andExpect(jsonPath("$.vehicles[0].manufacturer").value(entry.manufacturer()));
+        row.put("modelName", "다른 차종");
+        http.perform(put("/api/v1/vehicles/details").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(row.toString())).andExpect(status().isUnprocessableEntity());
+    }
+
     @Test void backupsRoundTripCatalogIdsAndRejectNullOrUnsafeIds() throws Exception {
         String token = token();
         ObjectNode state = (ObjectNode) json.readTree("""
                 {"version":1,"vehicles":[],"selectedVehicleId":"backup-car","trips":[],"plans":[],"maintenance":[],
                  "activeTrip":null,"settings":{"walkMinutes":10,"bufferMinutes":10},"onboarded":true,"demoMode":false}
                 """);
-        state.withArray("vehicles").add(vehicle("backup-car", true));
+        state.withArray("vehicles").add(vehicle("backup-car", true).put("fuel", "확인한 연료"));
+        state.withArray("maintenance").addObject().put("id", "repair").put("vehicleId", "backup-car")
+                .put("itemId", "tires").put("odometerKm", 100).put("performedAt", "2026-11-02T00:00:00Z").put("costKrw", 41000);
         http.perform(put("/api/v1/state").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("expected_revision", 0, "state", state))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.state.vehicles[0].catalogId").value(firstEntry().id()));
         http.perform(get("/api/v1/state").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.state.vehicles[0].catalogId").value(firstEntry().id()));
+        http.perform(get("/api/v1/state").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.state.maintenance[0].costKrw").value(41000))
+                .andExpect(jsonPath("$.state.vehicles[0].fuel").value("확인한 연료"));
+        var record = (ObjectNode) state.get("maintenance").get(0);
+        record.put("costKrw", 0.5);
+        http.perform(put("/api/v1/state").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("expected_revision", 1, "state", state)))).andExpect(status().isUnprocessableEntity());
+        record.remove("costKrw");
         for (JsonNode invalid : List.of(json.nullNode(), json.getNodeFactory().textNode("../private"))) {
             ((ObjectNode) state.get("vehicles").get(0)).set("catalogId", invalid);
             http.perform(put("/api/v1/state").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)

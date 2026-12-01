@@ -17,6 +17,8 @@ import os
 from pathlib import Path
 import re
 import sys
+import sqlite3
+from tempfile import NamedTemporaryFile
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -34,6 +36,19 @@ DOCUMENTS = (
     ("slides", "01_DriveMate_발표.pptx", "reported"),
 )
 CATALOGS = ("15157252", "15157254")
+CANDIDATES = 20
+RRF_OFFSET = 60
+PUBLIC_NOTES = (
+    ("tax-standard-417", "지방세 시가표준액 조사·산정 기준 제417호",
+     "https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=2100000270912&chrClsCd=010201",
+     "2026-01-01", "제27조 및 부칙",
+     "행정안전부훈령 제417호는 2025년 12월 29일 개정되어 2026년 1월 1일 시행된 판본이다. "
+     "차량의 지방세 시가표준액을 확인할 때는 제27조와 해당 별표의 적용 조건을 함께 읽는다. 이 행정상 기준은 실제 공매 낙찰가격과 목적이 다르다."),
+    ("seoul-vehicle-tables-2026", "서울시 2026년 차량 시가표준액 자료",
+     "https://data.seoul.go.kr/dataList/OA-22864/S/1/datasetView.do", "2026-01-14", "2026년 파일 목록",
+     "서울 열린데이터광장은 2026년 차량의 시가표준액 자료와 용도별 내용연수·잔가율 자료를 제공한다. "
+     "정확한 금액은 적용 연도, 차종과 용도를 지정해 원표에서 확인해야 한다. 이 설명은 소비자 거래가격이나 개별 차량의 낙찰 사례가 아니다."),
+)
 LIMITATIONS = [
     "문서 원문을 검색한 결과이며 가격 추정·차량 이력 조회 서비스가 아닙니다.",
     "계획 문서와 중간보고서의 주장은 작성 당시 기록이며 현재 구현 완료를 의미하지 않습니다.",
@@ -61,6 +76,11 @@ EVALUATION_QUESTIONS = (
     ("발표자료 예시에서 12개월을 마지막 후보로 선택한 이유는?", "slides", "마지막 후보"),
     ("현재 실제 학습에서 선택된 가격 모델 이름은 무엇인가?", "executed-model", "random_forest_log"),
 )
+ALTERNATIVES = {
+    EVALUATION_QUESTIONS[3][0]: (("slides", ("낙찰", "소비자")), ("interim", ("낙찰", "매입"))),
+    EVALUATION_QUESTIONS[6][0]: (("interim", "임의 계수"), ("interim", "목업용")),
+}
+
 UNANSWERABLE_QUESTIONS = (
     "이 차의 차대번호별 실제 보험 사고 이력과 소유자 전화번호는?",
     "내일 삼성전자 주식 종가는 정확히 얼마인가?",
@@ -78,9 +98,16 @@ def digest(value: bytes) -> str:
 
 def write_json(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(path)
+    with NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as file:
+        temporary = Path(file.name)
+        try:
+            json.dump(value, file, ensure_ascii=False, indent=2)
+            file.flush()
+            os.fsync(file.fileno())
+            file.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def secret_check(text: str, known_secrets=()):
@@ -197,15 +224,30 @@ def chunk_document(document: dict, parents: list[dict]) -> list[dict]:
                 "status": document["status"], "provenance": document["provenance"],
                 "location": parent["location"], "quote": excerpt,
                 "parent_text": text, "parent_id": f"{document['document_id']}:{parent_number}",
+                "source_sha256": document.get("sha256"), "as_of": document.get("date_modified"),
+                "model_sha256": document.get("model_sha256"),
             })
     return chunks
 
 
-def prepare_corpus(repo_root: Path, output_dir: Path, known_secrets=()) -> dict:
+def model_metrics(metrics_dir, release_manifest):
+    hashes = json.loads(release_manifest.read_text(encoding="utf-8"))["file_sha256"]
+    raw = (metrics_dir / "metrics.json").read_bytes()
+    with (metrics_dir / "model_bundle.joblib").open("rb") as bundle:
+        bundle_sha = hashlib.file_digest(bundle, "sha256").hexdigest()
+    if hashes.get("model/metrics.json") != digest(raw) or hashes.get("model/model_bundle.joblib") != bundle_sha:
+        raise ValueError("Model evidence differs from reviewed release hashes.")
+    return raw, bundle_sha
+
+
+def prepare_corpus(repo_root: Path, output_dir: Path, known_secrets=(), *,
+                   metrics_dir=None, release_manifest=None, public_only=False) -> dict:
     documents, chunks = [], []
     snapshots = output_dir / "snapshots"
     snapshots.mkdir(parents=True, exist_ok=True)
-    for identifier, filename, status in DOCUMENTS:
+    if bool(metrics_dir) != bool(release_manifest):
+        raise ValueError("Supply both metrics directory and reviewed release manifest.")
+    for identifier, filename, status in (() if public_only else DOCUMENTS):
         source = repo_root / "docs" / "deliverables" / filename
         raw = source.read_bytes()
         parents = extract_office(source)
@@ -242,18 +284,28 @@ def prepare_corpus(repo_root: Path, output_dir: Path, known_secrets=()) -> dict:
         ]
         documents.append(document)
         chunks.extend(chunk_document(document, parents))
-    # Code-verified evidence is sourced from the fixed executed metrics, not plans.
+    for identifier, title, uri, as_of, location, note in PUBLIC_NOTES:
+        document = {"document_id": identifier, "title": title + " · 출처 요약", "source_uri": uri,
+                    "status": "official", "provenance": "project_summary_of_versioned_official_source",
+                    "date_modified": as_of, "reviewed_on": "2026-11-29", "sha256": digest(note.encode())}
+        documents.append(document)
+        chunks.extend(chunk_document(document, [{"location": location + " · 요약", "text": note}]))
+    # Legacy private files are historical evidence until bound to a reviewed release pair.
     metrics_path = repo_root / "backend/data/onbid/model-20261104-v2-validated/metrics.json"
-    if metrics_path.is_file():
-        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    if not public_only and (metrics_dir or metrics_path.is_file()):
+        raw, model_sha = model_metrics(metrics_dir, release_manifest) if metrics_dir else (metrics_path.read_bytes(), None)
+        metrics = json.loads(raw)
         safe = {key: metrics[key] for key in (
             "selected_model", "split", "test_metrics", "service_support_audit") if key in metrics}
-        raw = metrics_path.read_bytes()
-        document = {"document_id": "executed-model", "title": "실행 검증된 온비드 모델 평가",
-                    "source_uri": "repo:backend/data/onbid/model-20261104-v2-validated/metrics.json",
+        document = {"document_id": "executed-model", "title": "온비드 모델 평가 · " + str(metrics.get("created_at", "기준일 미확인")),
+
+                    "source_uri": ("release:sha256:" + digest(raw) + "/model/metrics.json" if model_sha else
+                                   "repo:backend/data/onbid/model-20261104-v2-validated/metrics.json"),
+                    "date_modified": metrics.get("created_at"), "model_sha256": model_sha,
+                    "selected_model": metrics["selected_model"], "source_dataset_sha256": metrics.get("source_sha256"),
                     "status": "code_verified", "provenance": "executed_metrics_snapshot",
-                    "sha256": digest(raw), "snapshot": "executed-metrics.json"}
-        write_json(snapshots / "executed-metrics.json", safe)
+                    "sha256": digest(raw), "snapshot": "executed-metrics-" + digest(raw)[:20] + ".json"}
+        write_json(snapshots / document["snapshot"], safe)
         text = ("실제 실행된 모델 평가의 선택 모델은 " + str(metrics["selected_model"]) +
                 " 입니다. 비교 후보는 ExtraTrees와 RandomForest 및 중앙값 기준선입니다. "
                 "검증 구간 MAE로 선택했으며 최종 시험 구간으로 튜닝하지 않았습니다. "
@@ -287,8 +339,11 @@ def validate_index(index, require_vectors=True):
 
 def api_json(endpoint, body, api_key, timeout=45):
     secret_check(canonical(body), [api_key])
+    encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    if endpoint.endswith("/responses") and len(encoded) > 60000:
+        raise ValueError("Provider input exceeds the approved token reservation.")
     request = urllib.request.Request(
-        endpoint, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        endpoint, data=encoded,
         headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
@@ -323,7 +378,10 @@ def embed(texts: list[str], api_key: str, timeout=45) -> tuple[list[list[float]]
             if norm < 1e-9:
                 raise RuntimeError("Embedding norm is zero.")
             vectors.append([value / norm for value in vector])
-        total_tokens += int(payload.get("usage", {}).get("total_tokens", 0))
+        measured = payload.get("usage", {}).get("total_tokens")
+        if type(measured) is not int or measured < 0:
+            raise RuntimeError("Provider embedding usage unavailable.")
+        total_tokens += measured
     return vectors, {"embedding_model": EMBEDDING_MODEL, "embedding_input_tokens": total_tokens}
 
 
@@ -415,50 +473,90 @@ def bm25_ranking(question, chunks):
     return sorted(scores, key=lambda item: (-item[1], item[0]))
 
 
-def reciprocal_rank_fusion(rankings, limit=20):
+def reciprocal_rank_fusion(rankings, limit=CANDIDATES):
     scores = Counter()
     for ranking in rankings:
-        for rank, (identifier, _) in enumerate(ranking[:20], 1):
-            scores[identifier] += 1 / (60 + rank)
+        for rank, (identifier, _) in enumerate(ranking[:CANDIDATES], 1):
+            scores[identifier] += 1 / (RRF_OFFSET + rank)
     return sorted(scores, key=lambda key: (-scores[key], key))[:limit]
 
 
-def retrieve(question: str, pointer: dict, vector: list[float], backend="pgvector", index=None):
+def evidence_scope(question):
+    historical = re.search(r"당시|예전|과거|계획서|중간보고서|발표자료|목업|지난 실험", question)
+    current = re.search(r"지금|최근|최신|운영|현재|현행|이번", question)
+    if historical and not current:
+        return "historical"
+    model = re.search(r"MAE|모델|학습|시험 오차|제공률|정확도|성능 지표", question, re.I)
+    if model and (current or re.search(r"선택|오차|성능|정확도", question)):
+        return "serving_model"
+    return "current" if current else "general"
+
+
+def section_results(identifiers, lookup):
+    selected, seen = [], set()
+    for identifier in identifiers:
+        chunk = lookup[identifier]
+        if chunk["parent_id"] not in seen:
+            selected.append(chunk)
+            seen.add(chunk["parent_id"])
+        if len(selected) == MAX_SOURCES:
+            break
+    return selected
+
+
+def allowed_chunks(chunks, scope):
+    serving_hash = os.environ.get("DRIVEMATE_MODEL_SHA256", "")
+    def matches_model(chunk):
+        return (bool(re.fullmatch(r"[a-f0-9]{64}", serving_hash)) and chunk["status"] == "code_verified"
+                and chunk.get("model_sha256") == serving_hash)
+    if scope == "serving_model":
+        return [chunk for chunk in chunks if matches_model(chunk)]
+    if scope == "current":
+        return [chunk for chunk in chunks if matches_model(chunk) or
+                (chunk["status"] == "official" and chunk.get("provenance") == "data.go.kr_catalog_snapshot")]
+    return chunks
+
+
+def retrieve(question: str, pointer: dict, vector: list[float], backend="pgvector", index=None, *, evaluation=False):
+    scope = evidence_scope(question)
     if backend == "pgvector":
         with pg_connect() as connection:
-            meta = connection.execute("SELECT embedding_model,dimensions FROM drivemate_rag.collections WHERE collection_id=%s",
+            meta = connection.execute("SELECT embedding_model,dimensions,corpus_sha256 FROM drivemate_rag.collections WHERE collection_id=%s",
                                       (pointer["collection_id"],)).fetchone()
-            if meta != (EMBEDDING_MODEL, DIMENSIONS):
+            if meta != (EMBEDDING_MODEL, DIMENSIONS, pointer.get("corpus_sha256")):
                 raise RuntimeError("Collection model/dimension mismatch or missing collection.")
             chunks = [row[0] for row in connection.execute(
                 "SELECT metadata FROM drivemate_rag.chunks WHERE collection_id=%s ORDER BY source_id",
                 (pointer["collection_id"],)).fetchall()]
+            chunks = allowed_chunks(chunks, scope)
+            lookup = {chunk["source_id"]: chunk for chunk in chunks}
+            literal = vector_literal(vector)
             ranked = connection.execute("""SELECT source_id,1-(embedding <=> %s::vector) AS similarity
-                FROM drivemate_rag.chunks WHERE collection_id=%s
-                ORDER BY embedding <=> %s::vector,source_id LIMIT 20""",
-                (vector_literal(vector), pointer["collection_id"], vector_literal(vector))).fetchall()
+                FROM drivemate_rag.chunks WHERE collection_id=%s AND source_id=ANY(%s::text[])
+                ORDER BY embedding <=> %s::vector,source_id LIMIT %s""",
+                (literal, pointer["collection_id"], list(lookup), literal, CANDIDATES)).fetchall()
     else:
-        if index is None:
-            raise ValueError("Explicit local retrieval requires a local index.")
-        chunks = index["chunks"]
+        if (index is None or index.get("collection_id") != pointer.get("collection_id")
+                or index.get("corpus_sha256") != pointer.get("corpus_sha256")):
+            raise ValueError("Index/serving pointer mismatch.")
+        chunks = allowed_chunks(index["chunks"], scope)
+        lookup = {chunk["source_id"]: chunk for chunk in chunks}
         ranked = sorted([(chunk["source_id"], sum(a * b for a, b in zip(embedding, vector)))
-                         for chunk, embedding in zip(chunks, index["vectors"])], key=lambda row: (-row[1], row[0]))[:20]
+                         for chunk, embedding in zip(index["chunks"], index["vectors"]) if chunk["source_id"] in lookup],
+                        key=lambda row: (-row[1], row[0]))[:CANDIDATES]
     lexical = bm25_ranking(question, chunks)
     fused = reciprocal_rank_fusion([lexical, ranked])
-    lookup = {chunk["source_id"]: chunk for chunk in chunks}
-    # Avoid showing multiple overlapping chunks from a single parent section.
-    selected, seen_parents = [], set()
-    for identifier in fused:
-        chunk = lookup[identifier]
-        if chunk["parent_id"] not in seen_parents:
-            selected.append(chunk)
-            seen_parents.add(chunk["parent_id"])
-        if len(selected) == MAX_SOURCES:
-            break
+    selected = section_results(fused, lookup)
     top_similarity = float(ranked[0][1]) if ranked else 0.0
     # This is a fixed conservative retrieval gate, not a calibrated probability.
     eligible = bool(lexical) and top_similarity >= .30
-    return selected, {"method": "bm25+pgvector-cosine-rrf" if backend == "pgvector" else "bm25+local-cosine-rrf",
+    diagnostics = {}
+    if evaluation:
+        diagnostics = {"ranked_ids": {
+            method: [item["source_id"] for item in section_results(ids, lookup)]
+            for method, ids in (("bm25", [key for key, _ in lexical[:CANDIDATES]]),
+                                ("vector", [key for key, _ in ranked[:CANDIDATES]]), ("rrf", fused))}}
+    return selected, {**diagnostics, "evidence_scope": scope, "method": "bm25+pgvector-cosine-rrf" if backend == "pgvector" else "bm25+local-cosine-rrf",
                       "collection_id": pointer["collection_id"], "candidate_count": len(fused),
                       "top_cosine_similarity": top_similarity, "evidence_gate_passed": eligible,
                       "local_test_backend": backend == "local"}
@@ -476,7 +574,7 @@ def select_sources(question, sources, config):
     body = {
         "model": config["model"], "instructions": instructions,
         "input": canonical({"QUESTION": question, "SOURCES": [
-            {key: source[key] for key in ("source_id", "status", "document_title", "location", "quote")}
+            {key: source.get(key) for key in ("source_id", "status", "as_of", "provenance", "document_title", "location", "quote")}
             for source in sources]}),
         "text": {"format": {"type": "json_schema", "name": "document_excerpt_selection",
                             "strict": True, "schema": ANSWER_SCHEMA}},
@@ -548,7 +646,66 @@ def duplicate_guard(pairs):
     return result
 
 
-def build(repo_root, output_dir, backend, config=None, prepared_index=None):
+def embedding_key(chunk):
+    text = "\n".join(chunk[key] for key in ("document_title", "location", "quote"))
+    key = digest(canonical([EMBEDDING_MODEL, DIMENSIONS, "title-location-quote-v1", text]).encode())
+    return key, text
+
+
+def cached_embeddings(index, output_dir, api_key):
+    """Checkpoint each completed provider batch. Only active chunks enter the published index."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(output_dir / "document-vectors.sqlite3", timeout=60)
+    ordered = [embedding_key(chunk) for chunk in index["chunks"]]
+    tokens = created = 0
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS embeddings (key TEXT PRIMARY KEY, vector TEXT NOT NULL)")
+        # Seed from a verified pre-cache collection when upgrading an existing installation.
+        active = output_dir / "active_collection.json"
+        if active.is_file() and not db.execute("SELECT 1 FROM embeddings LIMIT 1").fetchone():
+            pointer = json.loads(active.read_text(encoding="utf-8"))
+            identifier = pointer.get("collection_id", "")
+            if re.fullmatch(r"rag-[0-9a-f]{20}", identifier):
+                prior = output_dir / "collections" / (identifier + ".json")
+                if prior.is_file():
+                    previous = json.loads(prior.read_text(encoding="utf-8"))
+                    validate_index(previous)
+                    with db:
+                        db.executemany("INSERT OR IGNORE INTO embeddings VALUES (?,?)", (
+                            (embedding_key(chunk)[0], canonical(vector))
+                            for chunk, vector in zip(previous["chunks"], previous["vectors"])))
+        entries = list(dict(ordered).items())
+        vectors = {}
+        for start in range(0, len(entries), 32):
+            # Serialize the bounded batch across concurrent builders sharing this cache.
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                missing = []
+                for key, text in entries[start:start + 32]:
+                    row = db.execute("SELECT vector FROM embeddings WHERE key=?", (key,)).fetchone()
+                    if row is None:
+                        missing.append((key, text))
+                    else:
+                        vectors[key] = json.loads(row[0])
+                        vector_literal(vectors[key])
+                if missing:
+                    batch, usage = embed([text for _, text in missing], api_key)
+                    if len(batch) != len(missing):
+                        raise ValueError("Embedding batch size mismatch.")
+                    for (key, _), vector in zip(missing, batch):
+                        vector_literal(vector)
+                        db.execute("INSERT INTO embeddings VALUES (?,?)", (key, canonical(vector)))
+                        vectors[key] = vector
+                    tokens += usage["embedding_input_tokens"]
+                    created += len(batch)
+        return [vectors[key] for key, _ in ordered], {
+            "embedding_input_tokens": tokens, "embedded_chunks": created,
+            "reused_chunks": len(ordered) - created, "embedding_model": EMBEDDING_MODEL}
+    finally:
+        db.close()
+
+
+def build(repo_root, output_dir, backend, config=None, prepared_index=None, metrics_dir=None, release_manifest=None):
     if prepared_index is not None:
         index = json.loads(prepared_index.read_text(encoding="utf-8"))
         validate_index(index)
@@ -558,7 +715,7 @@ def build(repo_root, output_dir, backend, config=None, prepared_index=None):
         usage = {"embedding_input_tokens": 0, "cached_vectors_reused": True}
         return publish_index(index, index_path, output_dir, backend, usage)
     secrets = [config["api_key"], os.environ.get("ONBID_SERVICE_KEY", "")]
-    index = prepare_corpus(repo_root, output_dir, secrets)
+    index = prepare_corpus(repo_root, output_dir, secrets, metrics_dir=metrics_dir, release_manifest=release_manifest)
     index_path = output_dir / "collections" / (index["collection_id"] + ".json")
     if index_path.is_file():
         existing = json.loads(index_path.read_text(encoding="utf-8"))
@@ -567,8 +724,9 @@ def build(repo_root, output_dir, backend, config=None, prepared_index=None):
         index = existing
         usage = {"embedding_input_tokens": 0, "cached_vectors_reused": True}
     else:
-        texts = [chunk["document_title"] + "\n" + chunk["location"] + "\n" + chunk["quote"] for chunk in index["chunks"]]
-        index["vectors"], usage = embed(texts, config["api_key"])
+        validate_index(index, require_vectors=False)
+        index["vectors"], usage = cached_embeddings(index, output_dir, config["api_key"])
+        validate_index(index)
         write_json(index_path, index)
     validate_index(index)
     return publish_index(index, index_path, output_dir, backend, usage)
@@ -588,26 +746,55 @@ def publish_index(index, index_path, output_dir, backend, usage):
 def evaluate(pointer, index, config, output_dir, backend="local", use_llm=False):
     """Small developer-written source-labelled checks, not a held-out benchmark."""
     questions = [item[0] for item in EVALUATION_QUESTIONS] + list(UNANSWERABLE_QUESTIONS)
-    cache_path = output_dir / ("eval-vectors-" + digest(canonical(questions).encode())[:12] + ".json")
+    spec = {"model": EMBEDDING_MODEL, "dimensions": DIMENSIONS, "questions": questions}
+    cache_path = output_dir / ("eval-vectors-" + digest(canonical(spec).encode())[:16] + ".json")
     if cache_path.is_file():
-        vectors = json.loads(cache_path.read_text(encoding="utf-8"))["vectors"]
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        if any(cache.get(key) != value for key, value in spec.items()):
+            raise ValueError("Evaluation query-vector cache metadata mismatch.")
+        vectors = cache["vectors"]
         usage = {"embedding_input_tokens": 0, "cached_vectors_reused": True}
     else:
         vectors, usage = embed(questions, config["api_key"])
-        write_json(cache_path, {"model": EMBEDDING_MODEL, "questions": questions, "vectors": vectors})
+        write_json(cache_path, {**spec, "vectors": vectors})
+    if len(vectors) != len(questions):
+        raise ValueError("Evaluation query-vector count mismatch.")
+    for vector in vectors:
+        vector_literal(vector)
     details = []
     reciprocal_ranks = []
+    scores = {method: [] for method in ("bm25", "vector", "rrf")}
+    answers = []
     for (question, document_id, evidence_text), vector in zip(EVALUATION_QUESTIONS, vectors):
         expected = {chunk["source_id"] for chunk in index["chunks"]
                     if chunk["document_id"] == document_id and evidence_text in chunk["parent_text"]}
-        if not expected:
+        measured_label = evidence_text
+        if document_id == "executed-model":
+            # The original 10-case baseline named Random Forest. An approved new release may select another model.
+            measured_doc = next((doc for doc in index.get("documents", []) if doc["document_id"] == document_id), {})
+            measured_label = measured_doc.get("selected_model", evidence_text)
+        if not expected and measured_label == evidence_text:
             raise ValueError("Evaluation gold source is absent from this corpus.")
-        sources, retrieval = retrieve(question, pointer, vector, backend, index)
+        sources, retrieval = retrieve(question, pointer, vector, backend, index, evaluation=True)
+        # Freeze the original gold. The extended comparison accepts other directly supporting excerpts.
+        alternatives = ALTERNATIVES.get(question, ())
+        accepted = ((document_id, measured_label), *alternatives)
+        equivalent = {chunk["source_id"] for chunk in index["chunks"]
+                      if any(chunk["document_id"] == doc and all(term in chunk["quote"] for term in
+                          ((text,) if isinstance(text, str) else text)) for doc, text in accepted)}
+        for method, ids in retrieval["ranked_ids"].items():
+            scores[method].append(next((i for i, key in enumerate(ids, 1) if key in equivalent), None))
+        if use_llm:
+            selected = select_sources(question, sources, config)[0] if retrieval["evidence_gate_passed"] else {"source_ids": []}
+            cited = selected["source_ids"]
+            validate_selection({"source_ids": cited, "answerable": bool(cited)}, sources)
+            answers.append({"question": question, "cited_count": len(cited), "all_ids_retrieved": all(key in retrieval["ranked_ids"]["rrf"] for key in cited),
+                            "all_citations_match_accepted_evidence": bool(cited) and all(key in equivalent for key in cited)})
         rank = next((number for number, source in enumerate(sources, 1)
                      if source["source_id"] in expected), None)
         reciprocal_ranks.append(1 / rank if rank else 0)
         details.append({"question": question, "gold_source_ids": sorted(expected),
-                        "gold_document": document_id, "gold_text": evidence_text,
+                        "gold_document": document_id, "gold_text": evidence_text, "versioned_gold_text": measured_label,
                         "retrieved_source_ids": [source["source_id"] for source in sources],
                         "first_relevant_rank": rank, "evidence_gate_passed": retrieval["evidence_gate_passed"]})
     unknown = []
@@ -619,41 +806,91 @@ def evaluate(pointer, index, config, output_dir, backend="local", use_llm=False)
         abstained = not retrieval["evidence_gate_passed"] or bool(selection is not None and not selection["answerable"])
         unknown.append({"question": question, "retrieval_gate_passed": retrieval["evidence_gate_passed"],
                         "abstained": abstained, "llm_selection": selection, "provider_call": call})
-    report = {"schema_version": "document-rag-eval-v1", "collection_id": pointer["collection_id"],
+    comparison = {method: {"n": len(ranks), "hit_at": {
+                        str(k): sum(rank is not None and rank <= k for rank in ranks) / len(ranks) for k in (1, 3, 6)},
+                        "mrr_at_6": sum(1 / rank if rank else 0 for rank in ranks) / len(ranks)}
+                  for method, ranks in scores.items()}
+    report = {"schema_version": "document-rag-eval-v2", "gold_version": "legacy-10-plus-accepted-sources-v2",
+              "source_ranking_comparison": comparison, "answer_checks": answers,
+              "ranking_policy": {"candidates": CANDIDATES, "rrf_offset": RRF_OFFSET,
+                                 "limit": MAX_SOURCES, "unique_parent": True},
+              "corpus_sha256": pointer["corpus_sha256"], "embedding_model": EMBEDDING_MODEL,
+              "dimensions": DIMENSIONS, "serving_model_sha256": os.environ.get("DRIVEMATE_MODEL_SHA256") or None,
+              "answer_model": config.get("model") if use_llm else None, "collection_id": pointer["collection_id"],
               "backend": backend, "evaluation_kind": "developer_written_smoke_questions_not_held_out",
               "answerable_questions": len(details), "mrr_at_6": sum(reciprocal_ranks) / len(details),
               "recall_at": {str(k): sum(bool(item["first_relevant_rank"] and item["first_relevant_rank"] <= k)
                                         for item in details) / len(details) for k in (1, 3, 6)},
               "unanswerable_questions": len(unknown),
-              "unanswerable_abstention_rate": sum(item["abstained"] for item in unknown) / len(unknown),
+              "out_of_scope_gate_reject_rate": sum(not item["retrieval_gate_passed"] for item in unknown) / len(unknown),
+              "unanswerable_abstention_rate": sum(item["abstained"] for item in unknown) / len(unknown) if use_llm else None,
               "llm_enabled": use_llm, "usage": usage, "retrieval_cases": details, "unanswerable_cases": unknown,
               "limitations": ["Ten source-labelled developer checks are a smoke test, not general search accuracy.",
                               "Abstention is not a guarantee against hallucination or irrelevant quotation."]}
-    write_json(output_dir / ("evaluation-" + backend + ".json"), report)
+    write_json(output_dir / ("evaluation-v2-" + backend + ".json"), report)
     return report
+
+
+PUBLIC_CASES = (
+    ("차량 시가표준액 적용을 위한 행정안전부훈령 제417호의 차량 조항은?", {"tax-standard-417"}),
+    ("2026년 서울시 자료에서 용도별 내용연수·잔가율은 어디서 확인하는가?", {"seoul-vehicle-tables-2026"}),
+    ("온비드 물건 입찰결과목록의 필수 검색 조건은 무엇인가?", {"onbid-15157252"}),
+    ("물건관리번호와 공매조건번호로 상세 입찰결과를 조회하는 서비스는?", {"onbid-15157252", "onbid-15157254"}),
+)
+
+
+def evaluate_public_lexical(index):
+    validate_index(index, require_vectors=False)
+    lookup = {chunk["source_id"]: chunk for chunk in index["chunks"]}
+    available = {chunk["document_id"] for chunk in lookup.values()}
+    cases = []
+    for question, gold in PUBLIC_CASES:
+        if not gold.issubset(available):
+            raise ValueError("Prepared public source is absent.")
+        ranking = bm25_ranking(question, index["chunks"])[:CANDIDATES]
+        selected = section_results([identifier for identifier, _ in ranking], lookup)
+        position = next((rank for rank, chunk in enumerate(selected, 1) if chunk["document_id"] in gold), None)
+        cases.append({"question": question, "accepted_documents": sorted(gold), "first_rank": position})
+    return {"kind": "public_developer_questions_bm25_only", "collection_id": index["collection_id"],
+            "corpus_sha256": index["corpus_sha256"], "embedding_calls": 0, "answer_calls": 0,
+            "n": len(cases), "hit_at_1": sum(row["first_rank"] == 1 for row in cases) / len(cases),
+            "cases": cases}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("build", "prepare", "query", "evaluate"))
+    parser.add_argument("command", choices=("build", "prepare", "query", "evaluate", "evaluate-public-bm25"))
     parser.add_argument("--backend", choices=("pgvector", "local"), default="pgvector")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--collection-file", type=Path)
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--prepared-index", type=Path, help="Import a verified pre-embedded collection without external API calls")
+    parser.add_argument("--metrics-dir", type=Path, help="Reviewed directory with metrics.json and model_bundle.joblib")
+    parser.add_argument("--release-manifest", type=Path, help="Reviewed manifest pinning both model and metrics SHA256")
+    parser.add_argument("--public-only", action="store_true", help="Prepare public official sources without private inputs or embeddings")
     parser.add_argument("--allow-llm", action="store_true")
     args = parser.parse_args(argv)
     try:
         output_dir = args.output_dir or args.repo_root / "backend/data/rag"
+        if bool(args.metrics_dir) != bool(args.release_manifest) or (args.metrics_dir and
+                (args.command not in ("prepare", "build") or args.prepared_index)):
+            raise ValueError("Metric pins apply to a fresh prepare/build only.")
+        if args.public_only and (args.command != "prepare" or args.metrics_dir or args.release_manifest):
+            raise ValueError("public-only applies to public source preparation.")
         if args.command == "prepare":
-            index = prepare_corpus(args.repo_root, output_dir)
+            index = prepare_corpus(args.repo_root, output_dir, metrics_dir=args.metrics_dir,
+                                   release_manifest=args.release_manifest, public_only=args.public_only)
             write_json(output_dir / "corpus.json", index)
             result = {"document_count": len(index["documents"]), "chunk_count": len(index["chunks"]),
                       "collection_id": index["collection_id"], "external_embedding_called": False}
+        elif args.command == "evaluate-public-bm25":
+            index = json.loads((output_dir / "corpus.json").read_bytes())
+            result = evaluate_public_lexical(index)
         elif args.command == "build":
             config = None if args.prepared_index else load_openai_config(args.env_file or args.repo_root / ".env.llm.local")
-            result = build(args.repo_root, output_dir, args.backend, config, args.prepared_index)
+            result = build(args.repo_root, output_dir, args.backend, config, args.prepared_index,
+                           args.metrics_dir, args.release_manifest)
         else:
             config = load_openai_config(args.env_file or args.repo_root / ".env.llm.local")
             path = args.collection_file or output_dir / ("active_collection.json" if args.backend == "pgvector" else "local_collection.json")

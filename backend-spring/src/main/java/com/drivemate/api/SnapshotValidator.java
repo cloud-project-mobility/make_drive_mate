@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class SnapshotValidator {
+    static final Set<String> VEHICLE_OPTIONAL = Set.of("catalogId", "manufacturer", "modelName", "modelYear", "fuel");
     private static final Pattern TIMESTAMP = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})");
     private static final Set<String> OPTIONAL_NON_NULL = Set.of("origin", "destination", "eventTitle", "eventAt",
             "distanceKm", "note", "originPoint", "destinationPoint", "route", "planId", "catalogId");
@@ -42,7 +43,8 @@ public class SnapshotValidator {
 
         Map<String, JsonNode> vehicles = new HashMap<>();
         for (JsonNode vehicle : state.get("vehicles")) {
-            fields(vehicle, Set.of("id", "name", "model", "powertrain", "odometerKm", "createdAt"), Set.of("catalogId"));
+            fields(vehicle, Set.of("id", "name", "model", "powertrain", "odometerKm", "createdAt"), VEHICLE_OPTIONAL);
+            validateVehicleDetails(vehicle);
             String id = text(vehicle, "id", 100);
             text(vehicle, "name", 60);
             text(vehicle, "model", 100);
@@ -106,7 +108,7 @@ public class SnapshotValidator {
 
         Set<String> maintenanceIds = new HashSet<>();
         for (JsonNode record : state.get("maintenance")) {
-            fields(record, Set.of("id", "vehicleId", "itemId", "odometerKm", "performedAt"), Set.of("note"));
+            fields(record, Set.of("id", "vehicleId", "itemId", "odometerKm", "performedAt"), Set.of("note", "costKrw"));
             identity(record, maintenanceIds, vehicles);
             String item = text(record, "itemId", 100);
             JsonNode vehicle = vehicles.get(record.get("vehicleId").textValue());
@@ -116,6 +118,7 @@ public class SnapshotValidator {
             if (!items.contains(item) || number(record, "odometerKm", 0, 2_000_000) > vehicle.get("odometerKm").doubleValue()) fail();
             timestamp(record, "performedAt");
             optionalText(record, "note", 500);
+            if (record.has("costKrw")) integer(record, "costKrw", 0, 1_000_000_000);
         }
     }
 
@@ -127,6 +130,19 @@ public class SnapshotValidator {
         fields(value, Set.of("longitude", "latitude"), Set.of());
         number(value, "longitude", -180, 180);
         number(value, "latitude", -90, 90);
+    }
+
+    static void validateVehicleDetails(JsonNode vehicle) {
+        for (String field : Set.of("manufacturer", "modelName", "fuel")) {
+            if (vehicle.has(field) && text(vehicle, field, field.equals("modelName") ? 100 : 60)
+                    .chars().anyMatch(character -> character < 32)) fail();
+        }
+        if (vehicle.has("modelYear")) integer(vehicle, "modelYear", 1886, 2100);
+    }
+
+    private static void integer(JsonNode node, String field, int low, int high) {
+        JsonNode value = node.get(field);
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < low || value.intValue() > high) fail();
     }
 
     public static void fields(JsonNode node, Set<String> required, Set<String> optional) {

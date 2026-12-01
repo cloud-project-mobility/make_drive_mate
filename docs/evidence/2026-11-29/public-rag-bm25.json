@@ -1,0 +1,40 @@
+{
+  "kind": "public_developer_questions_bm25_only",
+  "collection_id": "rag-6898de6d062c5af1980e",
+  "corpus_sha256": "6898de6d062c5af1980e5f897ec1c4df3c7e58fd06ae212d7e524e23ffce657b",
+  "embedding_calls": 0,
+  "answer_calls": 0,
+  "n": 4,
+  "hit_at_1": 1.0,
+  "cases": [
+    {
+      "question": "차량 시가표준액 적용을 위한 행정안전부훈령 제417호의 차량 조항은?",
+      "accepted_documents": [
+        "tax-standard-417"
+      ],
+      "first_rank": 1
+    },
+    {
+      "question": "2026년 서울시 자료에서 용도별 내용연수·잔가율은 어디서 확인하는가?",
+      "accepted_documents": [
+        "seoul-vehicle-tables-2026"
+      ],
+      "first_rank": 1
+    },
+    {
+      "question": "온비드 물건 입찰결과목록의 필수 검색 조건은 무엇인가?",
+      "accepted_documents": [
+        "onbid-15157252"
+      ],
+      "first_rank": 1
+    },
+    {
+      "question": "물건관리번호와 공매조건번호로 상세 입찰결과를 조회하는 서비스는?",
+      "accepted_documents": [
+        "onbid-15157252",
+        "onbid-15157254"
+      ],
+      "first_rank": 1
+    }
+  ]
+}

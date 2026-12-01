@@ -8,6 +8,54 @@ async function start(page: Page) {
   await expect(page.getByTestId('current-simulated-value')).toHaveText('1,809 만원');
 }
 
+test('manual holding costs work without login or requests and discard the calculation when closed', async ({
+  page,
+}) => {
+  await start(page);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/api\/v1\/(?:valuation|assistant)\//.test(request.url())) requests.push(request.url());
+  });
+  await page.getByRole('button', { name: '직접 입력한 유지비 비교', exact: true }).click();
+  const distance = page.getByLabel('직접 입력 월 예상 주행거리 (km)', { exact: true });
+  const upkeep = page.getByLabel('직접 입력 월 유지비 (만원)', { exact: true });
+  const calculate = page.getByRole('button', { name: '보유 기간별 유지비 계산', exact: true });
+  const result = page.getByTestId('manual-holding-result');
+  await expect(distance).toHaveValue('');
+  await expect(upkeep).toHaveValue('');
+  await calculate.click();
+  await expect(distance).toHaveAttribute('aria-invalid', 'true');
+  await expect(upkeep).toHaveAttribute('aria-invalid', 'true');
+  await expect(result).toHaveCount(0);
+  await distance.fill('750.5');
+  await upkeep.fill('12.3456');
+  await calculate.click();
+  for (const value of [
+    '지금 (0개월)',
+    '누적 유지비 0원',
+    '6개월 후',
+    '추가 주행거리 4,503km',
+    '누적 유지비 740,736원',
+    '12개월 후',
+    '추가 주행거리 9,006km',
+    '누적 유지비 1,481,472원',
+  ])
+    await expect(result.getByText(value, { exact: true })).toBeVisible();
+  await upkeep.fill('0');
+  await expect(result).toHaveCount(0);
+  await calculate.click();
+  await expect(result.getByText('누적 유지비 0원', { exact: true })).toHaveCount(3);
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: '직접 입력한 유지비 비교 닫기', exact: true }).click();
+  await page.getByRole('button', { name: '직접 입력한 유지비 비교', exact: true }).click();
+  await expect(result).toHaveCount(0);
+  await expect(distance).toHaveValue('');
+  expect(requests).toEqual([]);
+});
+
 test('the default synthetic example exposes provenance, all horizons and cost decomposition', async ({
   page,
 }) => {

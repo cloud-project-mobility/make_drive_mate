@@ -368,6 +368,9 @@
                     },
                     {
                       "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/latest.json"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/daily/state.json"
                     }
                   ]
                 },
@@ -381,7 +384,10 @@
                   },
                   "Condition": {
                     "StringEquals": {
-                      "s3:prefix": "data/cycles/latest.json"
+                      "s3:prefix": [
+                        "data/cycles/latest.json",
+                        "data/cycles/daily/state.json"
+                      ]
                     }
                   }
                 }
@@ -433,15 +439,6 @@
             "PolicyDocument": {
               "Version": "2012-10-17",
               "Statement": [
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "s3:GetObject"
-                  ],
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/${ReleaseKey}"
-                  }
-                },
                 {
                   "Effect": "Allow",
                   "Action": [
@@ -610,6 +607,37 @@
               {
                 "Name": "SPRING_SQL_INIT_MODE",
                 "Value": "never"
+              },
+              {
+                "Fn::If": [
+                  "UseStaticWeb",
+                  {
+                    "Name": "DRIVEMATE_STATIC_WEB_BUCKET",
+                    "Value": {
+                      "Ref": "StaticWebBucket"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "UseWebCd",
+                  {
+                    "Name": "DRIVEMATE_STATIC_WEB_STORE",
+                    "Value": {
+                      "Fn::GetAtt": [
+                        "WebRevisionStore",
+                        "Arn"
+                      ]
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
               }
             ],
             "Secrets": [
@@ -847,24 +875,6 @@
                 "Name": "AWS_REGION",
                 "Value": {
                   "Ref": "AWS::Region"
-                }
-              },
-              {
-                "Name": "DRIVEMATE_RELEASE_BUCKET",
-                "Value": {
-                  "Ref": "DataBucket"
-                }
-              },
-              {
-                "Name": "DRIVEMATE_RELEASE_KEY",
-                "Value": {
-                  "Ref": "ReleaseKey"
-                }
-              },
-              {
-                "Name": "DRIVEMATE_RELEASE_SHA256",
-                "Value": {
-                  "Ref": "ReleaseSha256"
                 }
               },
               {
@@ -1157,32 +1167,209 @@
                 "OriginReadTimeout": 120,
                 "OriginKeepaliveTimeout": 5
               }
+            },
+            {
+              "Fn::If": [
+                "UseStaticWeb",
+                {
+                  "Id": "Web",
+                  "DomainName": {
+                    "Fn::Sub": "${StaticWebBucket}.s3.${AWS::Region}.${AWS::URLSuffix}"
+                  },
+                  "OriginAccessControlId": {
+                    "Ref": "StaticWebOac"
+                  },
+                  "S3OriginConfig": {
+                    "OriginAccessIdentity": ""
+                  }
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
             }
           ],
           "DefaultCacheBehavior": {
-            "TargetOriginId": "App",
-            "ViewerProtocolPolicy": "redirect-to-https",
-            "AllowedMethods": [
-              "DELETE",
-              "GET",
-              "HEAD",
-              "OPTIONS",
-              "PATCH",
-              "POST",
-              "PUT"
-            ],
-            "CachedMethods": [
-              "GET",
-              "HEAD"
-            ],
-            "Compress": true,
-            "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
-            "OriginRequestPolicyId": "216adef6-5c7f-47e4-b989-5492eafa07d3"
+            "Fn::If": [
+              "UseStaticWeb",
+              {
+                "TargetOriginId": "Web",
+                "ViewerProtocolPolicy": "redirect-to-https",
+                "AllowedMethods": [
+                  "GET",
+                  "HEAD"
+                ],
+                "CachedMethods": [
+                  "GET",
+                  "HEAD"
+                ],
+                "Compress": true,
+                "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+                "FunctionAssociations": [
+                  {
+                    "EventType": "viewer-request",
+                    "FunctionARN": {
+                      "Fn::GetAtt": [
+                        "WebRewrite",
+                        "FunctionARN"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "TargetOriginId": "App",
+                "ViewerProtocolPolicy": "redirect-to-https",
+                "AllowedMethods": [
+                  "DELETE",
+                  "GET",
+                  "HEAD",
+                  "OPTIONS",
+                  "PATCH",
+                  "POST",
+                  "PUT"
+                ],
+                "CachedMethods": [
+                  "GET",
+                  "HEAD"
+                ],
+                "Compress": true,
+                "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+                "OriginRequestPolicyId": "216adef6-5c7f-47e4-b989-5492eafa07d3"
+              }
+            ]
           },
           "ViewerCertificate": {
             "CloudFrontDefaultCertificate": true
-          }
+          },
+          "CacheBehaviors": [
+            {
+              "Fn::If": [
+                "UseStaticWeb",
+                {
+                  "TargetOriginId": "App",
+                  "ViewerProtocolPolicy": "redirect-to-https",
+                  "AllowedMethods": [
+                    "DELETE",
+                    "GET",
+                    "HEAD",
+                    "OPTIONS",
+                    "PATCH",
+                    "POST",
+                    "PUT"
+                  ],
+                  "CachedMethods": [
+                    "GET",
+                    "HEAD"
+                  ],
+                  "Compress": true,
+                  "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+                  "OriginRequestPolicyId": "216adef6-5c7f-47e4-b989-5492eafa07d3",
+                  "PathPattern": "/api"
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
+            },
+            {
+              "Fn::If": [
+                "UseStaticWeb",
+                {
+                  "TargetOriginId": "App",
+                  "ViewerProtocolPolicy": "redirect-to-https",
+                  "AllowedMethods": [
+                    "DELETE",
+                    "GET",
+                    "HEAD",
+                    "OPTIONS",
+                    "PATCH",
+                    "POST",
+                    "PUT"
+                  ],
+                  "CachedMethods": [
+                    "GET",
+                    "HEAD"
+                  ],
+                  "Compress": true,
+                  "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+                  "OriginRequestPolicyId": "216adef6-5c7f-47e4-b989-5492eafa07d3",
+                  "PathPattern": "/api/*"
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
+            }
+          ]
         }
+      }
+    },
+    "StaticWebOac": {
+      "Type": "AWS::CloudFront::OriginAccessControl",
+      "Condition": "UseStaticWeb",
+      "Properties": {
+        "OriginAccessControlConfig": {
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-web"
+          },
+          "OriginAccessControlOriginType": "s3",
+          "SigningBehavior": "always",
+          "SigningProtocol": "sigv4"
+        }
+      }
+    },
+    "WebRewrite": {
+      "Type": "AWS::CloudFront::Function",
+      "Condition": "UseStaticWeb",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-web-route"
+        },
+        "AutoPublish": true,
+        "FunctionConfig": {
+          "Comment": "Route Expo SPA and immutable assets to the selected release",
+          "Runtime": "cloudfront-js-2.0",
+          "KeyValueStoreAssociations": {
+            "Fn::If": [
+              "UseWebCd",
+              [
+                {
+                  "KeyValueStoreARN": {
+                    "Fn::GetAtt": [
+                      "WebRevisionStore",
+                      "Arn"
+                    ]
+                  }
+                }
+              ],
+              {
+                "Ref": "AWS::NoValue"
+              }
+            ]
+          }
+        },
+        "FunctionCode": {
+          "Fn::If": [
+            "UseWebCd",
+            {
+              "Fn::Sub": "import cf from 'cloudfront';\nconst store = cf.kvs();\nasync function handler(event) {\n    const r = event.request;\n    if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) {\n        r.uri = '/web/shared' + r.uri;\n        return r;\n    }\n    const revision = await store.exists('revision') ? await store.get('revision') : '${StaticWebRevision}';\n    if (!/^[0-9a-f]{40}$/.test(revision)) return {statusCode: 503, statusDescription: 'Invalid web revision'};\n    const page = r.uri === '/favicon.ico' || r.uri === '/favicon.png' ? r.uri : '/index.html';\n    r.uri = '/web/releases/' + revision + page;\n    return r;\n}"
+            },
+            {
+              "Fn::Sub": "function handler(event) {\n    var r = event.request;\n    if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) r.uri = '/web/shared' + r.uri;\n    else if (r.uri === '/favicon.ico' || r.uri === '/favicon.png') r.uri = '/web/releases/${StaticWebRevision}' + r.uri;\n    else r.uri = '/web/releases/${StaticWebRevision}/index.html';\n    return r;\n}"
+            }
+          ]
+        }
+      }
+    },
+    "WebRevisionStore": {
+      "Type": "AWS::CloudFront::KeyValueStore",
+      "Condition": "UseWebCd",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-web-revision"
+        },
+        "Comment": "Deployment revision pointer for this distribution"
       }
     }
   },
@@ -1272,6 +1459,27 @@
     "RefreshQueueArn": {
       "Type": "String",
       "AllowedPattern": "arn:aws:sqs:.*"
+    },
+    "StaticWebBucket": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(|[a-z0-9-]{3,63})",
+      "Description": "Dedicated private web bucket from static-web-bucket.json."
+    },
+    "StaticWebRevision": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(|[0-9a-f]{40})",
+      "Description": "Verified initial web revision. Empty restores the app origin."
+    },
+    "StaticWebCd": {
+      "Type": "String",
+      "AllowedValues": [
+        "enabled",
+        "disabled"
+      ],
+      "Default": "disabled",
+      "Description": "Resolve the live release from one dedicated CloudFront key value store."
     }
   },
   "Conditions": {
@@ -1283,6 +1491,49 @@
               "Ref": "KakaoSecretArn"
             },
             ""
+          ]
+        }
+      ]
+    },
+    "UseStaticWeb": {
+      "Fn::And": [
+        {
+          "Fn::Not": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "StaticWebBucket"
+                },
+                ""
+              ]
+            }
+          ]
+        },
+        {
+          "Fn::Not": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "StaticWebRevision"
+                },
+                ""
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "UseWebCd": {
+      "Fn::And": [
+        {
+          "Condition": "UseStaticWeb"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "StaticWebCd"
+            },
+            "enabled"
           ]
         }
       ]
@@ -1382,6 +1633,15 @@
         "Fn::Sub": "https://${Distribution.DomainName}"
       },
       "Description": "Application HTTPS address"
+    },
+    "WebRevisionStoreArn": {
+      "Condition": "UseWebCd",
+      "Value": {
+        "Fn::GetAtt": [
+          "WebRevisionStore",
+          "Arn"
+        ]
+      }
     }
   }
 }

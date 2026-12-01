@@ -14,6 +14,9 @@ export interface AuctionDraft {
   engine: string;
   monthlyKm: string;
   upkeep: string;
+  minimumHold: string;
+  targetSale: string;
+  holdingBudget: string;
 }
 export interface ConsultationVehicleIdentity {
   make: string | null;
@@ -69,15 +72,23 @@ export function createAuctionDraft(
     : undefined;
   const years = vehicle?.model.match(/\b(?:19|20)\d{2}\b/g) ?? [];
   return {
-    make: entry?.manufacturer ?? '',
-    model: entry?.model ?? '',
-    year: years.length === 1 ? years[0] : '',
+    make: entry?.manufacturer ?? vehicle?.manufacturer ?? '',
+    model: entry?.model ?? vehicle?.modelName ?? '',
+    year:
+      vehicle?.modelYear !== undefined
+        ? String(vehicle.modelYear)
+        : years.length === 1
+          ? years[0]
+          : '',
     mileage: vehicle ? String(vehicle.odometerKm) : '',
-    fuel: '',
+    fuel: vehicle?.fuel ?? '',
     category: '',
     engine: '',
     monthlyKm: '1000',
     upkeep: '',
+    minimumHold: '',
+    targetSale: '',
+    holdingBudget: '',
   };
 }
 export function auctionInputFromDraft(draft: AuctionDraft, now = new Date()): AuctionAnalysisInput {
@@ -98,14 +109,34 @@ export function auctionInputFromDraft(draft: AuctionDraft, now = new Date()): Au
     if (value.length > 100 || /[\u0000-\u001f\u007f]/.test(value))
       throw new Error('차량 정보에 지원하지 않는 문자가 있어요.');
   }
+  const minimum = draft.minimumHold.trim()
+    ? number(draft.minimumHold, '최소 보유기간', 24)
+    : undefined;
+  if (minimum !== undefined && !Number.isInteger(minimum))
+    throw new Error('최소 보유기간은 정수 개월로 입력해 주세요.');
+  const criteria = {
+    ...(minimum !== undefined ? { minimum_hold_months: minimum } : {}),
+    ...(draft.targetSale.trim()
+      ? { target_sale_krw: Math.round(number(draft.targetSale, '목표 매도가', 100_000) * 10_000) }
+      : {}),
+    ...(draft.holdingBudget.trim()
+      ? {
+          holding_budget_krw: Math.round(
+            number(draft.holdingBudget, '누적 비용 한도', 100_000) * 10_000,
+          ),
+        }
+      : {}),
+  };
   return {
+    ...(Object.keys(criteria).length ? { holding_criteria: criteria } : {}),
     vehicle: {
       make: draft.make.trim() || null,
       model: draft.model.trim(),
       fuel: draft.fuel.trim() || null,
       vehicle_category: draft.category.trim() || null,
       age_years: now.getFullYear() - year,
-      odometer_km: number(draft.mileage, '주행거리'),
+      model_year: year,
+      odometer_km: number(draft.mileage, '주행거리', 2_000_000),
       engine_cc: draft.engine.trim() ? number(draft.engine, '배기량', 30_000) : null,
     },
     monthly_km: number(draft.monthlyKm, '월 주행거리', 100_000),

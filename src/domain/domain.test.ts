@@ -389,3 +389,34 @@ test('persisted enum values must be strings and welcome cannot hide existing rec
   );
   assert.equal(parseStoredState(JSON.stringify(createInitialState())).ok, true);
 });
+
+test('maintenance cost survives restore and an edit cannot transfer a record to another car', () => {
+  let state = withVehicle();
+  state = appReducer(state, { type: 'ADD_VEHICLE', vehicle: vehicle('other') });
+  const record = {
+    id: 'repair',
+    vehicleId: 'car',
+    itemId: 'tires',
+    odometerKm: 50,
+    performedAt: '2025-01-10T00:00:00Z',
+  };
+  state = appReducer(state, { type: 'ADD_MAINTENANCE', record });
+  assert.equal(isAppState(state), true);
+  state = appReducer(state, {
+    type: 'UPDATE_MAINTENANCE',
+    record: { ...record, itemId: 'brakes', costKrw: 41000 },
+  });
+  assert.equal(JSON.parse(JSON.stringify(state)).maintenance[0].costKrw, 41000);
+  assert.equal(isAppState(state), true);
+  assert.throws(() =>
+    appReducer(state, { type: 'UPDATE_MAINTENANCE', record: { ...record, vehicleId: 'other' } }),
+  );
+  assert.throws(() =>
+    appReducer(state, { type: 'UPDATE_MAINTENANCE', record: { ...record, costKrw: -1 } }),
+  );
+  assert.throws(() =>
+    appReducer(state, { type: 'DELETE_MAINTENANCE', vehicleId: 'other', recordId: 'repair' }),
+  );
+  state = appReducer(state, { type: 'DELETE_MAINTENANCE', vehicleId: 'car', recordId: 'repair' });
+  assert.equal(state.maintenance.length, 0);
+});

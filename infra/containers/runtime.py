@@ -162,6 +162,33 @@ def refresh_analytics(client, bucket, key, target):
     return True
 
 
+def refresh_freshness(client, bucket, target):
+    key = "data/cycles/daily/state.json"
+    listing = client.list_objects_v2(Bucket=bucket, Prefix=key, MaxKeys=1)
+    if not any(item.get("Key") == key for item in listing.get("Contents", [])):
+        return False
+    state = strict_json(object_bytes(client, bucket, key, MAX_REPORT))
+    if state.get("schema_version") != "onbid-daily-v1":
+        raise ValueError("Unexpected refresh schema")
+    active = state.get("active")
+    if active is None:
+        return False
+    from datetime import date, datetime
+    first = date.fromisoformat(active["source_from"])
+    last = date.fromisoformat(active["source_through"])
+    day = date.fromisoformat(active["business_date"])
+    published = datetime.fromisoformat(active["published_at"])
+    if first > last or (day - last).days != 1 or published.utcoffset() is None:
+        raise ValueError("Invalid refresh dates")
+    digest(active["data_version"])
+    if type(active["clean_count"]) is not int or active["clean_count"] < 0:
+        raise ValueError("Invalid refresh count")
+    public = {name: active[name] for name in ("source_from", "source_through", "business_date",
+                                               "published_at", "data_version", "clean_count")}
+    write_atomic(target, json.dumps(public).encode())
+    return True
+
+
 def validate_pointer(content):
     if len(content) > 32 * 1024:
         raise ValueError("RAG pointer exceeds limit")
@@ -251,8 +278,6 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
     password = environment.get("DRIVEMATE_DB_PASSWORD", "")
     if not re.fullmatch(r"[A-Za-z0-9.-]+", host) or not password:
         raise ValueError("Application database connection is incomplete")
-    if not environment.get("OPENAI_API_KEY") or not environment.get("DRIVEMATE_KNOWLEDGE_ALLOWED_EMAILS"):
-        raise ValueError("RAG runtime settings are incomplete")
     result = dict(environment)
     result.pop("ONBID_SERVICE_KEY", None)
     certificate = "/etc/drivemate/rds-global-bundle.pem"
@@ -269,13 +294,14 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
         "DRIVEMATE_MODEL_BUNDLE": str(artifacts / "model/model_bundle.joblib"),
         "DRIVEMATE_MODEL_SHA256": hashes["model/model_bundle.joblib"],
         "DRIVEMATE_ANALYTICS_REPORT": str(report_path),
+        "DRIVEMATE_ANALYTICS_FRESHNESS": str(report_path.with_name("freshness.json")),
         "DRIVEMATE_RAG_WORKER": str(app_root / "backend/scripts/document_rag.py"),
         "DRIVEMATE_RAG_COLLECTION": str(artifacts / "backend/data/rag/active_collection.json"),
         "DRIVEMATE_RAG_BACKEND": "pgvector", "DRIVEMATE_PG_HOST": host, "DRIVEMATE_PG_DATABASE": "drivemate",
         "DRIVEMATE_PG_USER": "drivemate_app", "DRIVEMATE_PG_PASSWORD": password, "DRIVEMATE_PG_SSLROOTCERT": certificate,
-        "DRIVEMATE_PREDICTION_TIMEOUT_SECONDS": "115", "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2", "MKL_NUM_THREADS": "2",
+        "DRIVEMATE_PREDICTION_TIMEOUT_SECONDS": "115", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
     })
-    for key, value in {"DRIVEMATE_PROVIDER_MODE": "mock", "DRIVEMATE_ALLOW_LLM": "true", "DRIVEMATE_LLM_DAILY_LIMIT": "20", "OPENAI_MODEL": "gpt-6-astra"}.items():
+    for key, value in {"DRIVEMATE_PROVIDER_MODE": "mock", "DRIVEMATE_ALLOW_LLM": "true" if result.get("OPENAI_API_KEY") else "false", "DRIVEMATE_LLM_DAILY_LIMIT": "20", "OPENAI_MODEL": "gpt-6-astra"}.items():
         result.setdefault(key, value)
     result.pop("LOGGING_FILE_NAME", None)
     return result

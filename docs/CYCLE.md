@@ -73,39 +73,8 @@ review_required
 
 모든 성공 응답은 `production_promoted=false`다. 실행 완료와 모델 평가 통과·사용 승인은 다르다. 새 후보를 운영에 반영하려면 데이터 단위, 표본 수, 전체·하위집단 오차, 제공률, 불확실성 구간, 실제 판매가격과의 차이를 별도로 검토하고 명시적으로 모델 경로를 변경한다. 이 사이클은 OpenAI 호출을 하지 않으며 LLM 비용을 발생시키지 않는다.
 
-## EC2 · SQS · S3 worker
+## 일일 갱신과 모델 후보 평가
 
-`infra/aws/cycle_worker.py`는 Spring과 분리된 단일 프로세스 worker다. `infra/aws/requirements-aws.txt`를 같은 Python 3.12 환경에 설치한다. AWS 자격 증명은 SDK 기본 체인으로 해결하며, 배포 환경에서는 EC2 instance profile을 사용한다. 정적 AWS 액세스 키를 코드에 넣지 않는다.
+운영용 일일 정보 갱신은 `backend/scripts/onbid_daily.py`가 담당한다. 원본·정제·집계 변경을 검증한 뒤 S3의 활성 포인터를 조건부 게시한다. 인증된 `GET /api/v1/analytics/freshness`는 이 자료의 개찰일 범위, 게시 시각, 자료 버전, 정제 건수, 06:00 KST 기한 지연 여부를 읽는다. 모델·RAG는 일일 수집 경로와 독립적으로 승인 및 배포한다.
 
-```text
-python infra/aws/cycle_worker.py
-python infra/aws/cycle_worker.py --once
-```
-
-`--once`도 실제 큐를 한 번 조회하는 운영 명령이다. 오프라인 테스트 명령은 아래와 같다.
-
-```text
-python -m unittest discover -s infra/aws -p test_cycle_worker.py -v
-```
-
-필수 환경변수는 `AWS_REGION`, `DRIVEMATE_CYCLE_QUEUE_URL`, `DRIVEMATE_DATA_BUCKET`이다. 추가 설정은 `DRIVEMATE_REPO_ROOT`, `DRIVEMATE_CYCLE_OUTPUT_ROOT`, 선택 KMS 키 `DRIVEMATE_DATA_KMS_KEY_ARN`이다. 온비드 키는 bootstrap의 `ONBID_SERVICE_KEY` 또는 `DRIVEMATE_ONBID_SECRET_ARN`이 가리키는 Secrets Manager JSON의 `ONBID_SERVICE_KEY`를 시작 시 읽는다. 실행 중에만 쓰는 키 파일은 임시 디렉터리의 0600 파일이며 원본·보고서 경로와 분리한다.
-
-메시지 본문은 **정확히** `{"kind":"refresh","schema_version":1}`만 허용한다. 본문으로 명령·날짜·키·파일 경로를 바꾸지 못한다. 조회 기간은 실행일의 한국 시간 어제까지 최근 365일이다.
-
-- 최대 한 메시지씩, 20초 long polling. HTTP read timeout은 35초로 더 길게 설정했다.
-- 최초 visibility 900초, 60초마다 900초로 갱신한다. 갱신 실패 시 진행 중 수집·학습 프로세스를 중단한다.
-- 전체 작업 deadline은 1,800초다. 종료 시 자식 프로세스를 정리하고 실패 메시지를 삭제하지 않는다.
-- 큐에 `RedrivePolicy.maxReceiveCount=3`과 DLQ가 없으면 시작을 거절한다. 실제 DLQ 생성·권한·스케줄 설정은 별도 인프라 배포에 속한다.
-- SQS MessageId의 SHA256을 작업 ID로 사용한다. `data/cycles/completed/<job-id>.json`이 있으면 재수집하지 않고 메시지를 삭제한다. 완료 marker는 모든 게시가 성공한 뒤, 메시지를 삭제하기 전에 쓴다. 이는 완료 작업의 중복 방지이며 모든 장애 상황에 대한 exactly-once 보장은 아니다.
-- `data/cycles/jobs/<job-id>.json`의 사용/예약 ledger가 동일 메시지의 재시도까지 합쳐 온비드 요청을 100회 이내로 제한한다. 요청 전 남은 예산을 예약하고, 자식 수집 manifest의 실제 요청 수로 정산한다. 강제 종료로 정산 여부가 불명확하면 자동으로 다시 과금성 호출을 허용하지 않는다. 관리자가 원본 manifest와 ledger를 확인해야 한다.
-- 전처리·학습 실패 후 원본 수집이 완료되어 있으면 재시도는 해당 원본을 재사용한다. S3 업로드 실패 후 로컬 분석이 완료되어 있으면 분석 결과를 재사용한다.
-
-실행 데이터는 우선 `pipeline/jobs/<job-id>/runs/<run-id>/`에 보관한다. 성공한 실행의 원본·정제 CSV·모델·보고서를 `s3://<data-bucket>/data/cycles/<run-id>/`로 올린 뒤, S3 `data/cycles/latest.json`을 단일 객체 PUT으로 게시한다. 이후 Spring이 읽는 로컬 `pipeline/latest.json`도 원자적으로 교체한다. `.env` 등 숨김 파일·심볼릭 링크·지원하지 않는 확장자는 업로드하지 않는다. 암호화는 기본 SSE-S3(AES256), KMS 환경변수가 있으면 지정 KMS 키를 사용한다. public ACL은 지정하지 않으며 버킷의 Block Public Access는 인프라에서 강제한다.
-
-instance profile 또는 ECS cycle task role에는 해당 큐의 ReceiveMessage, DeleteMessage, ChangeMessageVisibility, GetQueueAttributes, 데이터 버킷의 이 prefix에 대한 GetObject/PutObject, 필요한 경우 지정 Secret의 GetSecretValue와 지정 KMS 키 권한만 부여한다. 추가로 버킷 ARN에 ListBucket을 허용하되 `s3:prefix`를 `data/cycles/*`로 제한한다. worker는 정확한 객체 키를 Prefix로 한 `ListObjectsV2(MaxKeys=1)` 결과에서 동일 Key가 확인될 때만 GetObject한다. 없는 marker의 GetObject가 권한 구성에 따라 403으로 반환되는 문제를 피하고, 목록 권한 오류는 성공이나 없음으로 감추지 않는다. 기존 EC2 역할에 새 worker를 적용할 때도 이 제한된 ListBucket 권한을 먼저 추가해야 한다. 원문·모델은 비공개 객체이며 공개 분석 화면은 집계 JSON을 읽는다.
-
-9개 오프라인 어댑터 테스트로 완료 중복 방지, 업로드 전 게시 금지, 실패 시 미삭제, 재시도 예산 정산, 강제 종료 예약 보존, 메시지 본문 제한, 집계 파일 권한, 정확한 S3 객체 존재 검사와 스트림 종료를 확인했다. worker의 `umask 077` 아래에서도 API와 공유하는 `latest.json`만 교체 전에 `0640`으로 지정해 같은 배포 그룹이 읽을 수 있도록 한다. 원본·모델 파일 권한은 넓히지 않는다. AWS 실환경 실행 성공은 별도 배포 및 실제 큐·S3 검증 기록으로 확인해야 한다.
-
-ECS의 `cycle` 컨테이너는 `--once`로 한 메시지만 처리하는 별도 task다. 현재 최초 ECS 템플릿은 task definition만 만들며 자동 실행 일정은 없다. API 이미지 CD가 cycle revision을 자동 갱신하거나 주기 실행을 시작하지 않는다. 별도 실행·동시 실행 수 1·재시도 보관 전략을 검토한 뒤 운영한다.
-
-공식 참고: [SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html), [SQS long polling 설정](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueProps.html).
+위의 `onbid_pipeline.py`와 `/analytics/latest`는 기존 모델 후보 평가와 이력 조회용으로 유지한다. 두 엔드포인트의 데이터 범위와 기준일이 다를 수 있다. 03:00 KST 새벽 예약, queue 확인, 실패 재개, 권한, 롤백 명령 및 로컬 재생 증거는 운영 문서에 있다. [일일 배치 운영 문서](../infra/aws/ECS-CYCLE-SCHEDULE.md)

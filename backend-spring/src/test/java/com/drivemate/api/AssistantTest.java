@@ -46,15 +46,17 @@ class AssistantTest {
         HttpServletRequest http = mock(HttpServletRequest.class);
         when(auth.require(http)).thenReturn(Map.of("id", "synthetic-account"));
         var controller = new AssistantController(auth, store, service, budget);
+        when(budget.run(eq("assistant"), eq("synthetic-account"), any())).thenAnswer(invocation ->
+                invocation.<java.util.function.Supplier<JsonNode>>getArgument(2).get());
         var input = request();
         controller.query(input, http);
         verify(store).rateLimit("assistant:synthetic-account", 12, 60);
-        verify(budget).consume();
+        verify(budget).run(eq("assistant"), eq("synthetic-account"), any());
         verify(service).query(input);
         var bad = request();
         ((ObjectNode) bad.get("context")).put("address", "private-synthetic");
         assertThrows(ApiException.class, () -> controller.query(bad, http));
-        verify(budget, times(1)).consume();
+        verify(budget, times(1)).run(eq("assistant"), eq("synthetic-account"), any());
     }
 
     @Test void disabledServiceAndExhaustedBudgetNeverStartProvider() throws Exception {
@@ -67,7 +69,7 @@ class AssistantTest {
         PaidApiBudget budget = mock(PaidApiBudget.class);
         HttpServletRequest http = mock(HttpServletRequest.class);
         when(auth.require(http)).thenReturn(Map.of("id", "synthetic"));
-        doThrow(new ApiException("rate_limited", "limit", 429)).when(budget).consume();
+        doThrow(new ApiException("rate_limited", "limit", 429)).when(budget).run(anyString(), anyString(), any());
         assertThat(assertThrows(ApiException.class, () -> new AssistantController(auth, store, service, budget).query(request(), http)).status()).isEqualTo(429);
         verify(service, never()).query(any());
     }

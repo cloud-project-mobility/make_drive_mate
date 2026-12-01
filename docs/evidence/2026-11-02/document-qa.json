@@ -2,7 +2,7 @@
   "checked_at": "2026-11-02",
   "artifacts": [
     {
-      "file": "/home/baemo_pc/261013/deliverables/03_DriveMate_PoC_계획설계서.docx",
+      "file": "03_DriveMate_PoC_계획설계서.docx",
       "pages": 11,
       "paragraphs": 103,
       "tables": 17,
@@ -12,7 +12,7 @@
       "bounds_pass": true
     },
     {
-      "file": "/home/baemo_pc/261013/deliverables/04_DriveMate_중간보고서.docx",
+      "file": "04_DriveMate_중간보고서.docx",
       "pages": 12,
       "paragraphs": 130,
       "tables": 14,

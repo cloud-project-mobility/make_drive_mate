@@ -24,7 +24,9 @@ public class ApiErrors {
         ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.status());
         if (exception.status() == 401) response.header("WWW-Authenticate", "Bearer");
         if (exception.status() == 429) response.header("Retry-After", "60");
-        return response.body(Map.of("error", Map.of("code", exception.code(), "message", exception.getMessage())));
+        var error = new java.util.LinkedHashMap<>(Map.of("code", exception.code(), "message", exception.getMessage()));
+        if (exception.scope() != null) error.put("scope", exception.scope());
+        return response.body(Map.of("error", error));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})

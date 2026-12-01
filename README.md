@@ -1,18 +1,30 @@
-# DriveMate · make_drive_mate
+# DriveMate
+
+[12월 1일 Android UI 및 ECS API 호환성 변경·검증 기록](docs/android-2026-12-01.md)
 
 차량 정보를 등록하고 **현재 조건의 공매 참고 가격, 향후 보유 시나리오, 판단 근거**를 함께 확인하는 차량 관리·분석 프로젝트입니다. 차량 가격은 ML이 계산하고, GPT는 차량·정비·이동 계획에 관한 일반 상담과 근거 설명을 담당합니다. 프로젝트 문서 검색은 별도의 허용 계정 기능입니다.
 
 **현재 기본 백엔드는 Spring Boot입니다.** Python은 데이터 수집·전처리·학습·추론·문서 검색 작업을 담당합니다. `backend/app/`에 남아 있는 FastAPI 코드는 이전 구현이며 기본 실행 서버가 아닙니다.
 
-[팀 작업 분담](docs/TEAM-HANDOFF.md) · [전체 구조](docs/ARCHITECTURE.md) · [문서 수정 위치](docs/DOCUMENT-CHANGE-MAP.md) · [GitHub Actions](https://github.com/cloud-project-mobility/make_drive_mate/actions)
+[팀 작업 분담](docs/TEAM-HANDOFF.md) · [전체 구조](docs/ARCHITECTURE.md) · [문서 수정 위치](docs/DOCUMENT-CHANGE-MAP.md) · [이 저장소의 GitHub Actions](https://github.com/cloud-project-mobility/261128/actions)
 
 배포 웹 로그인과 비밀번호 변경은 [계정 사용 안내](docs/ACCOUNT-ACCESS.md)를 확인하세요. 준비된 소유자 계정의 최초 비밀번호는 사용자가 나중에 WSL 도우미에서 직접 설정하기로 했으며, 아직 변경하지 않았습니다. 일반 사용자는 웹에서 회원가입할 수 있습니다.
 
-## 현재 구현 상태
+## 2026년 11월 29일 인수본
 
-운영 확인: **ECS Fargate API revision 6·cycle revision 6와 공개 HTTPS/WSS 서비스**. **[DriveMate 웹 열기](https://d2a3l7qimjk3ir.cloudfront.net)**. 기존 RDS를 재사용하며 첫 데이터 사이클·API 집계 갱신이 성공했고 주간 요청과 시간 단위 worker 예약도 활성화했습니다. 이전 EC2·CloudFront·VPC origin 정리도 완료했습니다. 공개 저장소의 소스와 별도로 준비한 비공개 데이터가 필요한 기능을 구분합니다.
+미국 AWS Academy 교육용 웹은 독립 계정·차량 저장소를 사용합니다. 예시 차량으로 둘러보거나 직접 가입할 수 있습니다. [교육용 웹](https://hb1cl5efq8.execute-api.us-east-1.amazonaws.com) · [교육용 기능·운영비·검증](docs/ACADEMY-DEPLOYMENT.md) · [요청 흐름부터 배포·복구까지 아키텍처 설명](docs/ACADEMY-ARCHITECTURE.md)
 
-**UI 03은 소스 `9c50cfc9`의 v7 이미지로 운영 배포됐습니다.** 공개 상태 응답과 HTML·웹 번들의 해시가 검증본과 일치합니다. 같은 소스의 [새 Android APK 빌드](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/41861259652)는 내부용 APK 생성·정적 검사를 완료했으며, 실제 휴대전화 검증은 아직입니다. [UI 03 변경·검증 범위](docs/UI-03.md)
+처음 실행하는 팀원은 [로컬 시작·검증·실제 자료 연결](docs/FINAL-STATUS.md)을 참고하세요. [요구사항 대응표](docs/REQUIREMENTS-TRACEABILITY.md), [16쪽 발표 교체 원고와 데모](docs/PRESENTATION.md), [FinOps 실험](docs/FINOPS-EVALUATION.md)에 제출 자료를 모았습니다.
+
+이 저장소는 11월 29일 작업본 `a0c82c0`에서 소스와 제출 자료를 인계받았습니다. 아래 이전 배포의 커밋 번호와 Actions 실행 링크는 당시 작업 기록을 가리킵니다.
+
+## 기존 운영 기록과 이번 변경
+
+2026년 11월 5일 운영 기록: **ECS Fargate API revision 6·cycle revision 6와 공개 HTTPS/WSS 서비스**. **[DriveMate 웹 열기](https://d2a3l7qimjk3ir.cloudfront.net)**. 기존 RDS를 재사용하며 첫 데이터 사이클·API 집계 갱신이 성공했고 당시 주간 요청과 시간 단위 worker 예약을 활성화했습니다. 이번 소스에는 03:00 KST 일일 증분 갱신과 큐 확인 후 기동하는 worker가 있으며 실제 예약 변경은 미검증입니다. 이전 EC2·CloudFront·VPC origin 정리도 완료했습니다. 공개 저장소의 소스와 별도로 준비한 비공개 데이터가 필요한 기능을 구분합니다.
+
+**11월 5일 UI 03 배포 기록의 소스는 `9c50cfc9`, 이미지는 v7입니다.** 당시 공개 상태 응답과 HTML·웹 번들의 해시를 검증했습니다. 같은 소스의 [당시 Android APK 빌드](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/41861259652)는 내부용 APK 생성·정적 검사를 완료했으며, 실제 휴대전화 검증은 아직입니다. [UI 03 변경·검증 범위](docs/UI-03.md)
+
+아래 표의 ECS·APK·RAG 실행은 당시 운영 기록입니다. 이번 코드에서 다시 확인한 항목과 실측값은 [11월 29일 인수 기록](docs/FINAL-STATUS.md)에 있습니다.
 
 | 영역          | 구현·검증 상태                                                                                                | 실행 조건·남은 일                                                                                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,8 +35,8 @@
 | GPT 상담·설명 | ECS revision 6에서 유료 상담 1건 `gpt-6-astra` 응답 확인. 가격은 `random_forest_log`가 계산하고 LLM 생성 아님 | 연결·응답 구조 확인이며 일반 정확도 평가가 아님. 이전 [문서 평가 10건](docs/RAG-EVALUATION-20261104.md)은 자동 8/10, 추가 원문 대조 결과 별도                     |
 | 문서 RAG      | 6개 문서·83개 청크. RDS pgvector 적재와 최종 ECS HTTPS 검색·권한 검증 완료                                    | 공개 경로에서 출처 6개·다른 계정 403 확인. 이 검증은 `use_llm=false` 검색이며 새 LLM 품질 평가가 아님                                                             |
 | 실시간 위치   | 웹에서 같은 계정 기기의 최근 위치 중계·중지, 다른 계정 격리                                                   | AWS HTTPS/WSS에서 합성 좌표로 검증. 이 동기화 화면은 웹 전용이며 Android APK에서는 미지원                                                                         |
-| 데이터 사이클 | 첫 ECS 실행 성공, S3와 공개 API 집계 일치. 새 API cycle 정제 2,187행                                          | 주간 요청·시간 단위 worker 예약 활성화. 새 후보의 모델 자동 승격 없음; 첫 정기 실행 관측은 별도                                                                   |
-| CI            | 이전 커밋 `76ae3787`의 Spring·Python·웹·release 성공 이력                                                     | 최신 `9c50cfc9`의 [CI 실행](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/41861245740)은 진행 중. 원격 최종 결과와 수동 배포 검증을 구분 |
+| 데이터 사이클 | 첫 ECS 실행 성공, S3와 공개 API 집계 일치. 새 API cycle 정제 2,187행                                          | 이전 배포에 주간 요청·시간 단위 worker 예약이 기록됨. 새 일일 예약은 미배포. 새 후보의 모델 자동 승격 없음; 첫 정기 실행 관측은 별도                                                                   |
+| CI            | 이전 커밋 `76ae3787`의 Spring·Python·웹·release 성공 이력                                                     | 11월 5일 UI 03 [CI 실행](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/41861245740)은 성공으로 종료. 11월 29일 로컬 코드의 원격 CI는 대기 |
 | AWS / CD      | Fargate 1 task·CloudFront 정상, 공개 검증·이전 EC2 정리 완료. 현재 이미지 ECR 기본 OS 검사 완료               | **CD 미활성**: GitHub OIDC 조회가 조직 SCP에 거절됨. 후속 배포 작업은 의도대로 건너뜀                                                                             |
 
 공개 clone에는 **소스·테스트·기술 문서·코드 전용 노트북**이 있습니다. API 키, 계정 DB, 원시·정제 데이터, 학습 모델, 원본 Word/PPT, 문서 본문·검색 인덱스, 데이터가 내장된 Colab 사본은 포함하지 않습니다.
@@ -99,8 +111,8 @@ Spring이 인증·접근 권한·입력 검증·요청 한도를 처리하고, �
 ### 1. 소스 설치와 예시 화면
 
 ```bash
-git clone https://github.com/cloud-project-mobility/make_drive_mate.git
-cd make_drive_mate
+git clone https://github.com/cloud-project-mobility/261128.git
+cd 261128
 npm ci
 npm run web
 ```
@@ -155,7 +167,7 @@ flowchart LR
     E --> F["Spring 분석 API<br/>화면에서 확인"]
 ```
 
-`backend/scripts/onbid_pipeline.py`가 사이클을 실행합니다. 실패한 실행이 마지막 성공 결과를 덮어쓰지 않으며, 새 후보 모델을 서비스 모델로 자동 교체하지 않습니다. 운영 경로는 EventBridge → SQS → 별도 ECS 일회 worker → S3 집계 → API의 집계 갱신이며 첫 실행과 공개 API 갱신이 성공했습니다. 주간 요청은 월요일 02:00 KST, worker는 매시 05분에 실행되도록 활성화했습니다. worker는 큐가 비면 종료하므로 매시간 새 데이터를 수집한다는 뜻은 아닙니다. 첫 정기 실행의 실제 성공 여부는 이후 관측해야 합니다.
+`backend/scripts/onbid_pipeline.py`가 사이클을 실행합니다. 실패한 실행이 마지막 성공 결과를 덮어쓰지 않으며, 새 후보 모델을 서비스 모델로 자동 교체하지 않습니다. 운영 경로는 EventBridge → SQS → 별도 ECS 일회 worker → S3 집계 → API의 집계 갱신이며 첫 실행과 공개 API 갱신이 성공했습니다. 새 일일 경로는 03:00 KST 큐 요청, 변경 사건 병합과 정제, 조건부 S3 게시, 실제 기준일 조회로 이어집니다. 로컬 재생 결과와 배포 전·후 확인 명령은 [일일 배치 운영 문서](infra/aws/ECS-CYCLE-SCHEDULE.md)에 있습니다.
 
 현재 모델 데이터의 **개찰일 기준 조회 기간은 2025-11-04~2026-11-03**이며 실제 수집일은 2026-11-04입니다. 원본 5,268행 → 승용 범주 2,284행 → 정제 2,197행이며, 폐차·고철·점검용·다수 차량 묶음과 단위가 불명확한 자료를 구분했습니다.
 

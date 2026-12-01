@@ -1,0 +1,53 @@
+{
+  "checkedAt": "2026-11-29T05:56:59.804Z",
+  "command": "npm run test:a11y",
+  "environment": "로컬 프로덕션 웹 빌드 · Chromium · 로컬 Spring mock · 예시 차량",
+  "engine": {
+    "axeCore": "4.14.0",
+    "playwright": "1.64.1"
+  },
+  "wcagTags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "viewports": {
+    "desktop": "1440x1000",
+    "mobile": "390x844"
+  },
+  "keyboard": {
+    "journey": "웰컴 화면에서 Tab으로 예시 차량 버튼에 포커스를 이동하고 Enter로 홈에 진입",
+    "passed": true,
+    "fieldDisclosure": {
+      "spec": "tests/e2e/field-accessibility.spec.ts",
+      "projects": [
+        "desktop-chromium",
+        "mobile-chromium"
+      ],
+      "passed": 2,
+      "journey": "Tab으로 차량 세부 정보에 포커스를 이동하고 Enter로 펼침·접힘 상태 및 다음 필드로의 포커스 이동을 확인",
+      "verifiedEntrySha256": "b520d408d5631e6172202b6cf41a0f830957094f4e9ce7fa32671bad4fbb9016"
+    }
+  },
+  "screenViewportCases": 10,
+  "scans": 21,
+  "violationsByRule": {},
+  "totalViolations": 0,
+  "consoleErrors": 0,
+  "scansByScreen": {
+    "welcome-desktop": 1,
+    "garage-desktop": 1,
+    "garage-mobile": 2,
+    "/maintenance": 3,
+    "/vehicle?id=demo-avante": 3,
+    "/plan": 3,
+    "/route": 4,
+    "/trips": 1,
+    "/settings": 2,
+    "/notifications": 1
+  },
+  "scope": "검사 화면과 스크롤 위치의 자동 규칙 및 명시된 키보드 경로. 전체 접근성 적합성이나 실제 보조기기 검증은 별도다.",
+  "entryBundleSha256": "7c0a442dd74199b0b3d4ca69fdd7be082d5a3ab1d521c78fdf43c2e7aa815fca",
+  "appSource": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418"
+}

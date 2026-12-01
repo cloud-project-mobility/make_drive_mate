@@ -10,3 +10,16 @@ backend-spring/data
 test-results
 playwright-report
 artifacts
+.tools
+**/.tools
+**/.aws
+**/.ssh
+**/.env*
+**/.npmrc
+**/credentials.json
+**/client_secret*.json
+**/service-account*.json
+**/application_default_credentials.json
+**/drivemate-backup-*.json
+**/drivemate-recovery-*.json
+private

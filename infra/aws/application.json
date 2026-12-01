@@ -479,7 +479,7 @@
               "Arn"
             ]
           },
-          "maxReceiveCount": 3
+          "maxReceiveCount": 6
         }
       }
     },
@@ -487,14 +487,14 @@
       "Type": "AWS::Events::Rule",
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Weekly Monday 02:00 KST data refresh; enable after validation",
+          "why": "Daily 03:00 KST data refresh, retaining the existing rule in place",
           "must": [
             "candidate models never auto-promoted"
           ]
         }
       },
       "Properties": {
-        "ScheduleExpression": "cron(0 17 ? * SUN *)",
+        "ScheduleExpression": "cron(0 18 * * ? *)",
         "State": {
           "Ref": "EnableSchedule"
         },
@@ -507,7 +507,12 @@
                 "Arn"
               ]
             },
-            "Input": "{\"kind\":\"refresh\",\"schema_version\":1}"
+            "InputTransformer": {
+              "InputPathsMap": {
+                "timestamp": "$.time"
+              },
+              "InputTemplate": "{\"kind\":\"refresh\",\"schema_version\":2,\"scheduled_at\":<timestamp>}"
+            }
           }
         ]
       }

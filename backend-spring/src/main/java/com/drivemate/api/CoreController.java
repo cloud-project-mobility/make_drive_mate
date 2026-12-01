@@ -43,7 +43,7 @@ public class CoreController {
     public Map<String, Object> health() {
         store.health();
         return Map.of("status", "ok", "provider_mode", settings.providerMode(), "schema_version", 2,
-                "backend", "spring", "version", "0.2.0");
+                "backend", "spring", "version", "0.2.0", "location_relay_enabled", settings.locationRelayEnabled());
     }
 
     @PostMapping("/auth/register")

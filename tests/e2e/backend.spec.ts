@@ -1,3 +1,4 @@
+import { readLocalSnapshot } from '../../src/services/deviceGarage';
 import { expect, test, type Page } from '@playwright/test';
 
 const backendUrl = process.env.DRIVEMATE_BACKEND_URL;
@@ -395,7 +396,7 @@ test('HTTPS service account registration preserves session and logout behavior w
   const saved = await page.evaluate(() => JSON.stringify(localStorage));
   expect(saved).not.toContain('synthetic-service-session-token');
   expect(saved).not.toContain('synthetic-service-password');
-  await page.getByRole('button', { name: '외부 서비스 연결', exact: true }).click();
+  await page.getByRole('button', { name: /^외부 서비스 연결(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '외부 연동 준비 상태 확인', exact: true }).click();
   await expect(
     page.getByText('서비스 키 연결 · 실제 조회 이력 있음', { exact: true }),
@@ -425,7 +426,7 @@ test('HTTPS service account password change validates confirmation and returns t
     .fill('synthetic-service-password');
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
-  await page.getByRole('button', { name: '계정 보안', exact: true }).click();
+  await page.getByRole('button', { name: /^계정 보안(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '비밀번호 변경', exact: true }).click();
   await page.getByLabel('현재 비밀번호', { exact: true }).fill('synthetic-wrong-password');
   await page.getByLabel('새 비밀번호', { exact: true }).fill('synthetic-new-password');
@@ -464,7 +465,7 @@ test('real local account stores a revisioned backup, restores after confirmation
   page,
 }) => {
   const credentials = await register(page);
-  await page.getByRole('button', { name: '외부 서비스 연결', exact: true }).click();
+  await page.getByRole('button', { name: /^외부 서비스 연결(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '외부 연동 준비 상태 확인', exact: true }).click();
   await expect(page.getByText('예시 데이터 · 실제 계정 연결 안 됨', { exact: true })).toHaveCount(
     3,
@@ -473,7 +474,7 @@ test('real local account stores a revisioned backup, restores after confirmation
     page.getByRole('button', { name: 'Google 캘린더 연결 준비', exact: true }),
   ).toHaveCount(0);
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
-    await page.getByRole('button', { name: '계정별 서버 백업', exact: true }).click();
+    await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(
     page.getByText('이 계정에는 아직 서버 백업이 없어요.', { exact: true }),
@@ -481,7 +482,7 @@ test('real local account stores a revisioned backup, restores after confirmation
   await page.getByRole('button', { name: '현재 기기 데이터를 서버에 저장', exact: true }).click();
   await page.getByRole('button', { name: '서버에 저장 확정', exact: true }).click();
   await expect(page.getByText('서버 백업 버전 1에 저장했어요.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '운전·알림 설정', exact: true }).click();
+  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
   await page.getByRole('textbox', { name: '여유 시간 (분)', exact: true }).fill('25');
   await page.getByRole('button', { name: '기본 시간 저장', exact: true }).click();
   await page.getByRole('button', { name: '서버 백업을 기기에 복원', exact: true }).click();
@@ -507,7 +508,7 @@ test('real local account stores a revisioned backup, restores after confirmation
   await page.getByLabel('테스트 계정 비밀번호', { exact: true }).fill(credentials.password);
   await page.getByRole('button', { name: '로컬 서버 로그인', exact: true }).click();
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
-    await page.getByRole('button', { name: '계정별 서버 백업', exact: true }).click();
+    await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(page.getByText(/서버 버전 1 · 차량 3대/)).toBeVisible();
   await page.getByRole('button', { name: '로컬 서버 로그아웃', exact: true }).click();
@@ -520,13 +521,13 @@ test('real mock providers import timed and all-day events, calculate selected co
   await register(page);
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
   await page.getByRole('button', { name: '차량 정보 수정', exact: true }).click();
-  await page.getByRole('button', { name: '차량 연동 상태', exact: true }).click();
+  await page.getByRole('button', { name: /^차량 연동 상태(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 예시 차량 상태 확인', exact: true }).click();
   await expect(page.getByText('예시 차량 · 현대 계정 연결 안 됨', { exact: true })).toBeVisible();
   await expect(page.getByText(/관측 시각의 시간대가 확인되지 않았어요/)).toBeVisible();
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   const vehicleSummary = page
-    .getByRole('button', { name: '차량 선택', exact: true })
+    .getByRole('button', { name: / · 차량 선택$/ })
     .locator('..')
     .locator('..');
   await expect(vehicleSummary.getByTestId('vehicle-odometer')).toHaveText('48,250');
@@ -629,7 +630,7 @@ test('real backend rejects stale snapshot upload without replacing either copy',
   request,
 }) => {
   const credentials = await register(page);
-  await page.getByRole('button', { name: '외부 서비스 연결', exact: true }).click();
+  await page.getByRole('button', { name: /^외부 서비스 연결(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '외부 연동 준비 상태 확인', exact: true }).click();
   await expect(page.getByText('예시 데이터 · 실제 계정 연결 안 됨', { exact: true })).toHaveCount(
     3,
@@ -638,7 +639,7 @@ test('real backend rejects stale snapshot upload without replacing either copy',
     page.getByRole('button', { name: 'Google 캘린더 연결 준비', exact: true }),
   ).toHaveCount(0);
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
-    await page.getByRole('button', { name: '계정별 서버 백업', exact: true }).click();
+    await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(
     page.getByText('이 계정에는 아직 서버 백업이 없어요.', { exact: true }),
@@ -648,7 +649,12 @@ test('real backend rejects stale snapshot upload without replacing either copy',
   });
   expect(login.ok()).toBeTruthy();
   const session = await login.json();
-  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!));
+  const { parsed } = readLocalSnapshot(
+    await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')!),
+  );
+  expect(parsed.ok).toBeTruthy();
+  if (!parsed.ok) throw new Error(parsed.error);
+  const state = parsed.state;
   state.settings.walkMinutes = 17;
   const concurrent = await request.put(`${backendUrl}/api/v1/state`, {
     headers: { Authorization: `Bearer ${session.access_token}` },
@@ -669,7 +675,7 @@ test('real backend rejects stale snapshot upload without replacing either copy',
     page.getByRole('button', { name: '현재 기기 데이터를 서버에 저장', exact: true }),
   ).toHaveCount(0);
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
-    await page.getByRole('button', { name: '계정별 서버 백업', exact: true }).click();
+    await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(page.getByText(/서버 버전 1 · 차량 3대/)).toBeVisible();
 });
@@ -684,7 +690,7 @@ test('revoked server session requires fresh login and preserves device data', as
   });
   expect(result.ok()).toBeTruthy();
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
-    await page.getByRole('button', { name: '계정별 서버 백업', exact: true }).click();
+    await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(
     page.getByText(

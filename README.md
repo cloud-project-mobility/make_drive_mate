@@ -27,6 +27,8 @@
 
 차량 정보를 등록하고 **현재 조건의 공매 참고 가격, 향후 보유 시나리오, 판단 근거**를 함께 확인하는 차량 관리·분석 프로젝트입니다. 차량 가격은 ML이 계산하고, GPT는 차량·정비·이동 계획에 관한 일반 상담과 근거 설명을 담당합니다. 프로젝트 문서 검색은 별도의 허용 계정 기능입니다.
 
+[차종별 검색 문서와 공매 ML 검증](docs/VEHICLE-RAG-ML-CHECK.md)에서 제조사 자료로 시험한 질문, 검색 실행 방법, 국산차 후보 모델의 시험 오차와 아반떼 가격 유보 사례를 확인할 수 있습니다.
+
 **현재 기본 백엔드는 Spring Boot입니다.** Python은 데이터 수집·전처리·학습·추론·문서 검색 작업을 담당합니다. `backend/app/`에 남아 있는 FastAPI 코드는 이전 구현이며 기본 실행 서버가 아닙니다.
 
 [팀 작업 분담](docs/TEAM-HANDOFF.md) · [전체 구조](docs/ARCHITECTURE.md) · [문서 수정 위치](docs/DOCUMENT-CHANGE-MAP.md) · [이 저장소의 GitHub Actions](https://github.com/cloud-project-mobility/261128/actions)

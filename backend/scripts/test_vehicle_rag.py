@@ -50,6 +50,45 @@ class VehicleRagTests(unittest.TestCase):
         self.network.start()
         self.addCleanup(self.network.stop)
 
+    def test_reviewed_manuals_match_driver_questions_within_their_scope(self):
+        manuals = Path(__file__).resolve().parents[2] / "docs/vehicle-manuals.json"
+        index = rag.reviewed_corpus(manuals)
+        cases = [
+            (identity(), "주행 직후 뜨거운 타이어 공기압을 낮춰도 돼요?", "avante-cn7-2023:cold-tires"),
+            (identity(), "정체 구간에서 짧은 거리 출퇴근을 반복해요", "avante-cn7-2023:service-conditions"),
+            (identity(), "출발 전 누유나 램프도 확인해야 하나요?", "avante-cn7-2023:daily-check"),
+            (identity(make="기아", model="K5", model_year=2024, fuel="HEV"),
+             "교환 시기가 남아 있어도 오일량은 확인해야 하나요?", "k5-dl3kh-2024:oil-check"),
+            (identity(make="기아", model="K5", model_year=2024, fuel="HEV"),
+             "시내 정체에서 자주 멈추고 출발해요", "k5-dl3kh-2024:service-conditions"),
+            (identity(model="아이오닉5", model_year=2024, fuel="전기"),
+             "겨울에 주행가능거리가 줄어요", "ioniq5-ne1-2024:driving-range"),
+        ]
+        for car, question, expected in cases:
+            eligible = [chunk for chunk in index["chunks"] if rag.applies(chunk["applicability"], car)]
+            with self.subTest(question=question):
+                self.assertEqual(rag.manual_ranking(question, eligible)[0][0], expected)
+        avante = [chunk for chunk in index["chunks"] if rag.applies(chunk["applicability"], identity())]
+        self.assertEqual(rag.manual_ranking("주행거리가 많으면 중고차 시세가 떨어져요?", avante), [])
+        self.assertTrue(rag.manual_ranking("매도 전에 타이어 공기압은 언제 확인하나요?", avante))
+        for car in (identity(model_year=2022), identity(fuel="경유"), identity(fuel=None)):
+            self.assertFalse(any(rag.applies(chunk["applicability"], car) for chunk in index["chunks"]))
+
+    def test_reviewed_manuals_build_reuses_provider_vectors(self):
+        manuals = Path(__file__).resolve().parents[2] / "docs/vehicle-manuals.json"
+        vector = [1.0] + [0.0] * (documents.DIMENSIONS - 1)
+        def embed(texts, _key):
+            return [vector for _ in texts], {"embedding_input_tokens": 12}
+        with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", OPENAI_API_KEY="unit-test"):
+            with patch.object(documents, "embed", side_effect=embed) as provider:
+                first = rag.build(None, directory, "local", manuals=manuals)
+                second = rag.build(None, directory, "local", manuals=manuals)
+            self.assertEqual(provider.call_count, 1)
+            self.assertTrue(first["external_embedding_called"])
+            self.assertFalse(second["external_embedding_called"])
+            pointer = rag.load_pointer(Path(directory) / "local_collection.json", second["pointer_sha256"])
+            self.assertEqual(pointer["chunk_count"], 6)
+
     def test_private_collection_and_mixed_or_tabular_sources_are_rejected(self):
         index = fixture()
         for mutation in (lambda x: x.update(purpose="private_project"),

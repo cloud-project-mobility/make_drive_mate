@@ -99,6 +99,10 @@ test('vehicle retrieval identity uses catalog fields and matching confirmed fuel
     fuel: null,
   });
   assert.equal(consultationVehicleIdentity(selected, confirmed, now, [entry]).fuel, '휘발유');
+  const saved = { ...selected, fuel: 'LPG' };
+  assert.equal(consultationVehicleIdentity(saved, null, now, [entry]).fuel, 'LPG');
+  const wrongYear = { ...confirmed, vehicle: { ...confirmed.vehicle, model_year: 2019 } };
+  assert.equal(consultationVehicleIdentity(saved, wrongYear, now, [entry]).fuel, 'LPG');
   for (const changed of [
     { ...confirmed, vehicle: { ...confirmed.vehicle, model: '다른 차' } },
     { ...confirmed, vehicle: { ...confirmed.vehicle, make: '다른 제조사' } },

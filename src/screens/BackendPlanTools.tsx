@@ -299,7 +299,7 @@ function BackendRouteSearchContent({
       {freshEstimate && (
         <Notice
           title={`${freshEstimate.source === 'mock' ? '예시 경로' : '경로 조회'} · ${(freshEstimate.distance_m / 1000).toFixed(1)} km · ${Math.ceil(freshEstimate.duration_s / 60)}분`}
-          body={`마지막 계산 ${new Date(freshEstimate.computed_at).toLocaleTimeString('ko-KR')}${polling.error ? '' : ' · 이 화면에서 5분 간격으로 갱신해요.'}`}
+          body={`마지막 계산 ${new Date(freshEstimate.computed_at).toLocaleTimeString('ko-KR')}${polling.error ? '' : ' · 이 화면에서 10초 간격으로 갱신해요.'}`}
         />
       )}
     </View>

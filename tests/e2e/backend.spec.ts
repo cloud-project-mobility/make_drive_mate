@@ -48,7 +48,7 @@ async function openSelectedRoute(page: Page) {
   }
 }
 
-test('foreground route polling coalesces clicks, refreshes in five minutes and pauses on quota', async ({
+test('foreground route polling coalesces clicks, refreshes in ten seconds and pauses on quota', async ({
   page,
 }) => {
   await openSelectedRoute(page);
@@ -77,12 +77,12 @@ test('foreground route polling coalesces clicks, refreshes in five minutes and p
     true,
   );
   await calculate.click();
-  await page.clock.fastForward(299_999);
+  await page.clock.fastForward(9_999);
   expect(attempts).toBe(1);
   await page.clock.fastForward(1);
   await expect.poll(() => attempts).toBe(2);
   await expect(calculate).toBeEnabled();
-  await page.clock.fastForward(300_000);
+  await page.clock.fastForward(10_000);
   await expect(
     page.getByText(/호출 한도에 도달했어요.*자동 갱신을 멈췄어요/).first(),
   ).toBeVisible();
@@ -221,7 +221,7 @@ test('saved route polling ignores GPS observations and stops after navigation', 
     await expect(page.getByText(`약 ${accuracy}m`, { exact: true })).toBeVisible();
   }
   expect(attempts).toBe(2);
-  await page.clock.fastForward(300_000);
+  await page.clock.fastForward(10_000);
   await expect.poll(() => attempts).toBe(3);
   await page.getByRole('button', { name: '출발 알림 관리', exact: true }).click();
   await expect(refresh).toBeHidden();

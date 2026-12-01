@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRoutePoller, ROUTE_REFRESH_MS } from './routePolling';
 
-test('a confirmed visible route refreshes at five minutes; GPS renders and duplicate clicks do not request', async (t) => {
+test('a confirmed visible route refreshes at ten seconds; GPS renders and duplicate clicks do not request', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
   let calls = 0;
   const poller = createRoutePoller(

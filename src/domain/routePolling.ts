@@ -1,5 +1,5 @@
 /** One foreground route calculation per confirmed set of inputs. GPS updates never enter this clock. */
-export const ROUTE_REFRESH_MS = 5 * 60_000;
+export const ROUTE_REFRESH_MS = 10_000;
 
 export function createRoutePoller(
   load: (signal: AbortSignal) => Promise<void>,

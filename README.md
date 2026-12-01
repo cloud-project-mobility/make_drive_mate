@@ -10,6 +10,10 @@
 |:---:|:---:|:---:|
 | [<img src="docs/evidence/android-1.0.2/login.png" alt="이메일과 비밀번호를 입력하는 로그인 화면" width="208">](docs/evidence/android-1.0.2/login.png) | [<img src="docs/evidence/android-1.0.2/signup.png" alt="새 계정을 만드는 회원가입 화면" width="208">](docs/evidence/android-1.0.2/signup.png) | [<img src="docs/evidence/android-1.0.2/home.png" alt="예시 차량과 이동 계획, 유지비 비교, 차량 관리를 표시한 홈" width="208">](docs/evidence/android-1.0.2/home.png) |
 
+[카카오 경로를 저장한 APK 화면](docs/evidence/android-1.0.2/route.png) · [12월 2일 APK와 모바일 웹에서 직접 확인한 기능](docs/android-ui-verification-2026-12-02.md)
+
+**1.0.3의 경로 갱신 간격은 10초입니다.** 선택한 경로의 첫 계산 후 화면이 열려 있는 동안 다시 조회합니다. 다른 화면으로 이동하거나 앱이 백그라운드로 가면 자동 조회를 멈춥니다.
+
 차량 정보를 등록하고 **현재 조건의 공매 참고 가격, 향후 보유 시나리오, 판단 근거**를 함께 확인하는 차량 관리·분석 프로젝트입니다. 차량 가격은 ML이 계산하고, GPT는 차량·정비·이동 계획에 관한 일반 상담과 근거 설명을 담당합니다. 프로젝트 문서 검색은 별도의 허용 계정 기능입니다.
 
 **현재 기본 백엔드는 Spring Boot입니다.** Python은 데이터 수집·전처리·학습·추론·문서 검색 작업을 담당합니다. `backend/app/`에 남아 있는 FastAPI 코드는 이전 구현이며 기본 실행 서버가 아닙니다.

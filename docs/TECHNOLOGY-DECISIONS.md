@@ -33,7 +33,7 @@ PostgreSQL 16.15에서 같은 Java 서비스 메서드에 동일한 합성 관�
 | Python 3.11·uv·프로젝트 전용 venv | lock과 Python 버전으로 팀원의 의존성 조합을 재현한다. 프로젝트별 런타임이 다른 앱의 환경과 분리된다. | 새 환경은 패키지 파일이나 캐시가 필요하다. lock이 외부 인증·인증서 조건까지 보장하지는 않는다. [uv 동기화](https://docs.astral.sh/uv/concepts/projects/sync/) |
 | python-dotenv·httpx | 지정한 .env만 보간 없이 읽는다. HTTPS 호스트·timeout·재시도를 명시하고 MockTransport로 같은 클라이언트·파서를 시험한다. | 실제 공급자 권한은 실호출이 필요하다. 환경 프록시를 무시하므로 프록시 필수 환경은 별도 구성이 필요하다. [HTTPX transports](https://www.python-httpx.org/advanced/transports/) |
 | dataclass·Decimal | 거리·단위·공급자 시각·수신시각을 구분하고 명시적 파서로 null과 모르는 단위를 거절한다. | dataclass 자체는 런타임 검증기가 아니다. 명세가 바뀌면 파서와 테스트를 함께 갱신한다. [Python dataclasses](https://docs.python.org/3.11/library/dataclasses.html) |
-| 카카오 REST 폴링과 별도 위치 공유 WebSocket | 사용자 요청 직후 경로를 구하고 활성 화면에서 5분마다 다시 조회한다. GPS 수정만으로 카카오 호출이 늘지 않는다. 같은 계정 기기의 위치 공유에는 사용자가 켠 WebSocket을 쓴다. | 5분은 앱 정책이다. 교통 반영 지연·일일 한도·동시 화면 증가를 운영에서 확인한다. [경로 스케줄러](../src/domain/routePolling.ts) · [카카오 길찾기](https://developers.kakaomobility.com/guide/navi-api/directions.html) |
+| 카카오 REST 폴링과 별도 위치 공유 WebSocket | 사용자 요청 직후 경로를 구하고 활성 화면에서 10초마다 다시 조회한다. GPS 수정만으로 카카오 호출이 늘지 않는다. 같은 계정 기기의 위치 공유에는 사용자가 켠 WebSocket을 쓴다. | 10초는 조회 간격이다. 교통 반영 지연·일일 한도·동시 화면 증가를 운영에서 확인한다. [경로 스케줄러](../src/domain/routePolling.ts) · [카카오 길찾기](https://developers.kakaomobility.com/guide/navi-api/directions.html) |
 | pytest·JUnit·H2·PostgreSQL·Playwright | 현대 오류 계약은 pytest, 저장·동시성은 빠른 H2와 실제 PostgreSQL, 사용자 화면은 두 폭의 Playwright로 검증한다. | Mock·로컬 DB·웹 브라우저에서 측정한 결과는 운영 부하, 실제 현대 권한, 기기 GPS의 증거로 쓸 수 없다. [H2 호환 모드](https://www.h2database.com/html/features.html) |
 
 ## 다음 작업

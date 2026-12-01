@@ -81,7 +81,7 @@ class VehicleRagTest {
         try (var service = new AssistantService(json, "fixed-python", "fixed/onbid_worker.py", "", true,
                 true, "/fixed/public.json", "a".repeat(64), "pgvector") {
             @Override Process start(List<String> command) {
-                assertThat(command).containsExactly("fixed-python", "fixed/assistant_worker.py", "--allow-llm",
+                assertThat(command).containsExactly("fixed-python", java.nio.file.Path.of("fixed", "assistant_worker.py").toString(), "--allow-llm",
                         "--vehicle-rag-enabled", "--vehicle-collection", "/fixed/public.json",
                         "--vehicle-collection-sha256", "a".repeat(64), "--vehicle-rag-backend", "pgvector");
                 return new Process() {

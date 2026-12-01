@@ -44,7 +44,7 @@ export function useRoutePolling(client: BackendClient, key: string, reading: Rou
           cause.status < 500 &&
           cause.status !== 408;
         const paused = permanent || failures >= 2;
-        const next = paused ? '자동 갱신을 멈췄어요.' : '5분 뒤에 한 번 더 확인해요.';
+        const next = paused ? '자동 갱신을 멈췄어요.' : '10초 뒤에 한 번 더 확인해요.';
         update({ loading: false, error: `${backendMessage(cause)} ${next}` });
         return paused ? 'pause' : 'retry';
       },

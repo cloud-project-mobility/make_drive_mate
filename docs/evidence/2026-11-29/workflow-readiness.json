@@ -1,0 +1,56 @@
+{
+  "observed_at_kst": "2026-11-29T15:06:30.807493+09:00",
+  "repository": "cloud-project-mobility/make_drive_mate",
+  "repository_visibility": "public",
+  "apk_workflow": {
+    "name": "Build internal Android APK",
+    "state": "active",
+    "path": ".github/workflows/android-apk.yml"
+  },
+  "aws_role_arn_repository_variable_listed": false,
+  "recent_deploy_runs": [
+    {
+      "conclusion": "skipped",
+      "createdAt": "2026-11-25T06:53:13Z",
+      "databaseId": 45563927796,
+      "event": "workflow_run",
+      "headSha": "34b720410ba3180a34e97cfcba3d2147f8228c14",
+      "status": "completed"
+    },
+    {
+      "conclusion": "skipped",
+      "createdAt": "2026-11-25T06:41:12Z",
+      "databaseId": 45562442552,
+      "event": "workflow_run",
+      "headSha": "8e5c3f8085c88c15f1ca291e5b7cd542a00cd4c2",
+      "status": "completed"
+    },
+    {
+      "conclusion": "skipped",
+      "createdAt": "2026-11-10T05:29:06Z",
+      "databaseId": 42762409543,
+      "event": "workflow_run",
+      "headSha": "dde036b0c88f95a2e0241ce6d6605b30673eeb14",
+      "status": "completed"
+    }
+  ],
+  "scope": "read-only GitHub repository settings and workflow results; no AWS identity or mutation",
+  "historical_apk_run": {
+    "observed_at_kst": "2026-11-29T15:12:53.230256+09:00",
+    "id": 41861259652,
+    "source_sha": "9c50cfc982f7ca0fc8e87213b55a687fbfc37956",
+    "status": "completed",
+    "conclusion": "success",
+    "retained_artifacts_count": 0
+  },
+  "visible_release_material": {
+    "observed_at_kst": "2026-11-29T15:16:01.835133+09:00",
+    "github_release_count": 0,
+    "unexpired_actions_artifact_names": [
+      "code-release-34b720410ba3180a34e97cfcba3d2147f8228c14",
+      "spring-jar",
+      "spring-jar",
+      "web-dist"
+    ]
+  }
+}

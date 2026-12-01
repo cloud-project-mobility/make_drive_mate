@@ -25,7 +25,11 @@
 
 차종과 구동 방식은 누적거리 API가 제공하지 않는다. 화면에서 고르는 구동 방식은 앱의 분류용이며 `vehicle_profile_source=user_selected_app_category`로 기록한다. 모델명은 차종 미확인으로 표시한다. 배터리, 잔여거리, 경고 상태, GPS는 이 응답에서 만들어 넣지 않는다. 원천 Sample Car ID와 토큰은 응답/DB에 저장하지 않는다.
 
-## 배포와 현재 검증 한계
+## 2026-11-29 인수 시점
+
+이전 실험의 10월 DNS 실패 이후, 11월 25일 서버가 실제 샘플 경로에 응답해 HTTP 403을 반환한 기록이 있다. 응답 구조·주행거리 값 검증은 이루어지지 않았다. 이번 인수에서는 공개 사양과 기록을 대조했고 샘플 토큰·실차 자격을 사용하지 않았다. 수동 입력은 계속 사용할 수 있다. [11월 25일 진단](../experiments/hyundai-api-experiments/docs/evidence/sample-odometer-20261125.json) · [재검토한 공급자 계약](INTEGRATION.md)
+
+## 이전 작업 당시의 배포와 검증 한계
 
 설정은 [배포 안내](hyundai-sample-deployment.md)를 따른다. 기본 비활성이다. 샘플 기능 활성화는 Kakao/Google 전역 모드를 바꾸지 않는다. 전역 disconnected에서는 외부 호출이 차단된다.
 

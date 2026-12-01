@@ -1,0 +1,742 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "DriveMate Academy isolated HTTP API and encrypted EC2 account store; no IAM profile or public ingress",
+  "Parameters": {
+    "Ami": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+    },
+    "ZoneA": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "ZoneB": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "ArtifactBucket": {
+      "Type": "String",
+      "AllowedPattern": "[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
+    },
+    "ArtifactSha256": {
+      "Type": "String",
+      "AllowedPattern": "[a-f0-9]{64}"
+    },
+    "ExistingDataVolumeId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(|vol-[0-9a-f]{8,17})"
+    }
+  },
+  "Conditions": {
+    "NewDisk": {
+      "Fn::Equals": [
+        {
+          "Ref": "ExistingDataVolumeId"
+        },
+        ""
+      ]
+    }
+  },
+  "Rules": {
+    "SeparateZones": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "ZoneA"
+                  },
+                  {
+                    "Ref": "ZoneB"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Choose distinct AZs supported by API Gateway VPC Link"
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "Network": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.77.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true,
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-vpc"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "Igw": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Properties": {
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-egress"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "ConnectIgw": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "InternetGatewayId": {
+          "Ref": "Igw"
+        }
+      }
+    },
+    "RouteTable": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-vpc-route"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "InternetRoute": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "RouteTable"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "Igw"
+        }
+      },
+      "DependsOn": "ConnectIgw"
+    },
+    "SubnetA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "CidrBlock": "10.77.1.0/24",
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-SubnetA"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "RoutesA": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "SubnetA"
+        },
+        "RouteTableId": {
+          "Ref": "RouteTable"
+        }
+      }
+    },
+    "SubnetB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneB"
+        },
+        "CidrBlock": "10.77.2.0/24",
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-SubnetB"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "RoutesB": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "SubnetB"
+        },
+        "RouteTableId": {
+          "Ref": "RouteTable"
+        }
+      }
+    },
+    "S3Endpoint": {
+      "Type": "AWS::EC2::VPCEndpoint",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "VpcEndpointType": "Gateway",
+        "RouteTableIds": [
+          {
+            "Ref": "RouteTable"
+          }
+        ],
+        "ServiceName": {
+          "Fn::Sub": "com.amazonaws.${AWS::Region}.s3"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": "*",
+              "Action": "s3:GetObject",
+              "Resource": "*"
+            }
+          ]
+        }
+      }
+    },
+    "PrivateArtifactRead": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "ArtifactBucket"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "ReadOneArtifactInsideOriginNetwork",
+              "Effect": "Allow",
+              "Principal": "*",
+              "Action": "s3:GetObject",
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${ArtifactBucket}/releases/4a0a025f9d17a6c63e193febaa30707e52033e01/${ArtifactSha256}/code-release.zip"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceVpce": {
+                    "Ref": "S3Endpoint"
+                  }
+                },
+                "IpAddress": {
+                  "aws:VpcSourceIp": "10.77.1.10/32"
+                },
+                "Bool": {
+                  "aws:SecureTransport": "true"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "LinkGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Private API Gateway origin connection",
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8080,
+            "ToPort": 8080,
+            "CidrIp": "10.77.0.0/16"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-gateway"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "BalancerGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Private NLB from API Gateway only",
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8080,
+            "ToPort": 8080,
+            "SourceSecurityGroupId": {
+              "Ref": "LinkGroup"
+            }
+          }
+        ],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8080,
+            "ToPort": 8080,
+            "CidrIp": "10.77.1.10/32"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-nlb"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "AppGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Lab HTTP origin; no public ingress",
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8080,
+            "ToPort": 8080,
+            "SourceSecurityGroupId": {
+              "Ref": "BalancerGroup"
+            }
+          }
+        ],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-origin"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "Api": {
+      "Type": "AWS::ApiGatewayV2::Api",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-web"
+        },
+        "ProtocolType": "HTTP"
+      }
+    },
+    "Link": {
+      "Type": "AWS::ApiGatewayV2::VpcLink",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-private"
+        },
+        "SecurityGroupIds": [
+          {
+            "Ref": "LinkGroup"
+          }
+        ],
+        "SubnetIds": [
+          {
+            "Ref": "SubnetA"
+          },
+          {
+            "Ref": "SubnetB"
+          }
+        ]
+      }
+    },
+    "Balancer": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "Type": "network",
+        "Scheme": "internal",
+        "Subnets": [
+          {
+            "Ref": "SubnetA"
+          },
+          {
+            "Ref": "SubnetB"
+          }
+        ],
+        "SecurityGroups": [
+          {
+            "Ref": "BalancerGroup"
+          }
+        ],
+        "LoadBalancerAttributes": [
+          {
+            "Key": "load_balancing.cross_zone.enabled",
+            "Value": "true"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-nlb"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      }
+    },
+    "Targets": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "Port": 8080,
+        "Protocol": "TCP",
+        "TargetType": "ip",
+        "Targets": [
+          {
+            "Id": "10.77.1.10",
+            "Port": 8080
+          }
+        ],
+        "HealthCheckProtocol": "HTTP",
+        "HealthCheckPath": "/api/v1/health",
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-targets"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ],
+        "HealthCheckIntervalSeconds": 15,
+        "HealthyThresholdCount": 2,
+        "UnhealthyThresholdCount": 2
+      }
+    },
+    "Listener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "LoadBalancerArn": {
+          "Ref": "Balancer"
+        },
+        "Protocol": "TCP",
+        "Port": 8080,
+        "DefaultActions": [
+          {
+            "Type": "forward",
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ]
+      }
+    },
+    "Integration": {
+      "Type": "AWS::ApiGatewayV2::Integration",
+      "Properties": {
+        "ApiId": {
+          "Ref": "Api"
+        },
+        "IntegrationType": "HTTP_PROXY",
+        "IntegrationMethod": "ANY",
+        "IntegrationUri": {
+          "Ref": "Listener"
+        },
+        "ConnectionType": "VPC_LINK",
+        "ConnectionId": {
+          "Ref": "Link"
+        },
+        "PayloadFormatVersion": "1.0",
+        "TimeoutInMillis": 29000,
+        "RequestParameters": {
+          "overwrite:path": "$request.path"
+        }
+      }
+    },
+    "DefaultRoute": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "Api"
+        },
+        "RouteKey": "$default",
+        "Target": {
+          "Fn::Sub": "integrations/${Integration}"
+        }
+      }
+    },
+    "Stage": {
+      "Type": "AWS::ApiGatewayV2::Stage",
+      "Properties": {
+        "ApiId": {
+          "Ref": "Api"
+        },
+        "StageName": "$default",
+        "AutoDeploy": true,
+        "DefaultRouteSettings": {
+          "ThrottlingBurstLimit": 100,
+          "ThrottlingRateLimit": 25
+        }
+      },
+      "DependsOn": "DefaultRoute"
+    },
+    "DataDisk": {
+      "Type": "AWS::EC2::Volume",
+      "Properties": {
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "Encrypted": true,
+        "VolumeType": "gp3",
+        "Size": 8,
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-account-data"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      },
+      "Condition": "NewDisk",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "DependsOn": "Stage"
+    },
+    "Origin": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "Ami"
+        },
+        "InstanceType": "t3.small",
+        "CreditSpecification": {
+          "CPUCredits": "standard"
+        },
+        "MetadataOptions": {
+          "HttpTokens": "required",
+          "HttpPutResponseHopLimit": 1,
+          "InstanceMetadataTags": "disabled"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "AssociatePublicIpAddress": true,
+            "SubnetId": {
+              "Ref": "SubnetA"
+            },
+            "PrivateIpAddress": "10.77.1.10",
+            "GroupSet": [
+              {
+                "Ref": "AppGroup"
+              }
+            ]
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "Encrypted": true,
+              "VolumeType": "gp3",
+              "VolumeSize": 10,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "#!/bin/bash\nset -eu\numask 077\nexport ARTIFACT_URL='",
+                {
+                  "Fn::Sub": "https://${ArtifactBucket}.s3.${AWS::Region}.${AWS::URLSuffix}/releases/4a0a025f9d17a6c63e193febaa30707e52033e01/${ArtifactSha256}/code-release.zip"
+                },
+                "'\nexport ARTIFACT_SHA256='",
+                {
+                  "Ref": "ArtifactSha256"
+                },
+                "'\nexport PUBLIC_ORIGIN='",
+                {
+                  "Fn::GetAtt": [
+                    "Api",
+                    "ApiEndpoint"
+                  ]
+                },
+                "'\nexport SOURCE_REVISION='4a0a025f9d17a6c63e193febaa30707e52033e01'\nexport DATA_VOLUME_ID='",
+                {
+                  "Fn::If": [
+                    "NewDisk",
+                    {
+                      "Ref": "DataDisk"
+                    },
+                    {
+                      "Ref": "ExistingDataVolumeId"
+                    }
+                  ]
+                },
+                "'\nprintf '%s' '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' | base64 -d | gzip -d >/run/drivemate-cloud-bootstrap.sh\nbash /run/drivemate-cloud-bootstrap.sh\n"
+              ]
+            ]
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-web"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Academy"
+          }
+        ]
+      },
+      "DependsOn": [
+        "InternetRoute",
+        "PrivateArtifactRead",
+        "Stage",
+        "RoutesA",
+        "RoutesB"
+      ]
+    },
+    "AttachDisk": {
+      "Type": "AWS::EC2::VolumeAttachment",
+      "Properties": {
+        "Device": "/dev/sdf",
+        "InstanceId": {
+          "Ref": "Origin"
+        },
+        "VolumeId": {
+          "Fn::If": [
+            "NewDisk",
+            {
+              "Ref": "DataDisk"
+            },
+            {
+              "Ref": "ExistingDataVolumeId"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "Url": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Api",
+          "ApiEndpoint"
+        ]
+      }
+    },
+    "InstanceId": {
+      "Value": {
+        "Ref": "Origin"
+      }
+    },
+    "DataVolumeId": {
+      "Value": {
+        "Fn::If": [
+          "NewDisk",
+          {
+            "Ref": "DataDisk"
+          },
+          {
+            "Ref": "ExistingDataVolumeId"
+          }
+        ]
+      }
+    },
+    "ArtifactEndpointId": {
+      "Value": {
+        "Ref": "S3Endpoint"
+      }
+    },
+    "IngressMode": {
+      "Value": "nlb"
+    }
+  }
+}

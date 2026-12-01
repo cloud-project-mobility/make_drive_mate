@@ -1,0 +1,290 @@
+{
+  "source_kind": "synthetic replay",
+  "scope": "separate public aggregate jobs",
+  "training_kst": "2026-11-01 to 2026-11-15 00:00 (exclusive interval end)",
+  "evaluation_kst": "2026-11-15 00:00 to 2026-11-18 00:00",
+  "forecast_metrics": {
+    "knn_q90_5min": {
+      "windows": 863,
+      "pinball_loss_q90": 0.0601,
+      "above_prediction_fraction": 0.0058,
+      "missed_bursts_actual_ge_12": 1,
+      "false_positive_nonzero": 15
+    },
+    "ewma_5min": {
+      "windows": 863,
+      "pinball_loss_q90": 0.2872,
+      "above_prediction_fraction": 0.0151,
+      "missed_bursts_actual_ge_12": 10,
+      "false_positive_nonzero": 84
+    },
+    "prior_hour_q90_5min": {
+      "windows": 863,
+      "pinball_loss_q90": 0.2059,
+      "above_prediction_fraction": 0.0081,
+      "missed_bursts_actual_ge_12": 4,
+      "false_positive_nonzero": 27
+    },
+    "knn_q90_30min": {
+      "windows": 858,
+      "pinball_loss_q90": 0.0331,
+      "above_prediction_fraction": 0.007,
+      "missed_bursts_actual_ge_12": 0,
+      "false_positive_nonzero": 15
+    },
+    "ewma_30min": {
+      "windows": 858,
+      "pinball_loss_q90": 0.2992,
+      "above_prediction_fraction": 0.0524,
+      "missed_bursts_actual_ge_12": 0,
+      "false_positive_nonzero": 84
+    },
+    "prior_hour_q90_30min": {
+      "windows": 858,
+      "pinball_loss_q90": 0.3068,
+      "above_prediction_fraction": 0.0455,
+      "missed_bursts_actual_ge_12": 0,
+      "false_positive_nonzero": 27
+    }
+  },
+  "forecast_models": {
+    "5min": {
+      "version": "knn-q90-v1",
+      "sha256": "8e258b0f2d0c6b01fa009d7c26db6b76e35e48d335145df91e1174a5885e4727",
+      "start": 1793459100,
+      "end": 1794668400,
+      "buckets": 4032,
+      "horizon_ticks": 1,
+      "source": {
+        "kind": "synthetic"
+      }
+    },
+    "30min": {
+      "version": "knn-q90-v1",
+      "sha256": "85a8c2aa62d1bb0f98f0799278ad0e5de23cc09ba94b68af7726fff93231a8fe",
+      "start": 1793459100,
+      "end": 1794668400,
+      "buckets": 4032,
+      "horizon_ticks": 6,
+      "source": {
+        "kind": "synthetic"
+      }
+    }
+  },
+  "rules": {
+    "arrivals": 277,
+    "succeeded": 277,
+    "pending_at_end": 0,
+    "starts": 14,
+    "forecast_only_starts": 0,
+    "task_seconds": 7500,
+    "ready_idle_seconds": 280,
+    "cold_start_seconds_assumed": 120,
+    "wait_seconds": {
+      "p50": 320,
+      "p95": 440,
+      "p99": 460
+    },
+    "response_seconds": {
+      "p50": 340,
+      "p95": 460,
+      "p99": 480
+    },
+    "wait_over_queue_target": 0,
+    "worker_usd": 0.03998958,
+    "controller_queue_observation_storage_requests_usd": 0.02214604,
+    "estimated_known_subtotal_usd": 0.06213563,
+    "decisions": [
+      {
+        "kst": "2026-11-15T09:05:00+09:00",
+        "starts": 1,
+        "backlog": 6,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-15T09:10:00+09:00",
+        "starts": 1,
+        "backlog": 20,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-15T15:05:00+09:00",
+        "starts": 2,
+        "backlog": 28,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T09:05:00+09:00",
+        "starts": 1,
+        "backlog": 5,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T09:10:00+09:00",
+        "starts": 1,
+        "backlog": 19,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T15:05:00+09:00",
+        "starts": 2,
+        "backlog": 27,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T22:05:00+09:00",
+        "starts": 2,
+        "backlog": 18,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-17T09:05:00+09:00",
+        "starts": 1,
+        "backlog": 5,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-17T09:10:00+09:00",
+        "starts": 1,
+        "backlog": 17,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-17T15:05:00+09:00",
+        "starts": 2,
+        "backlog": 25,
+        "reason": [
+          "observed_work"
+        ]
+      }
+    ]
+  },
+  "ai_shadow_candidate": {
+    "arrivals": 277,
+    "succeeded": 277,
+    "pending_at_end": 0,
+    "starts": 17,
+    "forecast_only_starts": 3,
+    "task_seconds": 7920,
+    "ready_idle_seconds": 340,
+    "cold_start_seconds_assumed": 120,
+    "wait_seconds": {
+      "p50": 170,
+      "p95": 440,
+      "p99": 460
+    },
+    "response_seconds": {
+      "p50": 190,
+      "p95": 460,
+      "p99": 480
+    },
+    "wait_over_queue_target": 0,
+    "worker_usd": 0.042229,
+    "controller_queue_observation_storage_requests_usd": 0.02233132,
+    "estimated_known_subtotal_usd": 0.06456032,
+    "decisions": [
+      {
+        "kst": "2026-11-15T08:40:00+09:00",
+        "starts": 1,
+        "backlog": 0,
+        "reason": [
+          "forecast_prewarm"
+        ]
+      },
+      {
+        "kst": "2026-11-15T09:05:00+09:00",
+        "starts": 2,
+        "backlog": 6,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-15T15:05:00+09:00",
+        "starts": 2,
+        "backlog": 28,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T08:55:00+09:00",
+        "starts": 1,
+        "backlog": 0,
+        "reason": [
+          "forecast_prewarm"
+        ]
+      },
+      {
+        "kst": "2026-11-16T09:05:00+09:00",
+        "starts": 2,
+        "backlog": 5,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T15:05:00+09:00",
+        "starts": 2,
+        "backlog": 27,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-16T22:05:00+09:00",
+        "starts": 2,
+        "backlog": 18,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-17T08:55:00+09:00",
+        "starts": 1,
+        "backlog": 0,
+        "reason": [
+          "forecast_prewarm"
+        ]
+      },
+      {
+        "kst": "2026-11-17T09:05:00+09:00",
+        "starts": 2,
+        "backlog": 5,
+        "reason": [
+          "observed_work"
+        ]
+      },
+      {
+        "kst": "2026-11-17T15:05:00+09:00",
+        "starts": 2,
+        "backlog": 25,
+        "reason": [
+          "observed_work"
+        ]
+      }
+    ]
+  },
+  "worker_cost_avoided_usd": -0.00223942,
+  "incremental_control_usd": 0.00018528,
+  "modeled_net_benefit_usd": -0.0024247,
+  "actual_billed_cost_usd": null
+}

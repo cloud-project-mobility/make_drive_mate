@@ -1,0 +1,17 @@
+{
+  "/api/v1/health": {
+    "http": 200,
+    "sha256": "7e5e83f94647c15433d6b714b0ac8a473edc83f0b8e4e410d7f56c8f378e8518",
+    "health": {
+      "status": "ok",
+      "provider_mode": "live"
+    }
+  },
+  "/": {
+    "http": 200,
+    "sha256": "c872b01647eec9e86e06d226e391a58ea52286a3d8658bed5371e8bec65c0c1b",
+    "entry_js": [
+      "/_expo/static/js/web/entry-1ea19b3d343f5a8f5f93ad9e40464198.js"
+    ]
+  }
+}

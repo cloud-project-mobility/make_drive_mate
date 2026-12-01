@@ -54,6 +54,30 @@ class FakeS3:
 
 
 class RuntimeTest(unittest.TestCase):
+    def test_freshness_projects_only_reviewed_values_and_retains_previous_file(self):
+        key = "data/cycles/daily/state.json"
+        active = {"source_from": "2026-11-15", "source_through": "2026-11-22",
+                  "business_date": "2026-11-23", "clean_count": 2, "data_version": "1" * 64,
+                  "published_at": "2026-11-23T03:10:00+09:00", "manifest_sha256": "2" * 64}
+        state = {"schema_version": "onbid-daily-v1", "active": active, "job": {"internal": "private"}}
+        client = FakeS3({key: json.dumps(state).encode()})
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "freshness.json"
+            self.assertTrue(runtime.refresh_freshness(client, "fixture", target))
+            previous = target.read_bytes()
+            public = json.loads(previous)
+            self.assertEqual(public["source_through"], "2026-11-22")
+            self.assertNotIn("manifest_sha256", public)
+            self.assertNotIn("job", public)
+            client.values[key] = json.dumps({**state, "active": {**active, "clean_count": 0}}).encode()
+            self.assertTrue(runtime.refresh_freshness(client, "fixture", target))
+            self.assertEqual(json.loads(target.read_bytes())["clean_count"], 0)
+            previous = target.read_bytes()
+            client.values[key] = json.dumps({**state, "active": {**active, "clean_count": -1}}).encode()
+            with self.assertRaises(ValueError):
+                runtime.refresh_freshness(client, "fixture", target)
+            self.assertEqual(target.read_bytes(), previous)
+
     def test_proxy_replaces_alb_port_and_untrusted_forwarded_header(self):
         configuration = Path(__file__).with_name("nginx.conf").read_text()
         for location in ("location = /api/v1/location/stream {", "location /api/v1/ {"):

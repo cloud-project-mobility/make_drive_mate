@@ -87,6 +87,11 @@ export function isVehicle(value: unknown): value is Vehicle {
     id(value.id) &&
     text(value.name, 60) &&
     text(value.model, 100) &&
+    optionalText(value.manufacturer, 60) &&
+    optionalText(value.modelName, 100) &&
+    optionalText(value.fuel, 60) &&
+    (value.modelYear === undefined ||
+      (number(value.modelYear, 2100, 1886) && Number.isInteger(value.modelYear))) &&
     (value.catalogId === undefined ||
       (typeof value.catalogId === 'string' && /^[a-z0-9-]{1,80}$/.test(value.catalogId))) &&
     typeof value.powertrain === 'string' &&
@@ -162,6 +167,8 @@ export function isMaintenanceRecord(value: unknown): value is MaintenanceRecord 
     id(value.itemId) &&
     number(value.odometerKm, MAX_ODOMETER_KM) &&
     timestamp(value.performedAt) &&
+    (value.costKrw === undefined ||
+      (number(value.costKrw, 1_000_000_000) && Number.isSafeInteger(value.costKrw))) &&
     optionalNote(value.note)
   );
 }
@@ -169,6 +176,7 @@ export function isMaintenanceRecord(value: unknown): value is MaintenanceRecord 
 export function isAppState(value: unknown): value is AppState {
   if (
     !object(value) ||
+    Object.hasOwn(value, '_deviceGarage') ||
     value.version !== 1 ||
     typeof value.onboarded !== 'boolean' ||
     typeof value.demoMode !== 'boolean'
@@ -554,7 +562,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ),
       };
     }
-    case 'ADD_MAINTENANCE': {
+    case 'ADD_MAINTENANCE':
+    case 'UPDATE_MAINTENANCE': {
       const vehicle = state.vehicles.find((vehicle) => vehicle.id === action.record.vehicleId);
       requireCondition(
         isMaintenanceRecord(action.record) && vehicle,
@@ -572,6 +581,19 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         getMaintenanceItems(vehicle.powertrain).some((item) => item.id === action.record.itemId),
         '이 차량에 해당하는 점검 항목을 선택해 주세요.',
       );
+      if (action.type === 'UPDATE_MAINTENANCE') {
+        const prior = state.maintenance.find((record) => record.id === action.record.id);
+        requireCondition(
+          prior && prior.vehicleId === action.record.vehicleId,
+          '수정할 차량의 점검 기록을 확인해 주세요.',
+        );
+        return {
+          ...state,
+          maintenance: state.maintenance.map((record) =>
+            record.id === prior.id ? action.record : record,
+          ),
+        };
+      }
       requireCondition(
         !state.maintenance.some((record) => record.id === action.record.id),
         '이미 저장된 점검 기록이에요.',
@@ -581,6 +603,18 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         '점검 기록이 가득 찼어요. 데이터를 백업하고 정리해 주세요.',
       );
       return { ...state, maintenance: [action.record, ...state.maintenance] };
+    }
+    case 'DELETE_MAINTENANCE': {
+      requireCondition(
+        state.maintenance.some(
+          (record) => record.id === action.recordId && record.vehicleId === action.vehicleId,
+        ),
+        '삭제할 차량의 점검 기록을 확인해 주세요.',
+      );
+      return {
+        ...state,
+        maintenance: state.maintenance.filter((record) => record.id !== action.recordId),
+      };
     }
     case 'UPDATE_SETTINGS': {
       const settings = { ...state.settings, ...action.settings };

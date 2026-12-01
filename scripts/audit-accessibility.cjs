@@ -55,13 +55,21 @@ const base = process.env.A11Y_BASE_URL || 'http://127.0.0.1:8081';
   await p.goto(base);
   await p.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).waitFor();
   await scan('welcome-desktop');
-  await p.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
-  await p.getByRole('heading', { name: '내 차의 다음 타이밍', exact: true }).waitFor();
+  const demoButton = p.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true });
+  for (let tab = 0; tab < 20; tab++) {
+    await p.keyboard.press('Tab');
+    if (await demoButton.evaluate((button) => button === document.activeElement)) break;
+  }
+  if (!(await demoButton.evaluate((button) => button === document.activeElement))) {
+    throw new Error('The demo entry is unreachable with the keyboard');
+  }
+  await p.keyboard.press('Enter');
+  await p.getByTestId('home-auction-summary').waitFor();
   await p.screenshot({ path: path.join(output, 'implementation-desktop.png') });
   await scan('garage-desktop');
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base);
-  await p.getByRole('heading', { name: '내 차의 다음 타이밍', exact: true }).waitFor();
+  await p.getByTestId('home-auction-summary').waitFor();
   await p.screenshot({ path: path.join(output, 'implementation-mobile.png') });
   await scan('garage-mobile');
   await p.screenshot({ path: path.join(output, 'implementation-mobile-care.png') });

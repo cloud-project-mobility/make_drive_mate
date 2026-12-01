@@ -1,24 +1,23 @@
-"""Single EC2/SQS consumer for bounded Onbid refresh jobs and private S3 archives."""
+"""Consume one logical daily refresh with bounded calls and fenced S3 publication."""
 
 from __future__ import annotations
 
 import argparse
 import fcntl
-import hashlib
 import json
-import mimetypes
 import os
 import re
 import signal
-import subprocess
 import sys
-import tempfile
 import threading
-import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
+from urllib.parse import unquote
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend/scripts"))
+import onbid_daily as daily
 
 PREFIX = "data/cycles"
 VISIBILITY_SECONDS = 900
@@ -29,15 +28,6 @@ KST = ZoneInfo("Asia/Seoul")
 
 def log(event, **values):
     print(json.dumps({"event": event, **values}, ensure_ascii=False), flush=True)
-
-
-def atomic_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    # Only this aggregate is shared with the API user's deployment group.
-    temporary.chmod(0o640)
-    temporary.replace(path)
 
 
 def unique_object(pairs):
@@ -54,18 +44,23 @@ def validate_message(message):
     if not isinstance(body, str) or len(body.encode()) > 1024:
         raise ValueError("Unsupported refresh message size.")
     value = json.loads(body, object_pairs_hook=unique_object)
-    if (
-        not isinstance(value, dict) or set(value) != {"kind", "schema_version"}
-        or value["kind"] != "refresh" or type(value["schema_version"]) is not int
-        or value["schema_version"] != 1
-    ):
-        raise ValueError("Only refresh schema version one is supported.")
-    identifier = message.get("MessageId")
-    if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", identifier):
-        raise ValueError("A valid SQS message identifier is required.")
+    if not isinstance(value, dict) or value.get("kind") != "refresh" or type(value.get("schema_version")) is not int:
+        raise ValueError("Unsupported refresh request.")
+    if value["schema_version"] == 2 and set(value) == {"kind", "schema_version", "scheduled_at"}:
+        stamp = datetime.fromisoformat(value["scheduled_at"])
+        if stamp.utcoffset() is None:
+            raise ValueError("Scheduled time requires a timezone.")
+    elif value["schema_version"] == 1 and set(value) == {"kind", "schema_version"}:
+        # Preserve queued legacy work across migration using the trusted SQS send time.
+        stamp = datetime.fromtimestamp(int(message["Attributes"]["SentTimestamp"])/1000, timezone.utc)
+    else:
+        raise ValueError("Unsupported refresh request.")
     if not isinstance(message.get("ReceiptHandle"), str) or not message["ReceiptHandle"]:
-        raise ValueError("A receipt handle is required.")
-    return hashlib.sha256(identifier.encode()).hexdigest()
+        raise ValueError("Missing message receipt.")
+    day = stamp.astimezone(KST).date()
+    if day > datetime.now(KST).date():
+        raise ValueError("Future refresh requests are unsupported.")
+    return day
 
 
 @dataclass(frozen=True)
@@ -98,7 +93,6 @@ class Settings:
 class AwsAdapter:
     def __init__(self, settings):
         import boto3
-        from boto3.s3.transfer import TransferConfig
         from botocore.config import Config
 
         session = boto3.Session(region_name=settings.region)
@@ -108,7 +102,6 @@ class AwsAdapter:
         self.sqs = session.client("sqs", config=configuration)
         self.secrets = session.client("secretsmanager", config=configuration)
         self.settings = settings
-        self.transfer = TransferConfig(max_concurrency=2)
         self.encryption = {"ServerSideEncryption": "AES256"}
         if settings.kms_key:
             self.encryption = {"ServerSideEncryption": "aws:kms", "SSEKMSKeyId": settings.kms_key}
@@ -117,42 +110,56 @@ class AwsAdapter:
         response = self.sqs.get_queue_attributes(QueueUrl=self.settings.queue_url,
                                                  AttributeNames=["RedrivePolicy"])
         policy = json.loads(response.get("Attributes", {}).get("RedrivePolicy", "{}"))
-        if int(policy.get("maxReceiveCount", 0)) != 3 or not policy.get("deadLetterTargetArn"):
-            raise ValueError("Configure a dead-letter queue with maxReceiveCount three.")
+        if int(policy.get("maxReceiveCount", 0)) != 6 or not policy.get("deadLetterTargetArn"):
+            raise ValueError("Configure a dead-letter queue with maxReceiveCount six.")
 
-    def read_json(self, key):
-        # With prefix-restricted ListBucket, a missing GetObject may return 403.
-        # An explicit exact-prefix listing distinguishes absence from denied access.
-        if not key.startswith(PREFIX + "/"):
-            raise ValueError("Control objects must be in the private cycle prefix.")
+    def bytes(self, key, limit):
+        response = self.s3.get_object(Bucket=self.settings.bucket, Key=key)
+        with response["Body"] as body:
+            raw = body.read(limit + 1)
+        if len(raw) > limit:
+            raise daily.RefreshError("archive_limit")
+        return raw
+
+    def read_head(self):
+        # A worker with prefix-restricted ListBucket cannot rely on GET returning 404.
+        key = daily.HEAD
         listing = self.s3.list_objects_v2(Bucket=self.settings.bucket, Prefix=key, MaxKeys=1)
         if not any(item.get("Key") == key for item in listing.get("Contents", [])):
-            return None
-        try:
-            response = self.s3.get_object(Bucket=self.settings.bucket, Key=key)
-        except self.s3.exceptions.NoSuchKey:
-            return None
+            return None, None
+        response = self.s3.get_object(Bucket=self.settings.bucket, Key=key)
         with response["Body"] as body:
-            raw = body.read(2 * 1024 * 1024 + 1)
-        if len(raw) > 2 * 1024 * 1024:
-            raise ValueError("The S3 control object is too large.")
-        return json.loads(raw)
+            content = body.read(1024 * 1024 + 1)
+        if len(content) > 1024 * 1024:
+            raise daily.RefreshError("head_limit")
+        return response["ETag"], json.loads(content)
 
-    def write_json(self, key, value):
-        self.s3.put_object(Bucket=self.settings.bucket, Key=key,
-                           Body=json.dumps(value, ensure_ascii=False, allow_nan=False).encode(),
-                           ContentType="application/json", **self.encryption)
+    def conditional_put(self, key, raw, condition):
+        from botocore.exceptions import ClientError
+        try:
+            return self.s3.put_object(Bucket=self.settings.bucket, Key=key, Body=raw,
+                                      **self.encryption, **condition)["ETag"]
+        except ClientError as error:
+            if error.response["ResponseMetadata"]["HTTPStatusCode"] in (409, 412):
+                raise daily.Conflict("etag_changed") from None
+            raise
 
-    def upload(self, path, key):
-        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        self.s3.upload_file(str(path), self.settings.bucket, key,
-                            ExtraArgs={"ContentType": content_type, **self.encryption}, Config=self.transfer)
+    def create(self, key, raw):
+        try:
+            self.conditional_put(key, raw, {"IfNoneMatch": "*"})
+        except daily.Conflict:
+            # Caller verifies the existing object's bytes against its content address.
+            pass
+
+    def cas(self, etag, value):
+        condition = {"IfMatch": etag} if etag is not None else {"IfNoneMatch": "*"}
+        return self.conditional_put(daily.HEAD, daily.encode(value), condition)
 
     def receive(self):
         return self.sqs.receive_message(
             QueueUrl=self.settings.queue_url, MaxNumberOfMessages=1, WaitTimeSeconds=20,
             VisibilityTimeout=VISIBILITY_SECONDS,
-            MessageSystemAttributeNames=["ApproximateReceiveCount"],
+            MessageSystemAttributeNames=["ApproximateReceiveCount", "SentTimestamp"],
         ).get("Messages", [])
 
     def extend(self, receipt):
@@ -171,7 +178,7 @@ class AwsAdapter:
             key = values.get("ONBID_SERVICE_KEY", "")
         if not isinstance(key, str) or not key.strip() or re.search(r"\s", key):
             raise ValueError("The Onbid secret is missing or invalid.")
-        return key
+        return unquote(key)
 
 
 class Heartbeat:
@@ -202,128 +209,18 @@ class Heartbeat:
             raise RuntimeError("The message lease could not be renewed.")
 
 
-def latest_success(job_root):
-    path = job_root / "latest.json"
-    if not path.is_file():
-        return None
-    summary = json.loads(path.read_text(encoding="utf-8"))
-    run_id = summary.get("run_id", "")
-    if summary.get("status") != "completed" or not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
-        return None
-    run_dir = job_root / "runs" / run_id
-    return (summary, run_dir) if (run_dir / "summary.json").is_file() else None
-
-
-def reusable_raw(job_root):
-    candidates = sorted((job_root / "runs").glob("*/data/manifest.json"), reverse=True)
-    for path in candidates:
-        if json.loads(path.read_text(encoding="utf-8")).get("complete"):
-            return path.parent
-    return None
-
-
-def run_pipeline(settings, job_root, env_file, budget, heartbeat, reuse=None):
-    end = datetime.now(KST).date() - timedelta(days=1)
-    start = end - timedelta(days=364)
-    command = [sys.executable, str(settings.repo_root / "backend/scripts/onbid_pipeline.py"),
-               "--output-root", str(job_root), "--env", str(env_file), "--max-calls", str(budget)]
-    command += ["--reuse-run", str(reuse)] if reuse else ["--start", start.isoformat(), "--end", end.isoformat()]
-    started = time.monotonic()
-    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
-                                   cwd=settings.repo_root, start_new_session=True)
-        try:
-            while process.poll() is None:
-                heartbeat.check()
-                if time.monotonic() - started > JOB_TIMEOUT_SECONDS:
-                    raise TimeoutError("The refresh job exceeded its timeout.")
-                time.sleep(1)
-            if process.returncode:
-                raise RuntimeError("The analysis cycle failed; inspect its local manifest.")
-        finally:
-            if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    os.killpg(process.pid, signal.SIGKILL)
-                    process.wait(timeout=5)
-    result = latest_success(job_root)
-    if result is None:
-        raise RuntimeError("The cycle did not produce a successful summary.")
-    return result
-
-
-def process_message(message, settings, adapter, env_file, runner=run_pipeline):
-    job_id = validate_message(message)
+def process_message(message, adapter, fetch, stopping=None):
+    day = validate_message(message)
     receipt = message["ReceiptHandle"]
-    marker_key = f"{PREFIX}/completed/{job_id}.json"
-    if adapter.read_json(marker_key) is not None:
-        adapter.delete(receipt)
-        return {"status": "duplicate_completed", "job_id": job_id}
-    job_root = settings.output_root / "jobs" / job_id
-    job_root.mkdir(parents=True, exist_ok=True)
-    ledger_key = f"{PREFIX}/jobs/{job_id}.json"
-    ledger = adapter.read_json(ledger_key) or {"spent_calls": 0, "reserved_calls": 0}
-    if (
-        not isinstance(ledger, dict) or set(ledger) != {"spent_calls", "reserved_calls"}
-        or any(type(value) is not int or not 0 <= value <= 100 for value in ledger.values())
-        or sum(ledger.values()) > 100
-    ):
-        raise ValueError("The durable request-budget ledger is invalid.")
     with Heartbeat(adapter, receipt) as heartbeat:
-        prepared = latest_success(job_root)
-        if prepared is None:
-            reuse = reusable_raw(job_root)
-            remaining = 100 - int(ledger["spent_calls"]) - int(ledger["reserved_calls"])
-            if not reuse and remaining <= 0:
-                raise RuntimeError("The message request budget is exhausted or reserved by an interrupted job.")
-            previous_runs = set((job_root / "runs").glob("*"))
-            if not reuse:
-                ledger["reserved_calls"] += remaining
-                adapter.write_json(ledger_key, ledger)
-            try:
-                prepared = runner(settings, job_root, env_file, max(1, remaining), heartbeat, reuse)
-            finally:
-                # Reservations survive a worker crash; this is intentionally conservative.
-                if not reuse:
-                    new_runs = set((job_root / "runs").glob("*")) - previous_runs
-                    manifests = [path / "data/manifest.json" for path in new_runs]
-                    observed = [json.loads(path.read_text(encoding="utf-8")) for path in manifests if path.is_file()]
-                    if observed:
-                        charged = sum(int(value["request_count"]) for value in observed)
-                        if not 0 <= charged <= remaining:
-                            raise RuntimeError("The recorded request count exceeds its reservation.")
-                        ledger["spent_calls"] += charged
-                        ledger["reserved_calls"] -= remaining
-                        adapter.write_json(ledger_key, ledger)
-        summary, run_dir = prepared
-        if summary.get("production_promoted") is not False:
-            raise ValueError("A refresh job must not promote a serving model.")
-        run_id = summary["run_id"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
-            raise ValueError("Invalid generated run identifier.")
-        for path in sorted(run_dir.rglob("*")):
+        def guard():
             heartbeat.check()
-            if path.is_symlink():
-                raise ValueError("Symbolic links cannot be archived.")
-            if not path.is_file():
-                continue
-            relative = path.relative_to(run_dir).as_posix()
-            if any(part.startswith(".") for part in path.relative_to(run_dir).parts):
-                raise ValueError("Private configuration files cannot be archived.")
-            if path.suffix not in {".json", ".csv", ".svg", ".html", ".md", ".joblib"}:
-                raise ValueError("Unsupported cycle artifact type.")
-            adapter.upload(path, f"{PREFIX}/{run_id}/{relative}")
-        heartbeat.check()
-        # Publish only after every raw/model/report artifact was successfully uploaded.
-        adapter.write_json(f"{PREFIX}/latest.json", summary)
-        atomic_json(settings.output_root / "latest.json", summary)
-        marker = {"run_id": run_id, "completed_at": datetime.now(KST).isoformat(),
-                  "production_promoted": False, "spent_calls": ledger["spent_calls"]}
-        adapter.write_json(marker_key, marker)
+            if stopping and stopping.is_set():
+                raise RuntimeError("worker_draining")
+        result = daily.Refresh(adapter, day, guard).run(fetch)
+        guard()
         adapter.delete(receipt)
-    return {"status": "completed", "job_id": job_id, "run_id": run_id}
+        return {"status": result, "business_date": day.isoformat()}
 
 
 class JobDeadline(RuntimeError):
@@ -332,8 +229,20 @@ class JobDeadline(RuntimeError):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--once", action="store_true", help="Poll once; useful for a controlled service check.")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--once", action="store_true", help="Poll once; useful for a controlled service check.")
+    action.add_argument("--rollback-manifest", metavar="SHA256",
+                        help="Restore the verified predecessor if this exact daily manifest is still active.")
+    action.add_argument("--bootstrap-history", type=Path, metavar="MANIFEST",
+                        help="Stage a verified original Onbid collection for the next live refresh.")
+    action.add_argument("--discard-history-seed", metavar="INPUT_SHA256",
+                        help="Remove only the matching unconsumed historical seed.")
+    parser.add_argument("--manifest-sha256", help="Independent trusted digest of the original collection manifest.")
+    parser.add_argument("--local-history-store", type=Path, help="Offline destination for a bootstrap rehearsal.")
     args = parser.parse_args()
+    if bool(args.bootstrap_history) != bool(args.manifest_sha256) or (
+            args.local_history_store and not (args.bootstrap_history or args.discard_history_seed)):
+        parser.error("--bootstrap-history requires --manifest-sha256; local storage applies only to history actions.")
     os.umask(0o077)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_args: stop.set())
@@ -344,35 +253,59 @@ def main():
 
     signal.signal(signal.SIGALRM, deadline)
     try:
+        if args.bootstrap_history or args.discard_history_seed:
+            import onbid_history
+            signal.signal(signal.SIGTERM, deadline)
+            signal.signal(signal.SIGINT, deadline)
+            if args.local_history_store:
+                from replay_daily import LocalStore
+                store = LocalStore(args.local_history_store)
+            else:
+                store = AwsAdapter(Settings.from_env())
+            signal.alarm(JOB_TIMEOUT_SECONDS)
+            if args.bootstrap_history:
+                status = onbid_history.stage(store, args.bootstrap_history, args.manifest_sha256)
+            else:
+                status = onbid_history.discard(store, args.discard_history_seed)
+            log("daily_history", status=status, input_sha256=args.manifest_sha256 or args.discard_history_seed)
+            return 0
         settings = Settings.from_env()
+        if args.rollback_manifest:
+            if not re.fullmatch(r"[a-f0-9]{64}", args.rollback_manifest):
+                raise ValueError("Expected a SHA256.")
+            previous = daily.rollback(AwsAdapter(settings), args.rollback_manifest)
+            log("daily_pointer_restored", manifest_sha256=previous)
+            return 0
         settings.output_root.mkdir(parents=True, exist_ok=True)
         with (settings.output_root / ".sqs-worker.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             adapter = AwsAdapter(settings)
             adapter.verify_queue()
-            key = adapter.onbid_key()
-            with tempfile.TemporaryDirectory(prefix="drivemate-key-") as directory:
-                env_file = Path(directory) / ".env.onbid.local"
-                env_file.write_text("ONBID_SERVICE_KEY=" + key + "\n", encoding="utf-8")
-                env_file.chmod(0o600)
-                del key
-                while not stop.is_set():
-                    messages = adapter.receive()
-                    for message in messages:
-                        signal.alarm(JOB_TIMEOUT_SECONDS)
-                        try:
-                            result = process_message(message, settings, adapter, env_file)
-                            log("cycle_result", **result)
-                        except Exception as error:
-                            # No DeleteMessage: SQS retries and then its configured DLQ handles failure.
-                            log("cycle_failed", error_type=type(error).__name__)
-                        finally:
-                            signal.alarm(0)
-                    if args.once:
-                        break
+            while not stop.is_set():
+                for message in adapter.receive():
+                    signal.alarm(JOB_TIMEOUT_SECONDS)
+                    try:
+                        key = None
+                        def fetch(first, last, page):
+                            nonlocal key
+                            if key is None:
+                                key = adapter.onbid_key()
+                            return daily.source_page(key, first, last, page)
+                        result = process_message(message, adapter, fetch, stop)
+                        log("cycle_result", **result)
+                    except Exception as error:
+                        details = {"reason": str(error)} if type(error) is daily.RefreshError else {}
+                        log("cycle_failed", error_type=type(error).__name__, **details)
+                        if args.once:
+                            return 1
+                    finally:
+                        signal.alarm(0)
+                if args.once:
+                    break
         return 0
     except Exception as error:
-        log("worker_failed", error_type=type(error).__name__)
+        details = {"reason": str(error)} if type(error) is daily.RefreshError else {}
+        log("worker_failed", error_type=type(error).__name__, **details)
         return 1
 
 

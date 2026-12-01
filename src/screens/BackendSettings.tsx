@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Button, Card, Chip, Field, Notice, SectionTitle, shared } from '../components/ui';
+import React, { useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, C, Card, Chip, Field, Icon, Notice, SectionTitle, shared } from '../components/ui';
 import {
   BackendClient,
   BackendError,
@@ -286,6 +286,8 @@ export default function BackendSettings({
   const serviceWebsite = backend.url.startsWith('https://');
   const [showServerSettings, setShowServerSettings] = useState(false);
   const [authMode, setAuthMode] = useState(initialMode);
+  const mobileForm = Platform.OS === 'android' && !backend.session;
+  const passwordInput = useRef<TextInput>(null);
   const [draftUrl, setUrl] = useState<string | null>(null);
   const url = draftUrl ?? backend.url;
   const [email, setEmail] = useState('');
@@ -378,9 +380,42 @@ export default function BackendSettings({
   return (
     <View style={shared.stack}>
       <Card style={shared.stack}>
-        <SectionTitle
-          title={backend.session ? '계정 정보' : authMode === 'register' ? '회원가입' : '로그인'}
-        />
+        {mobileForm ? (
+          <>
+            <View style={a.brand}>
+              <View style={a.brandMark}><Icon name="navigation" size={19} color="#FFFFFF" /></View>
+              <Text style={a.brandText}>DriveMate</Text>
+            </View>
+            <View style={a.intro}>
+              <Text accessibilityRole="header" style={a.heading}>{authMode === 'register' ? '계정 만들기' : '내 계정 로그인'}</Text>
+              <Text style={shared.muted}>{authMode === 'register' ? '사용할 이메일과 비밀번호를 입력해 주세요.' : 'DriveMate에 가입한 이메일로 로그인해요.'}</Text>
+            </View>
+            <View style={a.tabs} accessibilityRole="tablist">
+              {(['login', 'register'] as const).map((mode) => (
+                <Pressable
+                  key={mode}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: authMode === mode, disabled: busy }}
+                  disabled={busy}
+                  onPress={() => {
+                    if (authMode === mode) return;
+                    setAuthMode(mode);
+                    setPassword('');
+                    setError('');
+                    setMessage('');
+                  }}
+                  style={[a.tab, authMode === mode && a.tabSelected]}
+                >
+                  <Text style={[a.tabLabel, authMode === mode && a.tabLabelSelected]}>
+                    {mode === 'login' ? '로그인' : '회원가입'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <SectionTitle title={backend.session ? '계정 정보' : authMode === 'register' ? '회원가입' : '로그인'} />
+        )}
         {error ? <Notice title={error} tone="error" /> : null}
         {message ? <Notice title={message} /> : null}
         {backend.sessionNotice ? <Notice title={backend.sessionNotice} tone="warning" /> : null}
@@ -399,11 +434,16 @@ export default function BackendSettings({
           </>
         ) : (
           <>
-            <Text style={shared.muted}>
+            {!mobileForm && <Text style={shared.muted}>
               DriveMate 이메일·비밀번호를 사용해요. Google·AWS·현대 계정 로그인과는 별개예요.
-            </Text>
+            </Text>}
             <Field
-              label={serviceWebsite ? 'DriveMate 계정 이메일' : '테스트 계정 이메일'}
+              label={serviceWebsite ? (mobileForm ? '이메일' : 'DriveMate 계정 이메일') : '테스트 계정 이메일'}
+              placeholder={mobileForm ? 'name@example.com' : undefined}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType={mobileForm ? 'next' : undefined}
+              onSubmitEditing={mobileForm ? () => passwordInput.current?.focus() : undefined}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -412,7 +452,10 @@ export default function BackendSettings({
               editable={!busy}
             />
             <Field
-              label={serviceWebsite ? 'DriveMate 계정 비밀번호' : '테스트 계정 비밀번호'}
+              label={serviceWebsite ? (mobileForm ? '비밀번호' : 'DriveMate 계정 비밀번호') : '테스트 계정 비밀번호'}
+              inputRef={passwordInput}
+              returnKeyType={mobileForm ? 'go' : undefined}
+              onSubmitEditing={mobileForm ? authenticate : undefined}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -435,7 +478,7 @@ export default function BackendSettings({
               loading={busy}
               disabled={busy}
             />
-            <Button
+            {!mobileForm && <Button
               title={authMode === 'register' ? '로그인으로 전환' : '회원가입으로 전환'}
               variant="ghost"
               disabled={busy}
@@ -444,12 +487,12 @@ export default function BackendSettings({
                 setError('');
                 setMessage('');
               }}
-            />
-            <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>
+            />}
+            {!mobileForm && <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>}
           </>
         )}
         <Button
-          title={showServerSettings ? '서버 설정 접기' : '서버 설정 펼치기'}
+          title={mobileForm ? (showServerSettings ? '연결 설정 닫기' : '연결 설정') : (showServerSettings ? '서버 설정 접기' : '서버 설정 펼치기')}
           onPress={() => setShowServerSettings(!showServerSettings)}
           disabled={busy}
           variant="ghost"
@@ -488,6 +531,9 @@ export default function BackendSettings({
                 }
               />
             )}
+            {health?.location_relay_enabled === false && (
+              <Text style={shared.muted}>이 서버에서는 기기 간 위치 공유를 지원하지 않아요.</Text>
+            )}
           </View>
         )}
       </Card>
@@ -523,3 +569,16 @@ export default function BackendSettings({
     </View>
   );
 }
+
+const a = StyleSheet.create({
+  brand: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  brandMark: { width: 30, height: 30, borderRadius: 9, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  brandText: { color: C.ink, fontSize: 19, fontWeight: '800' },
+  intro: { gap: 4 },
+  heading: { color: C.ink, fontSize: 27, fontWeight: '800', lineHeight: 36 },
+  tabs: { flexDirection: 'row', padding: 3, backgroundColor: C.bg, borderRadius: 12 },
+  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10 },
+  tabSelected: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  tabLabel: { color: C.muted, fontSize: 15, fontWeight: '600' },
+  tabLabelSelected: { color: C.primary, fontWeight: '700' },
+});

@@ -1,4 +1,4 @@
-import React, { ReactNode, useId } from 'react';
+import React, { ReactNode, useId, useState } from 'react';
 import {
   ActivityIndicator,
   ColorValue,
@@ -74,47 +74,73 @@ export function Screen({
   scrollRef?: React.Ref<ScrollView>;
 }) {
   const insets = useSafeAreaInsets();
-  const tabHeader = ['/', '/ai', '/trips', '/garage', '/settings'].includes(usePathname());
-  const content = (
-    <View style={s.content}>
-      {(title || back || action) && (
-        <View style={s.header}>
-          {back && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="뒤로"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-              style={s.back}
-            >
-              <Icon name="arrow-left" />
-            </Pressable>
+  const pathname = usePathname();
+  const native = Platform.OS !== 'web';
+  const tabHeader = ['/', '/ai', '/trips', '/garage', '/settings'].includes(pathname);
+  const nativeTab = ['/ai', '/trips', '/garage'].includes(pathname);
+  const header =
+    title || back || action ? (
+      <View style={[s.header, native && s.nativeHeader]}>
+        {back && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="뒤로"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            style={[s.back, native && s.nativeBack]}
+          >
+            <Icon name="arrow-left" />
+          </Pressable>
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {eyebrow && <Text style={s.eyebrow}>{eyebrow}</Text>}
+          {title && (
+            <Text accessibilityRole="header" style={[s.title, native && s.nativeTitle]}>
+              {title}
+            </Text>
           )}
-          <View style={{ flex: 1 }}>
-            {eyebrow && <Text style={s.eyebrow}>{eyebrow}</Text>}
-            {title && (
-              <Text accessibilityRole="header" style={s.title}>
-                {title}
-              </Text>
-            )}
-            {subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
-          </View>
-          {action}
+          {subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
         </View>
-      )}
+        {action}
+        {native && nativeTab && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="계정 및 설정"
+            onPress={() => router.navigate('/settings')}
+            style={s.nativeAccount}
+          >
+            <Icon name="user" size={21} />
+          </Pressable>
+        )}
+      </View>
+    ) : null;
+  const content = (
+    <View
+      style={[
+        s.content,
+        native && s.nativeContent,
+        native && !tabHeader && { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+      ]}
+    >
+      {!native && header}
       {children}
     </View>
   );
   return (
     <KeyboardAvoidingView
-      style={[s.screen, { paddingTop: tabHeader ? 0 : insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[
+        s.screen,
+        { paddingTop: native ? (pathname === '/' ? 0 : insets.top) : tabHeader ? 0 : insets.top },
+      ]}
+      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
     >
+      {native && header}
       {scroll ? (
         <ScrollView
           ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={native ? 'on-drag' : undefined}
           showsVerticalScrollIndicator={false}
         >
           {content}
@@ -131,7 +157,7 @@ export function Screen({
   );
 }
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[s.card, style]}>{children}</View>;
+  return <View style={[s.card, Platform.OS !== 'web' && s.nativeCard, style]}>{children}</View>;
 }
 export function Button({
   title,
@@ -162,6 +188,7 @@ export function Button({
       testID={testID}
       disabled={disabled || loading}
       onPress={onPress}
+      android_ripple={{ color: dark ? '#FFFFFF24' : '#2452E514' }}
       style={({ pressed }) => [
         s.button,
         variant === 'secondary' && s.secondary,
@@ -186,6 +213,8 @@ export function Field({
   hint,
   style,
   inputRef,
+  onFocus,
+  onBlur,
   accessibilityHint,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
@@ -198,6 +227,7 @@ export function Field({
     inputRef?: React.Ref<TextInput>;
   }) {
   const fieldId = useId();
+  const [focused, setFocused] = useState(false);
   const labelId = `${fieldId}-label`;
   const descriptionId = `${fieldId}-description`;
   const description = error || hint;
@@ -218,6 +248,14 @@ export function Field({
         placeholderTextColor="#8A9B98"
         autoCapitalize="none"
         {...props}
+        onFocus={(event) => {
+          if (Platform.OS !== 'web') setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          if (Platform.OS !== 'web') setFocused(false);
+          onBlur?.(event);
+        }}
         ref={inputRef}
         nativeID={props.nativeID ?? `${fieldId}-input`}
         accessibilityLabelledBy={
@@ -226,7 +264,12 @@ export function Field({
         }
         accessibilityHint={spokenHint}
         {...webAccessibility}
-        style={[s.input, !!error && { borderColor: C.red }, style]}
+        style={[
+          s.input,
+          Platform.OS !== 'web' && focused && s.inputFocused,
+          !!error && { borderColor: C.red },
+          style,
+        ]}
       />
       {error ? (
         <Text
@@ -360,6 +403,27 @@ const s = StyleSheet.create({
     gap: 20,
     flexGrow: 1,
   },
+  nativeContent: { padding: 16, paddingBottom: 24, gap: 16 },
+  nativeHeader: {
+    minHeight: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginBottom: 0,
+    gap: 8,
+    backgroundColor: C.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.line,
+  },
+  nativeTitle: { fontSize: 22, lineHeight: 30, letterSpacing: -0.5 },
+  nativeBack: { width: 44, backgroundColor: 'transparent' },
+  nativeAccount: {
+    width: 44,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 24,
+  },
+  nativeCard: { padding: 16, borderRadius: 18 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8, marginBottom: 4 },
   back: {
     width: 44,
@@ -414,6 +478,7 @@ const s = StyleSheet.create({
     backgroundColor: '#FAFCFB',
     fontSize: 16,
   },
+  inputFocused: { borderColor: C.primary, backgroundColor: C.surface },
   hint: { fontSize: 12, lineHeight: 19, color: C.muted },
   chip: {
     maxWidth: '100%',

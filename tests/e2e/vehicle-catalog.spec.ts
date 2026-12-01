@@ -24,7 +24,7 @@ async function selectSorento(page: Page, name = '나의 쏘렌토') {
 
 async function expectSavedSorento(page: Page, name: string) {
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
-  const selector = page.getByRole('button', { name: '차량 선택', exact: true });
+  const selector = page.getByRole('button', { name: / · 차량 선택$/ });
   await expect(selector).toContainText(name);
   const summary = selector.locator('..').locator('..');
   const photo = summary.locator('img[src*="sorento-mq4-pe"]');
@@ -160,5 +160,50 @@ test('a real Spring account saves the catalog vehicle and imports it into a fres
       });
       expect(deleted.ok(), 'The temporary account and its vehicles are deleted').toBe(true);
     }
+  }
+});
+
+test('another account on the same device cannot inherit the previous garage and a returning account recovers it', async ({
+  page,
+  request,
+}) => {
+  test.skip(!backendUrl, 'Requires the isolated Spring backend.');
+  const url = backendUrl!;
+  const accounts: { email: string; password: string; token: string }[] = [];
+  try {
+    for (const name of ['a', 'b']) {
+      const email = `garage-${name}-${randomUUID()}@example.test`;
+      const password = `Garage-${randomUUID()}-9!`;
+      const registered = await request.post(`${url}/api/v1/auth/register`, {
+        data: { email, password },
+      });
+      expect(registered.status()).toBe(201);
+      accounts.push({ email, password, token: (await registered.json()).access_token });
+    }
+    await page.goto('/');
+    await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
+    await page.getByRole('tab', { name: '내 차', exact: true }).click();
+    for (const [account, expectedCount] of [
+      [accounts[0], 3],
+      [accounts[1], 0],
+      [accounts[0], 3],
+    ] as const) {
+      await loginThroughSettings(page, url, account.email, account.password);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).vehicles.length,
+          ),
+        )
+        .toBe(expectedCount);
+      if (expectedCount === 0)
+        await expect(page.getByText('나의 아반떼', { exact: true })).toHaveCount(0);
+      await page.reload();
+    }
+  } finally {
+    for (const account of accounts)
+      await request.delete(`${url}/api/v1/account`, {
+        headers: { Authorization: `Bearer ${account.token}` },
+      });
   }
 });

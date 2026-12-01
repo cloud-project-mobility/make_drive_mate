@@ -55,6 +55,15 @@ test('vehicle fields expose their guidance and errors while remaining keyboard a
   await expect(model).toBeFocused();
   await page.keyboard.insertText('현대 아반떼 2023');
   await page.keyboard.press('Tab');
+  const details = page.getByRole('button', { name: /^분석에 사용할 차량 세부 정보(?:\s|$)/ });
+  await expect(details).toBeFocused();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('textbox', { name: '제조사 (선택)', exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Tab');
   await expect(distance).toBeFocused();
   await expect(page.getByRole('button', { name: '내연기관', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -74,7 +83,7 @@ test('vehicle fields expose their guidance and errors while remaining keyboard a
 
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
   await expect(page.getByRole('heading', { name: '내 차', exact: true })).toBeVisible();
-  const selector = page.getByRole('button', { name: '차량 선택', exact: true });
+  const selector = page.getByRole('button', { name: / · 차량 선택$/ });
   await expect(selector).toContainText(vehicleName);
   await expect(selector.locator('..').getByTestId('vehicle-odometer')).toHaveText('12,500');
   await selector.click();

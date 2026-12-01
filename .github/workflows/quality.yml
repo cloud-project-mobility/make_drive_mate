@@ -33,6 +33,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
       - run: npm ci
       - uses: astral-sh/setup-uv@v6
         with:
@@ -46,8 +51,13 @@ jobs:
         continue-on-error: true
       - run: npx expo install --check
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:integrated
+      - name: Build the Spring API used by the browser tests
+        run: sh backend-spring/mvnw -f pom.xml -B -DskipTests package
       - run: npx expo export --platform all
+      - name: Verify the exported web app against the isolated Spring API
+        env:
+          DRIVEMATE_WEB_STATIC: '1'
+        run: npm run test:integrated
       - uses: actions/upload-artifact@v4
         if: always()
         with:

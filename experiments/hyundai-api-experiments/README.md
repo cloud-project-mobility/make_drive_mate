@@ -13,11 +13,11 @@ DriveMate용 Hyundai Developers 공식 Sample API를 외부 Python에서 검증�
 
 ## 1. 설치
 
-실제 작업 경로는 `/home/hyuksu/projects/drivemate_hyundai_developers/hyundai-api-experiments`입니다.
+저장소 최상위 폴더에서 다음 명령을 실행합니다.
 WSL Ubuntu에서 Python 3.11.17, uv 0.12.23을 사용했습니다. 시스템 Python과 다른 프로젝트의 가상환경은 변경하지 않았습니다.
 
 ```bash
-cd /home/hyuksu/projects/drivemate_hyundai_developers/hyundai-api-experiments
+cd experiments/hyundai-api-experiments
 bash scripts/setup.sh
 source scripts/enter.sh
 uv sync --locked

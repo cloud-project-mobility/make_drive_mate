@@ -21,6 +21,8 @@
 
 ## 운영 설정
 
+`DRIVEMATE_LOCATION_RELAY_ENABLED=false`인 배포에서는 공개 상태 API가 `location_relay_enabled: false`를 반환한다. 위치 티켓 발급과 기기 간 WebSocket 중계를 끄고, 웹에서는 해당 상태를 표시한 뒤 이 기기의 주행 기록으로 이동할 수 있다. 기본값은 `true`다. [AWS Academy 배포](ACADEMY-DEPLOYMENT.md)
+
 Nginx는 `/api/v1/location/stream`의 HTTP/1.1 `Upgrade`와 `Connection`을 Spring으로 전달합니다. CloudFront는 캐시 비활성화·AllViewer 정책을 유지합니다. 현재 VPC origin의 WebSocket 지원은 [AWS 공식 발표](https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-cloudfront-websockets-vpc-origins/)와 [헤더 전달 안내](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-working-with.websockets.html)를 기준으로 합니다.
 
 검증에는 합성 위치만 사용합니다. 계정 간 격리, 티켓 재사용·만료, Origin, 로그아웃, 위치 만료, 권한 거부와 중지를 확인합니다. 실제 휴대전화의 GPS 정확도·백그라운드 실행은 별도 실기기 검증 대상입니다.

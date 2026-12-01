@@ -1,166 +1,180 @@
-"""No AWS calls: exercise message idempotency, bounded retries, and publication order."""
-
-import json
+"""Daily collector, S3 fencing and SQS acknowledgment with no network requests."""
 import io
-import os
-import stat
+import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from cycle_worker import AwsAdapter, PREFIX, Settings, atomic_json, process_message, validate_message
-
-
-class FakeAws:
-    def __init__(self):
-        self.objects = {}
-        self.operations = []
-        self.fail_upload = False
-
-    def read_json(self, key):
-        value = self.objects.get(key)
-        return json.loads(json.dumps(value)) if value is not None else None
-
-    def write_json(self, key, value):
-        self.objects[key] = json.loads(json.dumps(value))
-        self.operations.append(("write", key))
-
-    def upload(self, path, key):
-        if self.fail_upload:
-            raise RuntimeError("fixture upload failure")
-        self.operations.append(("upload", key))
-
-    def delete(self, receipt):
-        self.operations.append(("delete", receipt))
-
-    def extend(self, receipt):
-        self.operations.append(("extend", receipt))
+from cycle_worker import AwsAdapter, daily, process_message, validate_message
+from replay_daily import LocalStore, page, sample
 
 
-class QueueCycleTest(unittest.TestCase):
+class DailyTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name)
-        self.settings = Settings("ap-northeast-2", "https://sqs.ap-northeast-2.amazonaws.com/123456789012/fixture", "fixture-data", self.root, self.root / "pipeline")
-        self.message = {"MessageId": "fixture-message-1", "ReceiptHandle": "fixture-receipt",
-                        "Body": '{"kind":"refresh","schema_version":1}'}
-        self.job_id = validate_message(self.message)
-        self.aws = FakeAws()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.store = LocalStore(Path(temp.name))
+        self.store.delete = Mock()
+        self.day = date(2026, 11, 24)
+        self.msg = {"Body": '{"kind":"refresh","schema_version":2,"scheduled_at":"2026-11-23T18:00:00Z"}',
+                    "ReceiptHandle": "test-receipt"}
+        self.rows = [sample("a"), sample("b")]
 
-    def tearDown(self):
-        self.temporary.cleanup()
+    def run_job(self, day, rows):
+        return daily.Refresh(self.store, day, lambda: None).run(lambda *_: page(rows))
 
-    def test_missing_s3_marker_is_checked_by_prefix_without_an_unauthorized_get(self):
+    def manifest(self):
+        active = self.store.read_head()[1]["active"]
+        return json.loads(daily.load_blob(self.store, active["manifest_sha256"], 1024 * 1024))
+
+    def test_duplicate_business_date_across_message_ids(self):
+        fetch = Mock(return_value=page(self.rows))
+        self.assertEqual(process_message(self.msg, self.store, fetch)["status"], "published")
+        other = {**self.msg, "MessageId": "retry", "ReceiptHandle": "other-receipt"}
+        self.assertEqual(process_message(other, self.store, fetch)["status"], "already_published")
+        self.assertEqual(self.store.delete.call_count, 2)
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_message_contract_and_legacy_send_timestamp(self):
+        self.assertEqual(validate_message(self.msg), self.day)
+        with self.assertRaises(ValueError):
+            validate_message({**self.msg, "Body": '{"kind":"refresh","schema_version":true}'})
+        with self.assertRaises(ValueError):
+            validate_message({**self.msg, "Body": '{"kind":"refresh","kind":"refresh"}'})
+        self.assertEqual(validate_message({**self.msg, "Body": '{"kind":"refresh","schema_version":1}',
+                                          "Attributes": {"SentTimestamp": "1795456800000"}}), self.day)
+
+    def test_incremental_correction_absence_cancellation_and_rule_change(self):
+        self.run_job(self.day, self.rows)
+        self.run_job(date(2026, 11, 25), [sample("a", 5500000)])
+        changed = self.manifest()
+        self.assertEqual((changed["changed_events"], changed["aggregate"]["clean_count"]), (1, 2))
+        self.run_job(date(2026, 11, 26), [sample("a", status="0012")])
+        cancelled = self.manifest()
+        self.assertEqual(cancelled["aggregate"]["exclusion_counts"], {"not_awarded": 1})
+        self.assertEqual(cancelled["aggregate"]["event_count"], 2)
+        self.run_job(date(2026, 11, 27), [sample("a", status="0012")])
+        unchanged = self.manifest()
+        self.assertTrue(unchanged["reused"])
+        self.assertEqual(cancelled["clean_sha256"], unchanged["clean_sha256"])
+        with patch.object(daily, "transform_version", return_value="0" * 64):
+            self.run_job(date(2026, 11, 28), [sample("a", status="0012")])
+        self.assertFalse(self.manifest()["reused"])
+
+    def test_empty_partial_and_conflicting_source_keep_last_good(self):
+        self.run_job(self.day, self.rows)
+        prior = self.store.read_head()[1]["active"]
+        for response in (page([]), page([], total=3), page([sample("a"), sample("a", 6000000)]),
+                         b'{"header":{"resultCode":"unexpected"}}'):
+            with self.assertRaises((daily.RefreshError, daily.data.DataError)):
+                daily.Refresh(self.store, date(2026, 11, 25), lambda: None).run(lambda *_: response)
+            self.assertEqual(self.store.read_head()[1]["active"], prior)
+        self.run_job(date(2026, 11, 25), self.rows)
+        self.assertTrue(self.manifest()["reused"])
+
+    def test_only_explicit_cancellation_can_remove_final_award(self):
+        self.run_job(self.day, [sample("a")])
+        before = self.store.read_head()[1]["active"]
+        for status in ("0002", "0011", "9999"):
+            with self.subTest(status=status), self.assertRaises(daily.RefreshError):
+                self.run_job(date(2026, 11, 25), [sample("a", status=status), sample("b")])
+            self.assertEqual(self.store.read_head()[1]["active"], before)
+        self.run_job(date(2026, 11, 25), [sample("a", status="0012"), sample("b", status="0002")])
+        cancelled = self.manifest()
+        self.assertEqual(cancelled["aggregate"]["clean_count"], 0)
+        self.assertEqual(daily.unpack(self.store, cancelled["clean_sha256"]), [])
+        self.assertEqual(self.store.read_head()[1]["active"]["clean_count"], 0)
+        self.run_job(date(2026, 11, 26), [sample("a", status="0012")])
+        self.assertTrue(self.manifest()["reused"])
+        self.run_job(date(2026, 11, 27), [sample("b")])
+        self.assertEqual(self.manifest()["aggregate"]["clean_count"], 1)
+
+    def test_never_seed_day_with_only_nonaward_or_incomplete_data(self):
+        for item in (sample("a", status="0002"), sample("a", status="0012"), sample("a", price=0)):
+            with self.assertRaisesRegex(daily.RefreshError, "no_qualified_domestic_events"):
+                self.run_job(self.day, [item])
+            self.assertIsNone(self.store.read_head()[1]["active"])
+
+    def test_spot_crash_resumes_page_on_new_worker_with_spent_budget(self):
+        first = page(self.rows[:1], total=2, size=1)
+        last = page(self.rows[1:], number=2, total=2, size=1)
+        with self.assertRaises(OSError):
+            process_message(self.msg, self.store, Mock(side_effect=[first, OSError()]))
+        self.store.delete.assert_not_called()
+        retry = Mock(return_value=last)
+        process_message(self.msg, self.store, retry)
+        retry.assert_called_once()
+        self.assertEqual(retry.call_args.args[-1], 2)
+        self.assertEqual(self.manifest()["calls_reserved"], 3)
+        self.assertEqual(self.manifest()["pages"][0]["sha256"], daily.digest(first))
+
+    def test_stale_owner_cannot_publish_or_release_newer_lease(self):
+        first = daily.Refresh(self.store, self.day, lambda: None, clock=lambda: 10)
+        self.assertTrue(first.claim())
+        with self.assertRaises(daily.Conflict):
+            daily.Refresh(self.store, self.day, lambda: None, clock=lambda: 11).claim()
+        second = daily.Refresh(self.store, self.day, lambda: None, clock=lambda: 350)
+        self.assertTrue(second.claim())
+        with self.assertRaises(daily.Conflict):
+            first.checkpoint()
+        self.assertEqual(self.store.read_head()[1]["job"]["owner"], second.owner)
+
+    def test_failed_archive_and_failed_ack_resume_without_recollection(self):
+        original = self.store.create
+
+        def fail(key, raw):
+            if b'"transform_sha256"' in raw:
+                raise OSError("upload interrupted")
+            return original(key, raw)
+
+        with patch.object(self.store, "create", side_effect=fail), self.assertRaises(OSError):
+            process_message(self.msg, self.store, lambda *_: page(self.rows))
+        self.assertIsNone(self.store.read_head()[1]["active"])
+        self.store.delete.assert_not_called()
+        fetch = Mock(side_effect=AssertionError("unexpected source call"))
+        self.store.delete.side_effect = OSError("ack lost")
+        with self.assertRaises(OSError):
+            process_message(self.msg, self.store, fetch)
+        self.store.delete.side_effect = None
+        self.assertEqual(process_message(self.msg, self.store, fetch)["status"], "already_published")
+        fetch.assert_not_called()
+
+    def test_rollback_fenced_and_redelivery_cannot_undo_it(self):
+        self.run_job(self.day, self.rows)
+        previous = self.store.read_head()[1]["active"]
+        self.run_job(date(2026, 11, 25), [sample("a", 4200000)])
+        latest = self.store.read_head()[1]["active"]
+        with self.assertRaises(daily.Conflict):
+            daily.rollback(self.store, previous["manifest_sha256"])
+        daily.rollback(self.store, latest["manifest_sha256"])
+        self.assertEqual(self.store.read_head()[1]["active"], previous)
+        self.assertEqual(self.run_job(date(2026, 11, 25), []), "already_published")
+
+    def test_retry_budget_persists_across_workers(self):
+        with patch.object(daily, "MAX_CALLS", 1):
+            with self.assertRaises(TimeoutError):
+                process_message(self.msg, self.store, Mock(side_effect=TimeoutError()))
+            fetch = Mock()
+            with self.assertRaisesRegex(daily.RefreshError, "call_budget"):
+                process_message(self.msg, self.store, fetch)
+            fetch.assert_not_called()
+            self.store.delete.assert_not_called()
+
+    def test_s3_absence_and_conditional_requests(self):
         adapter = AwsAdapter.__new__(AwsAdapter)
-        adapter.settings = self.settings
-        adapter.s3 = Mock()
-        key = f"{PREFIX}/completed/{self.job_id}.json"
-        for listing in ({}, {"Contents": [{"Key": key + ".other"}]}):
-            adapter.s3.list_objects_v2.return_value = listing
-            self.assertIsNone(adapter.read_json(key))
-        adapter.s3.list_objects_v2.assert_called_with(Bucket=self.settings.bucket, Prefix=key, MaxKeys=1)
+        adapter.s3, adapter.settings, adapter.encryption = Mock(), Mock(bucket="private"), {}
+        adapter.s3.list_objects_v2.return_value = {"Contents": [{"Key": daily.HEAD + ".other"}]}
+        self.assertEqual(adapter.read_head(), (None, None))
         adapter.s3.get_object.assert_not_called()
-        adapter.s3.list_objects_v2.side_effect = PermissionError("synthetic denied listing")
-        with self.assertRaises(PermissionError):
-            adapter.read_json(key)
-
-    def test_existing_control_object_is_read_and_closed(self):
-        adapter = AwsAdapter.__new__(AwsAdapter)
-        adapter.settings = self.settings
-        adapter.s3 = Mock()
-        key = f"{PREFIX}/completed/{self.job_id}.json"
-        adapter.s3.list_objects_v2.return_value = {"Contents": [{"Key": key}]}
-        body = io.BytesIO(b'{"status":"completed"}')
-        adapter.s3.get_object.return_value = {"Body": body}
-        self.assertEqual(adapter.read_json(key), {"status": "completed"})
-        self.assertTrue(body.closed)
-
-    def prepared_run(self):
-        job_root = self.settings.output_root / "jobs" / self.job_id
-        run_dir = job_root / "runs/fixture-run"
-        run_dir.mkdir(parents=True)
-        summary = {"run_id": "fixture-run", "status": "completed", "production_promoted": False}
-        (run_dir / "summary.json").write_text(json.dumps(summary))
-        (run_dir / "report.html").write_text("<html>fixture report</html>")
-        (job_root / "latest.json").write_text(json.dumps(summary))
-        return summary
-
-    def test_duplicate_completed_message_is_deleted_without_running_pipeline(self):
-        self.aws.objects[f"{PREFIX}/completed/{self.job_id}.json"] = {"run_id": "past"}
-        runner = Mock()
-        result = process_message(self.message, self.settings, self.aws, self.root / "unused.env", runner)
-        self.assertEqual(result["status"], "duplicate_completed")
-        runner.assert_not_called()
-        self.assertEqual(self.aws.operations, [("delete", "fixture-receipt")])
-
-    def test_publish_after_uploads_and_mark_before_acknowledgement(self):
-        summary = self.prepared_run()
-        runner = Mock()
-        result = process_message(self.message, self.settings, self.aws, self.root / "unused.env", runner)
-        self.assertEqual(result["status"], "completed")
-        runner.assert_not_called()
-        operations = [kind for kind, _ in self.aws.operations]
-        self.assertEqual(operations, ["upload", "upload", "write", "write", "delete"])
-        self.assertEqual(self.aws.objects[f"{PREFIX}/latest.json"], summary)
-        self.assertEqual(json.loads((self.settings.output_root / "latest.json").read_text()), summary)
-
-    def test_aggregate_remains_group_readable_with_private_worker_umask(self):
-        aggregate = self.settings.output_root / "latest.json"
-        previous_umask = os.umask(0o077)
-        try:
-            atomic_json(aggregate, {"run_id": "first"})
-            atomic_json(aggregate, {"run_id": "replacement"})
-        finally:
-            os.umask(previous_umask)
-        self.assertEqual(stat.S_IMODE(aggregate.stat().st_mode), 0o640)
-        self.assertEqual(json.loads(aggregate.read_text()), {"run_id": "replacement"})
-        self.assertFalse(aggregate.with_name("latest.json.tmp").exists())
-
-    def test_failed_upload_does_not_publish_or_delete_and_retry_uses_local_result(self):
-        self.prepared_run()
-        self.aws.fail_upload = True
-        with self.assertRaises(RuntimeError):
-            process_message(self.message, self.settings, self.aws, self.root / "unused.env")
-        self.assertNotIn(f"{PREFIX}/latest.json", self.aws.objects)
-        self.assertFalse(any(kind == "delete" for kind, _ in self.aws.operations))
-        self.aws.fail_upload = False
-        runner = Mock()
-        process_message(self.message, self.settings, self.aws, self.root / "unused.env", runner)
-        runner.assert_not_called()
-
-    def test_failed_collection_charges_budget_and_retries_remaining_budget(self):
-        budgets = []
-
-        def failing_runner(settings, job_root, env_file, budget, heartbeat, reuse):
-            budgets.append(budget)
-            path = job_root / "runs" / f"failed-{len(budgets)}" / "data"
-            path.mkdir(parents=True)
-            (path / "manifest.json").write_text(json.dumps({"complete": False, "request_count": 13}))
-            raise RuntimeError("fixture collection failure")
-
-        for _ in range(2):
-            with self.assertRaises(RuntimeError):
-                process_message(self.message, self.settings, self.aws, self.root / "unused.env", failing_runner)
-        self.assertEqual(budgets, [100, 87])
-        ledger = self.aws.objects[f"{PREFIX}/jobs/{self.job_id}.json"]
-        self.assertEqual(ledger, {"spent_calls": 26, "reserved_calls": 0})
-        self.assertFalse(any(kind == "delete" for kind, _ in self.aws.operations))
-
-    def test_interrupted_reserved_budget_cannot_silently_spend_again(self):
-        self.aws.objects[f"{PREFIX}/jobs/{self.job_id}.json"] = {"spent_calls": 0, "reserved_calls": 100}
-        runner = Mock()
-        with self.assertRaises(RuntimeError):
-            process_message(self.message, self.settings, self.aws, self.root / "unused.env", runner)
-        runner.assert_not_called()
-
-    def test_message_contract_rejects_injected_parameters(self):
-        for body in ('{"kind":"refresh","schema_version":true}',
-                     '{"kind":"refresh","schema_version":1,"command":"anything"}',
-                     '{"kind":"refresh","kind":"other","schema_version":1}', '[]'):
-            with self.assertRaises(ValueError):
-                validate_message({**self.message, "Body": body})
-
-
-if __name__ == "__main__":
-    unittest.main()
+        adapter.s3.list_objects_v2.return_value = {"Contents": [{"Key": daily.HEAD}]}
+        stream = io.BytesIO(b'{"active":null}')
+        adapter.s3.get_object.return_value = {"ETag": '"old"', "Body": stream}
+        self.assertEqual(adapter.read_head(), ('"old"', {"active": None}))
+        self.assertTrue(stream.closed)
+        adapter.conditional_put = Mock(return_value='"next"')
+        self.assertEqual(adapter.cas('"old"', {}), '"next"')
+        adapter.conditional_put.assert_called_with(daily.HEAD, b"{}", {"IfMatch": '"old"'})
+        adapter.cas(None, {})
+        adapter.conditional_put.assert_called_with(daily.HEAD, b"{}", {"IfNoneMatch": "*"})

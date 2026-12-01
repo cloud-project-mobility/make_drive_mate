@@ -21,6 +21,7 @@ public class LocationWebSocketConfiguration implements WebSocketConfigurer {
     }
 
     @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+        if (!settings.locationRelayEnabled()) return;
         registry.addHandler(handler, "/api/v1/location/stream").addInterceptors(handshake)
                 .setAllowedOrigins(settings.corsOrigins().toArray(String[]::new));
     }

@@ -19,3 +19,13 @@
 ML·GPT는 공매 낙찰가 모델의 지원 범위·시나리오 검증, 설명 및 문서 근거 검색에 사용한다. 공매 낙찰가를 소비자 중고차 시세로 표시하지 않는다. 새 학습 후보는 평가 후 별도로 승격하며 GPT 요청은 서비스 공용 일일 한도를 사용한다. API 비밀은 서버에서 주입하고 Git·이미지·브라우저 번들에 넣지 않는다. 지도 JavaScript 키는 브라우저 SDK의 공개 식별값이며 등록 도메인으로 사용처를 제한한다.
 
 `eas.json`에는 development / preview APK / production 프로필이 있다. EAS 프로젝트 연결, 개발 클라이언트 설치, Apple/Google 서명 자격증명은 별도로 설정해야 한다. 이 작업에서는 앱스토어 배포, EAS 업로드, 배포 서명을 수행하지 않았다.
+
+## 공급자 공개 계약 및 신뢰 범위 · 2026-11-29
+
+| 공급자 | 확인한 계약과 증거 | 이 checkout의 연결 조건 |
+|---|---|---|
+| 온비드 | 공개 목록·상세 카탈로그 JSON 확인. 개찰 종료일은 현재 이전, 자동차 코드 0002, 낙찰가격은 원 단위다. [공식 목록](https://www.data.go.kr/data/15157252/openapi.do) | 승인 키로 실제 사건 페이지를 받아야 이번 자료 범위를 확정한다. 원본이 없으면 준비 상태를 안내한다. |
+| Kakao | Local의 REST 키 인증과 Mobility 길찾기의 거리(m)·시간(초) 계약을 대조했다. [장소 검색](https://developers.kakao.com/docs/ko/local/dev-guide) · [자동차 길찾기](https://developers.kakaomobility.com/guide/navi-api/directions.html) | 서버 REST 키와 Maps JavaScript용 공개 키·도메인 등록은 역할이 다르다. 현재 세션에서 유료·키 사용 호출은 하지 않았다. 경로가 끊겨도 수동 계획·명시된 추정 경로를 사용할 수 있다. |
+| 현대 Developers | 공식 누적거리 사양과 저장소의 2026-11-25 Sample 응답 요약을 대조했다. 당시 샘플 서비스는 HTTP 403, 본문 미저장으로 기록됐다. [공식 사양](https://developers.hyundai.com/web/v1/hyundai/specification/data/status_odometer) · [샘플 진단](../experiments/hyundai-api-experiments/docs/evidence/sample-odometer-20261125.json) | 실차 고객 OAuth 동의·차량 권한과 샘플 토큰은 별도다. 이번 실차 승인 상태나 주행거리 실응답은 관측되지 않았다. 수동 제원·주행거리 입력은 가능하다. |
+| Google Calendar | 서버의 OAuth 범위는 `calendar.events.readonly`다. 승인된 계정의 일정 읽기만 연결한다. [공식 범위](https://developers.google.com/calendar/api/auth) | 계정별 동의·정확한 redirect URI가 필요하다. 일정 제공자 장애는 가격 분석을 막지 않는다. |
+| OpenAI | 지식 검색은 질문 임베딩, 답변은 선택적 출처 ID 선택을 쓴다. 실제 ML 가격 계산과 별도다. [저장소 검색 계약](RAG.md) | 이번 공개 RAG 시험의 임베딩·답변 과금성 호출은 각 0회였다. LLM 미연결 시 가격 근거 템플릿과 모델 자체의 준비 상태를 구분한다. |

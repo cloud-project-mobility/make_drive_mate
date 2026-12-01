@@ -8,6 +8,10 @@ export interface Vehicle {
   odometerKm: number;
   createdAt: string;
   catalogId?: string;
+  manufacturer?: string;
+  modelName?: string;
+  modelYear?: number;
+  fuel?: string;
 }
 
 export interface Coordinates {
@@ -64,6 +68,7 @@ export interface MaintenanceRecord {
   itemId: string;
   odometerKm: number;
   performedAt: string;
+  costKrw?: number;
   note?: string;
 }
 
@@ -106,6 +111,8 @@ export type AppAction =
   | { type: 'UPDATE_ACTIVE_TRIP'; trip: ActiveTrip }
   | { type: 'DISCARD_ACTIVE_TRIP' }
   | { type: 'ADD_MAINTENANCE'; record: MaintenanceRecord }
+  | { type: 'UPDATE_MAINTENANCE'; record: MaintenanceRecord }
+  | { type: 'DELETE_MAINTENANCE'; vehicleId: string; recordId: string }
   | { type: 'UPDATE_SETTINGS'; settings: Partial<Settings> }
   | { type: 'IMPORT_DATA'; state: AppState }
   | { type: 'RESET_DATA' };

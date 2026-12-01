@@ -14,11 +14,13 @@ import os
 import re
 import sys
 from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 MAX_REQUEST_BYTES = 32768
-REQUEST_FIELDS = {"vehicle", "monthly_km", "months", "monthly_upkeep_krw", "use_llm"}
+REQUEST_FIELDS = {"vehicle", "monthly_km", "months", "monthly_upkeep_krw", "holding_criteria", "use_llm"}
 VEHICLE_FIELDS = {
-    "make", "model", "fuel", "vehicle_category", "age_years", "odometer_km", "engine_cc"
+    "make", "model", "fuel", "vehicle_category", "age_years", "odometer_km", "engine_cc", "model_year"
 }
 
 
@@ -86,6 +88,13 @@ def parse_request(raw):
         clean_vehicle[field] = _number(
             vehicle.get(field), field, maximum, optional=field == "engine_cc"
         )
+    if "model_year" in vehicle:
+        year = vehicle["model_year"]
+        current_year = datetime.now(ZoneInfo("Asia/Seoul")).year
+        if type(year) is not int or not 1970 <= year <= current_year:
+            raise WorkerError("INVALID_INPUT", "Invalid model year.")
+        clean_vehicle["model_year"] = year
+        clean_vehicle["age_years"] = current_year - year
     months = request.get("months", [0, 6, 12])
     if (
         not isinstance(months, list) or not 1 <= len(months) <= 25
@@ -96,7 +105,15 @@ def parse_request(raw):
     use_llm = request.get("use_llm", False)
     if not isinstance(use_llm, bool):
         raise WorkerError("INVALID_INPUT", "use_llm must be a JSON boolean.")
+    criteria = request.get("holding_criteria", {})
+    limits = {"minimum_hold_months": 24, "target_sale_krw": 1_000_000_000,
+              "holding_budget_krw": 1_000_000_000}
+    if (not isinstance(criteria, dict) or set(criteria) - set(limits)
+            or any(type(value) is not int or not 0 <= value <= limits[key]
+                   for key, value in criteria.items())):
+        raise WorkerError("INVALID_INPUT", "Invalid ownership comparison conditions.")
     return {
+        "holding_criteria": criteria,
         "vehicle": clean_vehicle,
         "monthly_km": _number(request.get("monthly_km", 1000), "monthly_km", 100000),
         "months": months,
@@ -140,6 +157,9 @@ def process_request(request, bundle, *, allow_llm=False, env_file=None):
         bundle, request["vehicle"], monthly_km=request["monthly_km"], months=request["months"],
         monthly_upkeep_krw=request["monthly_upkeep_krw"],
     )
+    if request.get("holding_criteria"):
+        from holding_comparison import compare_holding
+        evidence["holding_comparison"] = compare_holding(evidence, request["holding_criteria"])
     selector = None
     if request["use_llm"]:
         try:
@@ -149,10 +169,11 @@ def process_request(request, bundle, *, allow_llm=False, env_file=None):
             }
             selector = openai_selector(config["api_key"], config["model"])
         except (ValueError, OSError):
-            raise WorkerError(
-                "LLM_NOT_CONFIGURED", "Server LLM credentials or configuration are unavailable.", 3
-            ) from None
+            evidence["llm_status"] = "not_configured"
+
     explanation = explain(make_fact_cards(evidence), llm=selector)
+    if evidence["llm_status"] == "not_configured":
+        explanation["fallback_reason"] = "llm_not_configured"
     if selector is not None:
         evidence["llm_status"] = (
             "called_verified" if explanation["mode"] == "llm_selected_verified_facts"
@@ -162,42 +183,82 @@ def process_request(request, bundle, *, allow_llm=False, env_file=None):
     return {"ok": True, "api_version": "onbid-worker-v1", "evidence": evidence, "explanation": explanation}
 
 
+def verified_bundle(args):
+    if not args.model_bundle or not Path(args.model_bundle).is_file():
+        raise WorkerError("MODEL_UNAVAILABLE", "The server model artifact is unavailable.", 3)
+    if (args.resident or args.model_sha256) and not re.fullmatch(r"[a-fA-F0-9]{64}", args.model_sha256 or ""):
+        raise WorkerError("MODEL_UNAVAILABLE", "The server model checksum is required.", 3)
+    from onbid_model import load_bundle
+    with open(args.model_bundle, "rb") as source:
+        if args.model_sha256:
+            checksum = hashlib.file_digest(source, "sha256").hexdigest()
+            if checksum != args.model_sha256.lower():
+                raise WorkerError("MODEL_UNAVAILABLE", "The server model checksum does not match.", 3)
+            source.seek(0)
+        try:
+            bundle = load_bundle(source)
+            if not isinstance(bundle, dict) or not {"model", "metadata", "reference_train"} <= bundle.keys():
+                raise ValueError("Invalid model artifact")
+        except Exception:
+            raise WorkerError("MODEL_UNAVAILABLE", "The verified model could not be loaded.", 3) from None
+    # TransformedTargetRegressor keeps its fitted pipeline in regressor_.
+    fitted = getattr(bundle["model"], "regressor_", bundle["model"])
+    if hasattr(fitted, "steps"):
+        fitted = fitted.steps[-1][1]
+    if hasattr(fitted, "n_jobs"):
+        fitted.n_jobs = 1
+    return bundle
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-bundle", default=os.environ.get("DRIVEMATE_MODEL_BUNDLE"))
     parser.add_argument("--model-sha256", default=os.environ.get("DRIVEMATE_MODEL_SHA256"))
     parser.add_argument("--env-file")
     parser.add_argument("--allow-llm", action="store_true")
+    parser.add_argument("--resident", action="store_true")
     args = parser.parse_args(argv)
-    exit_code = 0
-    try:
-        request = parse_request(sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1))
-        if request["use_llm"] and not args.allow_llm:
-            raise WorkerError("LLM_DISABLED", "LLM calls are disabled by server configuration.")
-        if not args.model_bundle or not Path(args.model_bundle).is_file():
-            raise WorkerError("MODEL_UNAVAILABLE", "The server model artifact is unavailable.", 3)
-        if args.model_sha256:
-            if not re.fullmatch(r"[a-fA-F0-9]{64}", args.model_sha256):
-                raise WorkerError("MODEL_UNAVAILABLE", "The server model checksum is invalid.", 3)
-            digest = hashlib.sha256(Path(args.model_bundle).read_bytes()).hexdigest()
-            if digest.lower() != args.model_sha256.lower():
-                raise WorkerError("MODEL_UNAVAILABLE", "The server model checksum does not match.", 3)
-        from onbid_model import load_bundle
-        bundle = load_bundle(args.model_bundle)
-        result = process_request(
-            request, bundle, allow_llm=args.allow_llm, env_file=args.env_file
-        )
-    except WorkerError as error:
-        exit_code = error.exit_code
-        result = {"ok": False, "error": {"code": error.code, "message": error.message}}
-    except Exception:
-        # Do not expose filesystem paths, request text, provider errors or credentials.
-        exit_code = 3
-        result = {"ok": False, "error": {
-            "code": "WORKER_FAILED", "message": "Model inference could not be completed."
-        }}
-    sys.stdout.write(json.dumps(result, ensure_ascii=False, allow_nan=False) + "\n")
-    return exit_code
+    if args.resident and (args.allow_llm or args.env_file):
+        parser.error("Resident price inference requires offline mode.")
+    bundle = None
+    while True:
+        request_id = ""
+        exit_code = 0
+        if args.resident:
+            # UUID, a tab, the compact JSON payload and a newline form one IPC frame.
+            frame = sys.stdin.buffer.readline(MAX_REQUEST_BYTES + 39)
+            if not frame:
+                return 0
+            prefix, separator, raw = frame.partition(b"\t")
+            if not separator or not re.fullmatch(rb"[0-9a-f-]{36}", prefix) or not raw.endswith(b"\n"):
+                return 2
+            request_id = prefix.decode("ascii")
+            raw = raw[:-1]
+        else:
+            raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
+        try:
+            request = parse_request(raw)
+            if request["use_llm"] and not args.allow_llm:
+                raise WorkerError("LLM_DISABLED", "LLM calls are disabled by server configuration.")
+            if bundle is None:
+                bundle = verified_bundle(args)
+            result = process_request(request, bundle, allow_llm=args.allow_llm, env_file=args.env_file)
+        except WorkerError as error:
+            exit_code = error.exit_code
+            result = {"ok": False, "error": {"code": error.code, "message": error.message}}
+        except Exception:
+            exit_code = 3
+            result = {"ok": False, "error": {
+                "code": "WORKER_FAILED", "message": "Model inference could not be completed."}}
+        payload = {"id": request_id, "exit": exit_code, "body": result} if args.resident else result
+        print(json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")), flush=True)
+        if not args.resident:
+            return exit_code
+        del raw, frame, payload, result
+        request = None
+        # No per-request cache or transcript survives the frame.
+        if exit_code == 3:
+            return exit_code
 
 
 if __name__ == "__main__":

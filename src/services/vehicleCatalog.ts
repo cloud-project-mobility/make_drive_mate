@@ -33,6 +33,10 @@ function copyVehicle(vehicle: Vehicle & { catalogId?: string }): Vehicle {
     powertrain: vehicle.powertrain,
     odometerKm: vehicle.odometerKm,
     createdAt: vehicle.createdAt,
+    ...(vehicle.manufacturer === undefined ? {} : { manufacturer: vehicle.manufacturer }),
+    ...(vehicle.modelName === undefined ? {} : { modelName: vehicle.modelName }),
+    ...(vehicle.modelYear === undefined ? {} : { modelYear: vehicle.modelYear }),
+    ...(vehicle.fuel === undefined ? {} : { fuel: vehicle.fuel }),
     ...(vehicle.catalogId === undefined ? {} : { catalogId: vehicle.catalogId }),
   };
 }

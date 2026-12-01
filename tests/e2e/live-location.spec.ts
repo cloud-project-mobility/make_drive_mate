@@ -10,7 +10,7 @@ type Harness = {
   stale: () => void;
 };
 
-async function prepare(page: Page) {
+async function prepare(page: Page, options: { relayEnabled?: boolean; signedOut?: boolean } = {}) {
   const messages: Record<string, unknown>[] = [];
   const sockets: WebSocketRoute[] = [];
   const mapRequests: string[] = [];
@@ -84,7 +84,7 @@ async function prepare(page: Page) {
             ticket: 'synthetic-single-use-ticket-00001',
             expires_at: new Date(Date.now() + 30_000).toISOString(),
           }
-        : { status: 'ok', provider_mode: 'mock' };
+        : { status: 'ok', provider_mode: 'mock', location_relay_enabled: options.relayEnabled };
     if (path.endsWith('/location/ticket')) {
       tickets += 1;
       expect(route.request().headers().authorization).toBe('Bearer synthetic-live-location-token');
@@ -100,15 +100,24 @@ async function prepare(page: Page) {
   });
   await page.goto('/');
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
-  await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
-  await page
-    .getByRole('textbox', { name: '테스트 계정 이메일', exact: true })
-    .fill('location@example.test');
-  await page.getByLabel('테스트 계정 비밀번호', { exact: true }).fill('synthetic-password-only');
-  await page.getByRole('button', { name: '로컬 서버 로그인', exact: true }).click();
-  await expect(page.getByText('location@example.test', { exact: true })).toBeVisible();
+  if (!options.signedOut) {
+    await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
+    await page
+      .getByRole('textbox', { name: '테스트 계정 이메일', exact: true })
+      .fill('location@example.test');
+    await page.getByLabel('테스트 계정 비밀번호', { exact: true }).fill('synthetic-password-only');
+    await page.getByRole('button', { name: '로컬 서버 로그인', exact: true }).click();
+    await expect(page.getByText('location@example.test', { exact: true })).toBeVisible();
+  }
   await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
-  await page.getByRole('button', { name: '내 기기 위치 보기', exact: true }).click();
+  if (options.relayEnabled === false) {
+    await expect(
+      page.getByText('이 서버에서는 기기 간 위치 공유를 지원하지 않아요.', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '이 기기로 주행 기록', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: '내 기기 위치 보기', exact: true }).click();
+  }
   await expect(page.getByText('내 기기 실시간 위치', { exact: true })).toBeVisible();
   return { messages, sockets, mapRequests, tickets: () => tickets };
 }
@@ -120,10 +129,40 @@ async function gps(page: Page, action: 'count' | 'emit' | 'stale') {
   );
 }
 
+for (const signedOut of [true, false]) {
+  test(`disabled location relay offers local recording without sharing while ${signedOut ? 'signed out' : 'signed in'}`, async ({
+    page,
+  }) => {
+    const harness = await prepare(page, { relayEnabled: false, signedOut });
+    await expect(
+      page.getByText('이 서버에서는 기기 간 위치 공유를 지원하지 않아요.', { exact: true }).last(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: '로그인하고 기기 연결', exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('connect-live-location')).toHaveCount(0);
+    await expect(page.getByTestId('toggle-location-sharing')).toHaveCount(0);
+    expect(await gps(page, 'count')).toBe(0);
+    if (signedOut) {
+      await page.context().grantPermissions(['geolocation']);
+      await page
+        .getByRole('button', { name: /GPS 기록 시작/ })
+        .first()
+        .click();
+      await expect.poll(() => gps(page, 'count')).toBe(1);
+      await gps(page, 'emit');
+      await page.getByRole('button', { name: '일시 정지', exact: true }).first().click();
+      await expect.poll(() => gps(page, 'count')).toBe(0);
+    }
+    expect(harness.tickets()).toBe(0);
+    expect(harness.sockets).toHaveLength(0);
+  });
+}
+
 test('device sharing waits for explicit opt-in, receives peers, and stops without persisting location', async ({
   page,
 }) => {
-  const harness = await prepare(page);
+  const harness = await prepare(page, { relayEnabled: true });
   expect(await gps(page, 'count')).toBe(0);
   expect(harness.tickets()).toBe(0);
   expect(harness.sockets).toHaveLength(0);

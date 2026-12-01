@@ -1,5 +1,5 @@
 import { Tabs, Redirect, router, usePathname } from 'expo-router';
-import { Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, Icon } from '../../components/ui';
 import { useApp } from '../../state/AppProvider';
@@ -10,8 +10,10 @@ export default function TabLayout() {
   const { state } = useApp();
   const { session } = useBackend();
   const { width } = useWindowDimensions();
-  const wide = width >= 820;
+  const native = Platform.OS !== 'web';
+  const wide = !native && width >= 820;
   const pathname = usePathname();
+  const showBrand = !native || pathname === '/';
   if (!state.onboarded && pathname !== '/settings') return <Redirect href="/welcome" />;
   const tabs = [
     { path: '/(tabs)', label: '홈', active: pathname === '/' },
@@ -21,63 +23,85 @@ export default function TabLayout() {
   ] as const;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={[s.nav, !wide && { paddingTop: insets.top }]}>
-        <View style={[s.navInner, !wide && { height: 62 }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="DriveMate 홈"
-            onPress={() => router.navigate(state.onboarded ? '/(tabs)' : '/welcome')}
-            style={s.brand}
-          >
-            <View style={s.mark}>
-              <Icon name="navigation" color="#FFFFFF" size={19} />
-            </View>
-            <Text style={s.brandText}>DriveMate</Text>
-          </Pressable>
-          {wide && state.onboarded && (
-            <View accessibilityRole="tablist" style={s.links}>
-              {tabs.map((tab) => (
-                <Pressable
-                  key={tab.path}
-                  accessibilityRole="tab"
-                  accessibilityLabel={tab.label}
-                  accessibilityState={{ selected: tab.active }}
-                  aria-selected={tab.active}
-                  onPress={() => router.navigate(tab.path)}
-                  style={[s.link, tab.active && s.active]}
-                >
-                  <Text style={[s.linkText, tab.active && s.activeText]}>{tab.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {state.onboarded && (
+      {showBrand && (
+        <View style={[s.nav, !wide && { paddingTop: insets.top }, native && s.nativeNav]}>
+          <View style={[s.navInner, !wide && { height: native ? 56 : 62 }]}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={session ? '계정 및 설정' : '로그인 및 설정'}
-              onPress={() => router.navigate('/(tabs)/settings')}
-              style={[s.account, pathname === '/settings' && s.active]}
+              accessibilityLabel="DriveMate 홈"
+              onPress={() => router.navigate(state.onboarded ? '/(tabs)' : '/welcome')}
+              style={s.brand}
             >
-              <Icon name="user" size={21} color={pathname === '/settings' ? C.primary : C.ink} />
-              {wide && !session && <Text style={s.accountText}>로그인</Text>}
+              <View style={s.mark}>
+                <Icon name="navigation" color="#FFFFFF" size={19} />
+              </View>
+              <Text style={[s.brandText, native && s.nativeBrandText]}>DriveMate</Text>
             </Pressable>
-          )}
+            {wide && state.onboarded && (
+              <View accessibilityRole="tablist" style={s.links}>
+                {tabs.map((tab) => (
+                  <Pressable
+                    key={tab.path}
+                    accessibilityRole="tab"
+                    accessibilityLabel={tab.label}
+                    accessibilityState={{ selected: tab.active }}
+                    aria-selected={tab.active}
+                    onPress={() => router.navigate(tab.path)}
+                    style={[s.link, tab.active && s.active]}
+                  >
+                    <Text style={[s.linkText, tab.active && s.activeText]}>{tab.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {native && state.onboarded && !session ? (
+              <View style={s.authLinks}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.navigate('/settings?mode=register')}
+                  style={s.account}
+                >
+                  <Text style={s.accountText}>회원가입</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.navigate('/settings?mode=login')}
+                  style={[s.account, s.loginButton]}
+                >
+                  <Text style={s.loginText}>로그인</Text>
+                </Pressable>
+              </View>
+            ) : state.onboarded && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={session ? '계정 및 설정' : '로그인 및 설정'}
+                onPress={() => router.navigate('/(tabs)/settings')}
+                style={[s.account, pathname === '/settings' && s.active]}
+              >
+                <Icon name="user" size={21} color={pathname === '/settings' ? C.primary : C.ink} />
+                {(wide || native) && !session && <Text style={s.accountText}>로그인</Text>}
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
+      )}
       <Tabs
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
+          tabBarHideOnKeyboard: true,
+          tabBarLabelPosition: 'below-icon',
           tabBarActiveTintColor: C.primary,
           tabBarInactiveTintColor: C.muted,
           tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: 3 },
           tabBarStyle:
-            wide || !state.onboarded
+            wide || !state.onboarded || (native && pathname === '/settings')
               ? { display: 'none' }
               : {
                   backgroundColor: '#FFFFFF',
                   borderTopColor: C.line,
-                  height: 66 + Math.max(insets.bottom, 12),
-                  paddingTop: 8,
+                  height: (native ? 64 : 66) + Math.max(insets.bottom, 12),
+                  paddingTop: native ? 6 : 8,
                   paddingBottom: Math.max(insets.bottom, 12),
                 },
           sceneStyle: { backgroundColor: C.bg },
@@ -140,6 +164,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   brandText: { fontSize: 23, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
+  nativeNav: { paddingHorizontal: 16 },
+  nativeBrandText: { fontSize: 21 },
   links: { flexDirection: 'row', gap: 6 },
   link: { minHeight: 44, paddingHorizontal: 17, borderRadius: 10, justifyContent: 'center' },
   linkText: { fontSize: 15, color: C.muted },
@@ -156,4 +182,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
   },
   accountText: { color: C.ink, fontSize: 14 },
+  authLinks: { flexDirection: 'row', alignItems: 'center' },
+  loginButton: { backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 16 },
+  loginText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 });

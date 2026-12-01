@@ -11,6 +11,7 @@ import {
 import { bundledCatalog } from './vehicleCatalog';
 import {
   auctionVehicleKey,
+  auctionCacheExpiry,
   readAuctionCache,
   writeAuctionCache,
   type AuctionCacheEntry,
@@ -140,6 +141,9 @@ test('memory cache isolates session identity, vehicle snapshot and demo state', 
   const entry = { createdAt: 'synthetic', demoInput: false } as AuctionCacheEntry;
   writeAuctionCache(first, key, entry);
   assert.equal(readAuctionCache(first, key), entry);
+  const expiresAt = auctionCacheExpiry(first, key)!;
+  assert.equal(readAuctionCache(first, key, expiresAt - 1), entry);
+  assert.equal(readAuctionCache(first, key, expiresAt), null);
   assert.equal(readAuctionCache(second, key), null);
   assert.equal(
     readAuctionCache(first, auctionVehicleKey({ ...vehicle, odometerKm: 12001 }, false)),

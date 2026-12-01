@@ -35,6 +35,10 @@ class PaidLlmQuotaTest {
         String request = """
                 {"vehicle":{"model":"쏘나타","age_years":7,"odometer_km":151158},"use_llm":true}
                 """;
+        doThrow(new ApiException("llm_disabled", "disabled", 503)).doNothing()
+                .when(valuation).requireConfigured(true);
+        http.perform(post("/api/v1/valuation/simulations").header("Authorization", "Bearer " + first)
+                .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isServiceUnavailable());
         http.perform(post("/api/v1/valuation/simulations").header("Authorization", "Bearer " + first)
                 .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isOk());
         http.perform(post("/api/v1/knowledge/query").header("Authorization", "Bearer " + first)
@@ -42,7 +46,8 @@ class PaidLlmQuotaTest {
                 .andExpect(status().isOk());
         http.perform(post("/api/v1/valuation/simulations").header("Authorization", "Bearer " + second)
                 .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.error.code").value("rate_limited"));
+                .andExpect(jsonPath("$.error.code").value("rate_limited"))
+                .andExpect(jsonPath("$.error.scope").value("paid_api"));
         http.perform(post("/api/v1/knowledge/query").header("Authorization", "Bearer " + second)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"프로젝트 자료\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("knowledge_forbidden"));

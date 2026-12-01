@@ -301,12 +301,16 @@ def main(argv=None):
                 raise WorkerError("MODEL_UNAVAILABLE", "Server model unavailable.", 3)
             from onbid_model import load_bundle
             valuation = run_valuation(request["analysis"], load_bundle(path), allow_llm=False)
+        embedding_usage = {"embedding_input_tokens": 0}
         retrieval = empty_result("disabled")
         if args.vehicle_rag_enabled and needs_model:
             retrieval = retrieve_for_assistant(request["question"], request.get("vehicle_identity"),
                 args.vehicle_collection, args.vehicle_collection_sha256, args.vehicle_rag_backend,
-                os.environ.get("OPENAI_API_KEY", ""))
+                os.environ.get("OPENAI_API_KEY", ""), usage=embedding_usage)
         result = respond(request, selector, valuation, retrieval)
+        result["provider"].update(embedding_usage)
+        if not needs_model:
+            result["provider"]["status"] = "not_called"
     except WorkerError as error:
         code, result = error.exit_code, {"ok": False, "error": {"code": error.code}}
     except Exception:

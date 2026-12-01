@@ -12,7 +12,7 @@ async function start(page: Page) {
 async function selectVehicle(page: Page, name: string) {
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name, exact: true }).click();
 }
 

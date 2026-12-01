@@ -1,0 +1,55 @@
+{
+  "source_commit": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+  "code_context_manifest_sha256": "fcf2558390821bab258b10abf184e59acdce3b1d2954a721a751c288fd24f189",
+  "verified_context_file_count": 66,
+  "builder": "BuildKit v0.35.1 (rootless OCI, native snapshotter, sandbox process mode)",
+  "platform": "linux/amd64",
+  "archive_sha256": "430253dfca1b74bae5a9f17bbaf0e1ce396c045ef1610fb598fa5251949189e5",
+  "archive_bytes": 322506752,
+  "index_sha256": "da46ac468acd2a482d479f39bcd8ccd438be73accc1b973d8b2c95e43e55f90e",
+  "image_manifest_digest": "sha256:a37c38931e8899ffc27c49df4aaa14636bfcad5a9e32cba352df57373dc8ef81",
+  "image_config_digest": "sha256:22c6aae57669d36730677fb854541d158e0d382170e855af04847ad026305e2d",
+  "layers_verified": 8,
+  "user": "10001:10001",
+  "entrypoint": [
+    "/opt/drivemate/venv/bin/python",
+    "/opt/drivemate/container/entrypoint.py"
+  ],
+  "cmd": [
+    "api"
+  ],
+  "base_image": "docker.io/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b",
+  "registry_pushes": 0,
+  "aws_deployment_actions": 0,
+  "verified_at_utc": "2026-11-29T06:26:37+00:00",
+  "archive_name": "drivemate-9e5b6ab-linux-amd64.oci.tar",
+  "baked_context_manifest_verified": true,
+  "runtime": {
+    "launcher": "runc 1.5.2, rootless user namespace",
+    "unpacker": "umoci 0.6.0",
+    "probe_mode": "Temporary command override in the exported image; Spring JAR ran on isolated container loopback with mock providers. The configured production entrypoint was invoked separately without runtime configuration.",
+    "effective_uid": 10001,
+    "effective_gid": 10001,
+    "python": "3.12.3",
+    "baked_file_hashes_verified": 61,
+    "ml_versions": {
+      "numpy": "2.2.6",
+      "pandas": "2.2.3",
+      "scikit-learn": "1.6.1"
+    },
+    "psycopg": "3.3.7",
+    "boto3": "1.43.123",
+    "java_major": 17,
+    "nginx": "1.24.0 (Ubuntu)",
+    "spring_direct_jar_health": {
+      "status": "ok",
+      "provider_mode": "mock",
+      "schema_version": 2,
+      "database": "isolated H2 memory",
+      "http_status": 200
+    },
+    "pip_removed": true,
+    "private_model_baked": false,
+    "api_missing_runtime_config_exit": 1
+  }
+}

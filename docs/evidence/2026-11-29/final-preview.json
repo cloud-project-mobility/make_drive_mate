@@ -1,0 +1,14 @@
+{
+  "observed_at_kst": "2026-11-29T15:05:00.213616+09:00",
+  "source_revision": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+  "http_index": 200,
+  "http_api_health": 200,
+  "status": "ok",
+  "provider_mode": "mock",
+  "html_sha256": "441b72bb71e40dfef4eb3cbcee62e3f1661cee197d18565467055c7eb31142f0",
+  "entry": "/_expo/static/js/web/entry-b69c65029b25a1b63a6b19f73a91e9e5.js",
+  "entry_sha256": "7c0a442dd74199b0b3d4ca69fdd7be082d5a3ab1d521c78fdf43c2e7aa815fca",
+  "jar_sha256": "8d07cdc7f28e8239b1b7c36e1a08c7a5367b332d07083c5b4732509829e5deca",
+  "both_artifacts_match": true,
+  "existing_local_db_preserved": true
+}

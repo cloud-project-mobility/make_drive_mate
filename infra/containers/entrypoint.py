@@ -10,7 +10,7 @@ import sys
 import threading
 
 from runtime import (api_environment, bucket_from_env, client_from_env,
-                     prepare_artifacts, publish_web, refresh_analytics, safe_key)
+                     prepare_artifacts, publish_web, refresh_analytics, refresh_freshness, safe_key)
 
 APP = Path("/opt/drivemate")
 RUNTIME = APP / "runtime"
@@ -27,11 +27,16 @@ def analytics_refresh(client, environment, target, stopped):
         return
     safe_key(key)
     bucket = bucket_from_env(environment)
-    while not stopped.wait(60):
+    while not stopped.is_set():
         try:
             refresh_analytics(client, bucket, key, target)
         except Exception as error:
             log("analytics_refresh_failed", error_type=type(error).__name__)
+        try:
+            refresh_freshness(client, bucket, target.with_name("freshness.json"))
+        except Exception as error:
+            log("freshness_refresh_failed", error_type=type(error).__name__)
+        stopped.wait(300)
 
 
 def supervise(command, environment, client=None):
@@ -70,9 +75,9 @@ def main():
             for name in ("client", "proxy", "fastcgi", "uwsgi", "scgi"):
                 (temporary / name).mkdir(parents=True, exist_ok=True)
             os.execv("/usr/sbin/nginx", ["nginx", "-c", str(APP / "container/nginx.conf"), "-g", "daemon off;"])
-        client = client_from_env(environment)
-        artifacts, hashes = prepare_artifacts(client, environment, RUNTIME, mode)
         if mode == "api":
+            client = client_from_env(environment)
+            artifacts, hashes = prepare_artifacts(client, environment, RUNTIME, mode)
             publish_web(APP, WEB)
             environment = api_environment(environment, APP, artifacts, hashes, RUNTIME)
             log("runtime_artifacts_verified", model_embedded_in_image=False)

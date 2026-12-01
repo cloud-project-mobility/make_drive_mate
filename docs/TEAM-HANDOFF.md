@@ -61,7 +61,7 @@
 
 ## 로컬 재실행
 
-현재 PC의 작업 폴더는 `/home/hyuksu/projects/cloud-project-mobility-20261104-Af613H/FE-test`다. WSL 터미널에서 이 폴더로 이동한다. 아래는 이미 설치된 런타임과 비공개 데이터가 있는 현재 PC 기준이다. 팀원의 새 clone에는 데이터·모델·키가 없다.
+WSL 터미널에서 복제한 저장소의 최상위 폴더로 이동한다. 아래는 이미 설치된 런타임과 비공개 데이터가 있는 현재 PC 기준이다. 팀원의 새 clone에는 데이터·모델·키가 없다.
 
 ```bash
 # 터미널 1: 기존 비공개 키·모델·문서를 사용한다. 이메일은 본인의 허용 계정으로 지정한다.
@@ -75,9 +75,9 @@ DRIVEMATE_LOCAL_API_TARGET=http://127.0.0.1:18085 node scripts/serve-web-test.cj
 
 문서 검색에도 질문 임베딩 API 비용이 발생한다. 서버는 유료 기능 요청을 UTC 날짜 기준 전체 20회/일로 제한한다. 이는 HTTP 호출 수나 금액 상한과 같지 않다.
 
-## GitHub 인수
+## 기존 GitHub 인수 기록
 
-대상은 [cloud-project-mobility/make_drive_mate](https://github.com/cloud-project-mobility/make_drive_mate) 공개 저장소다. 기존 `FE-test`는 로컬 작업본의 기반이며 최종 반영 대상이 아니다. 공개 소스 업로드와 원격 커밋 일치를 확인했다. 원격 CI 워크플로 등록과 실제 실행 시작을 확인했다. 최종 상태는 [Actions 기록](https://github.com/cloud-project-mobility/make_drive_mate/actions)을 따른다. 팀원은 전달된 main 커밋을 기준으로 작업하고 실제 CI 결과를 확인한다.
+당시 대상은 [cloud-project-mobility/make_drive_mate](https://github.com/cloud-project-mobility/make_drive_mate) 공개 저장소다. 기존 `FE-test`는 로컬 작업본의 기반이며 최종 반영 대상이 아니다. 공개 소스 업로드와 원격 커밋 일치를 확인했다. 원격 CI 워크플로 등록과 실제 실행 시작을 확인했다. 최종 상태는 [Actions 기록](https://github.com/cloud-project-mobility/make_drive_mate/actions)을 따른다. 팀원은 전달된 main 커밋을 기준으로 작업하고 실제 CI 결과를 확인한다.
 
 1. 검증한 소스·테스트·개인정보 없는 기술 문서·코드 전용 노트북만 선별해 main에 반영했다. 최초 통합 업로드 커밋은 `8b8eea7484ebe8cf8f2dde10ab0f6737a1d5aa21`이며 로컬과 원격의 일치를 확인했다.
 2. 통합 변경의 main 커밋과 실제 CI 결과를 확인한 뒤 팀원이 최신 기준을 받는다. CI 통과와 실제 AWS 배포는 별도이며 현재 CD는 활성화하지 않는다.

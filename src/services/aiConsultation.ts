@@ -1,4 +1,5 @@
 import { BackendClient, BackendError } from './backend';
+import { requestWithValuation } from './valuationRequest';
 import { isAuctionResult, type AuctionResult } from './onbidValuation';
 import type { AuctionAnalysisInput } from './auctionCache';
 import type { ConsultationContext, ConsultationVehicleIdentity } from '../domain/aiConsultation';
@@ -175,11 +176,7 @@ export async function queryAssistant(
     vehicle_identity?: ConsultationVehicleIdentity;
   },
 ): Promise<AssistantResult> {
-  const result = await client.request<unknown>('/assistant/query', {
-    method: 'POST',
-    body,
-    timeoutMs: 130_000,
-  });
+  const result = await requestWithValuation(client, '/assistant/query', body);
   if (!isAssistantResult(result))
     throw new BackendError('AI 답변을 근거와 대조하지 못했어요.', 502, 'invalid_response');
   return result;

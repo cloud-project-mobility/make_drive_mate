@@ -45,7 +45,7 @@ async function stop(child) {
   signal(child, 'SIGKILL');
 }
 
-async function main() {
+async function runProject(playwrightArgs) {
   await requireFreePort();
   const jar = path.join(project, 'backend-spring', 'target', 'drivemate-api-0.2.0.jar');
   try {
@@ -55,6 +55,7 @@ async function main() {
   }
   const directory = await mkdtemp(path.join(tmpdir(), 'drivemate-verification-'));
   const env = { ...process.env };
+  delete env.DEBUG;
   for (const key of Object.keys(env))
     if (
       /^(DRIVEMATE_|GOOGLE_|KAKAO_|HYUNDAI_|OPENAI_|GEMINI_|SPRING_DATASOURCE_|SERVER_)/.test(key)
@@ -111,7 +112,7 @@ async function main() {
       [
         path.join(project, 'node_modules', '@playwright', 'test', 'cli.js'),
         'test',
-        ...process.argv.slice(2),
+        ...playwrightArgs,
       ],
       {
         cwd: project,
@@ -131,6 +132,19 @@ async function main() {
     process.removeListener('SIGINT', interrupted);
     process.removeListener('SIGTERM', interrupted);
     await rm(directory, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.some((arg) => arg === '--project' || arg.startsWith('--project='))) {
+    await runProject(args);
+    return;
+  }
+  // Each browser project gets a fresh API and database, including its own login quota.
+  for (const projectName of ['desktop-chromium', 'mobile-chromium']) {
+    await runProject([...args, `--project=${projectName}`]);
+    if (process.exitCode) break;
   }
 }
 

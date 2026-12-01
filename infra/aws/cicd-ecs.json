@@ -12,9 +12,25 @@
     "ServiceName": {"Type": "String", "AllowedPattern": "[A-Za-z0-9_-]{1,255}", "Description": "Existing single-task ECS API service name"},
     "ApiTaskFamily": {"Type": "String", "AllowedPattern": "[A-Za-z0-9_-]{1,255}", "Description": "Existing API task family, normally the service stack name followed by -api"},
     "ExecutionRoleArn": {"Type": "String", "AllowedPattern": "arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+", "Description": "Existing API task execution role; never a caller-selected role"},
+    "StaticWebBucket": {"Type":"String","AllowedPattern":"(|[a-z0-9-]{3,63})","Default":"","Description":"Optional dedicated immutable public web artifact bucket."},
+    "WebRevisionStoreArn": {"Type":"String","AllowedPattern":"(|arn:aws:cloudfront::[0-9]{12}:key-value-store/[a-f0-9-]{36})","Default":"","Description":"Exact dedicated web revision store from the ECS service stack."},
     "ApiTaskRoleArn": {"Type": "String", "AllowedPattern": "arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+", "Description": "Existing application task role; cycle role is not delegated"}
   },
+  "Conditions": {"EnableWebDeployment":{"Fn::And":[
+    {"Fn::Not":[{"Fn::Equals":[{"Ref":"StaticWebBucket"},""]}]},
+    {"Fn::Not":[{"Fn::Equals":[{"Ref":"WebRevisionStoreArn"},""]}]}
+  ]}},
   "Resources": {
+    "WebDeploymentPolicy": {
+      "Type":"AWS::IAM::Policy","Condition":"EnableWebDeployment",
+      "Properties":{"PolicyName":"OneImmutableWebRelease","Roles":[{"Ref":"DeployRole"}],
+        "PolicyDocument":{"Version":"2012-10-17","Statement":[
+          {"Effect":"Allow","Action":["s3:PutObject","s3:GetObject"],"Resource":[
+            {"Fn::Sub":"arn:${AWS::Partition}:s3:::${StaticWebBucket}/web/releases/*"},
+            {"Fn::Sub":"arn:${AWS::Partition}:s3:::${StaticWebBucket}/web/shared/*"}]},
+          {"Effect":"Allow","Action":["cloudfront-keyvaluestore:GetKey","cloudfront-keyvaluestore:PutKey","cloudfront-keyvaluestore:DescribeKeyValueStore"],"Resource":{"Ref":"WebRevisionStoreArn"}}
+        ]}}
+    },
     "DeployRole": {
       "Type": "AWS::IAM::Role",
       "Metadata": {"com.aws.cloudformation.Context": {"why": "A short-lived main-branch role may push code and update only the existing API task family and service", "must": ["Exact immutable GitHub main subject and STS audience", "No secret/data/DB access or arbitrary RunTask", "Pass only the two approved roles to ECS tasks"]}},

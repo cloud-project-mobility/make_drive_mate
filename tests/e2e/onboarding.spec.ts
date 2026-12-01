@@ -149,16 +149,16 @@ test('signed-out local experience keeps device management behind explicit choice
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
   await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '기기 데이터 관리', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^기기 데이터 관리(?:\s|$)/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '기기 데이터 초기화', exact: true })).toHaveCount(
     0,
   );
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: '운전·알림 설정', exact: true }).click();
+  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
   await page.getByRole('textbox', { name: '여유 시간 (분)', exact: true }).fill('15');
   await page.getByRole('button', { name: '기본 시간 저장', exact: true }).click();
   await expect(page.getByText('저장 완료', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '기기 데이터 관리', exact: true }).click();
+  await page.getByRole('button', { name: /^기기 데이터 관리(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '기기 데이터 초기화', exact: true }).click();
   await expect(page.getByText('모든 로컬 데이터를 삭제할까요?', { exact: true })).toBeVisible();
   expect(

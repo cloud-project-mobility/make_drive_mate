@@ -15,7 +15,7 @@ WORKDIR /opt/drivemate
 COPY backend/requirements-ml.txt backend/requirements-rag.txt ./backend/
 RUN python3 -m venv /opt/drivemate/venv \
     && /opt/drivemate/venv/bin/pip install --no-cache-dir -r backend/requirements-ml.txt -r backend/requirements-rag.txt
-COPY backend/scripts/onbid_model.py backend/scripts/onbid_explain.py backend/scripts/onbid_worker.py backend/scripts/document_rag.py ./backend/scripts/
+COPY backend/scripts/domestic_scope.py backend/scripts/holding_comparison.py backend/scripts/onbid_model.py backend/scripts/onbid_explain.py backend/scripts/onbid_worker.py backend/scripts/document_rag.py ./backend/scripts/
 COPY --from=build /build/target/drivemate-api-0.2.0.jar ./app.jar
 RUN mkdir -p data model && chown -R drivemate:drivemate /opt/drivemate
 USER drivemate

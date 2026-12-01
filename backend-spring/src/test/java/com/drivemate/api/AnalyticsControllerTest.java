@@ -11,6 +11,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class AnalyticsControllerTest {
     @TempDir Path directory;
 
+    @Test void dailyProjectionAllowsZeroAfterCancellationAndRejectsNegativeCounts() throws Exception {
+        Path file = directory.resolve("daily.json");
+        var controller = new OnbidFreshnessController(org.mockito.Mockito.mock(Auth.class), new ObjectMapper(), file.toString());
+        String projection = """
+                {"source_from":"2026-11-01","source_through":"2026-11-22","business_date":"2026-11-23",
+                 "published_at":"2026-11-23T03:10:00+09:00","data_version":"%s","clean_count":%d}
+                """;
+        Files.writeString(file, projection.formatted("a".repeat(64), 0));
+        assertThat(controller.freshness(null).clean_count()).isZero();
+        Files.writeString(file, projection.formatted("a".repeat(64), -1));
+        assertThat(assertThrows(ApiException.class, () -> controller.freshness(null)).status()).isEqualTo(503);
+    }
+
     @Test void fixedLatestCompletedReportCanBeRead() throws Exception {
         Path report = directory.resolve("latest.json");
         Files.writeString(report, """

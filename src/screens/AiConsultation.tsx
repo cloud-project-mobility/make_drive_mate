@@ -1,5 +1,10 @@
+import { HoldingComparison } from '../components/HoldingComparison';
+import {
+  ManualHoldingComparison,
+  useEnteredHoldingInputs,
+} from '../components/ManualHoldingComparison';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, C, Card, Field, Icon, Notice, Screen } from '../components/ui';
 import type { Vehicle } from '../domain/types';
@@ -18,11 +23,7 @@ import {
   type AssistantResult,
   type VehicleRagResult,
 } from '../services/aiConsultation';
-import {
-  useAuctionValuation,
-  type AuctionAnalysisInput,
-  type AuctionCacheEntry,
-} from '../services/useAuctionValuation';
+import { useAuctionValuation, type AuctionCacheEntry } from '../services/useAuctionValuation';
 
 const money = (value: number) =>
   `${(value / 10_000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}만원`;
@@ -113,6 +114,7 @@ function PriceEvidence({ entry }: { entry: AuctionCacheEntry }) {
           tone="warning"
         />
       )}
+      <HoldingComparison evidence={evidence} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={expanded ? '가격 근거 접기' : '가격 근거와 출처 보기'}
@@ -137,6 +139,7 @@ function PriceEvidence({ entry }: { entry: AuctionCacheEntry }) {
               <Text style={s.caption}>
                 {item.event_date} 개찰 · 근사 차령 {item.age_years}년 ·{' '}
                 {item.odometer_km.toLocaleString('ko-KR')}km
+                {item.source_ref ? ' · 사례 ' + item.source_ref : ''}
               </Text>
             </View>
           ))}
@@ -174,7 +177,7 @@ const vehicleDocumentStatus: Record<Exclude<VehicleRagResult['status'], 'matched
   unavailable: '차량 자료 검색을 지금 확인할 수 없어요.',
   needs_vehicle_details: '차종·연식을 확인해야 차량 자료를 찾을 수 있어요.',
   no_match: '선택한 차량에 맞는 자료가 없어요. 공식 설명서를 직접 확인해 주세요.',
-    not_used: '이번 답변에 인용한 제조사 문서는 없어요.',
+  not_used: '이번 답변에 인용한 제조사 문서는 없어요.',
 };
 
 function VehicleReferences({ rag }: { rag: VehicleRagResult }) {
@@ -246,9 +249,9 @@ function Consultation({
   const { state } = useApp();
   const { client, session, isCurrentClient } = useBackend();
   const valuation = useAuctionValuation(vehicle);
+  const holdingInputs = useEnteredHoldingInputs();
   const [question, setQuestion] = useState(initialQuestion.slice(0, 1000));
   const [draft, setDraft] = useState<AuctionDraft>(() => createAuctionDraft(vehicle));
-  const [confirmedInput, setConfirmedInput] = useState<AuctionAnalysisInput | null>(null);
   const [draftDirty, setDraftDirty] = useState(false);
   const [showForm, setShowForm] = useState(initialQuestion.includes('가격'));
   const [messages, setMessages] = useState<Message[]>([]);
@@ -269,7 +272,6 @@ function Consultation({
     setMessages([]);
     setBusy(false);
     setError('');
-    setConfirmedInput(null);
   }
   useEffect(() => {
     sequence.current += 1;
@@ -279,10 +281,10 @@ function Consultation({
     };
   }, [client]);
   const update = (field: keyof AuctionDraft, value: string) => {
+    holdingInputs.record(field, value);
     setDraft((previous) => ({ ...previous, [field]: value }));
-    setConfirmedInput(null);
     setDraftDirty(true);
-    valuation.clearError();
+    valuation.forget();
   };
   async function analyze() {
     try {
@@ -290,7 +292,6 @@ function Consultation({
       setError('');
       const result = await valuation.analyze(input);
       if (result) {
-        setConfirmedInput(input);
         setDraftDirty(false);
         setShowForm(false);
       }
@@ -309,21 +310,27 @@ function Consultation({
     inFlight.current = true;
     setBusy(true);
     setError('');
-    const input = confirmedInput ?? (!draftDirty ? valuation.cached?.input : null);
+    const input = !showForm && !draftDirty ? valuation.cached?.input : null;
+    const revision = input ? valuation.reserve() : null;
+    const latest = () =>
+      current === sequence.current &&
+      isCurrentClient(client) &&
+      (revision === null || valuation.isLatest(revision));
     try {
       const result = await queryAssistant(client, {
         question: value,
         ...(messages.length ? { previous_question: messages.at(-1)!.question } : {}),
         context: consultationContext(state, vehicle),
-        vehicle_identity: consultationVehicleIdentity(vehicle, !showForm ? input : null),
-        ...(input && !showForm ? { analysis: input } : {}),
+        vehicle_identity: consultationVehicleIdentity(vehicle, input),
+        ...(input ? { analysis: input } : {}),
       });
-      if (current !== sequence.current || !isCurrentClient(client)) return;
-      if (result.valuation && input) valuation.remember(result.valuation, input);
+      if (!latest()) return;
+      if (result.valuation && input && revision !== null)
+        valuation.remember(result.valuation, input, revision);
       setMessages((previous) => [...previous, { question: value, result }].slice(-8));
       setQuestion('');
     } catch (cause) {
-      if (current === sequence.current && isCurrentClient(client)) setError(backendMessage(cause));
+      if (latest()) setError(backendMessage(cause));
     } finally {
       if (current === sequence.current) {
         inFlight.current = false;
@@ -349,11 +356,19 @@ function Consultation({
       key: 'upkeep',
       label: '월 유지비 (만원)',
       numeric: true,
-      hint: '직접 입력한 보유비용 가정. 제외하려면 0을 입력하세요.',
+      hint: '보험·세금·정비를 포함해 입력한 항목은 한 번만 계산해요. 제외하려면 0을 입력하세요.',
+    },
+    { key: 'minimumHold', label: '최소 보유기간 (개월, 선택)', numeric: true },
+    { key: 'targetSale', label: '목표 매도가 (만원, 선택)', numeric: true },
+    {
+      key: 'holdingBudget',
+      label: '누적 비용 한도 (만원, 선택)',
+      hint: '가치 차이와 누적 유지비를 합한 금액이에요.',
+      numeric: true,
     },
   ];
   return (
-    <Card style={s.chatShell}>
+    <Card style={[s.chatShell, Platform.OS !== 'web' && s.nativeChatShell]}>
       <View style={s.context}>
         <Icon name="message-circle" color={C.primary} />
         <View style={s.flex}>
@@ -464,6 +479,12 @@ function Consultation({
         ))}
       </View>
       {(error || valuation.error) && <Notice title={error || valuation.error} tone="error" />}
+      {vehicle &&
+        (showForm ||
+          !!valuation.error ||
+          valuation.cached?.result.evidence.status === 'deferred') && (
+          <ManualHoldingComparison initial={holdingInputs.entered} />
+        )}
       {valuation.cached && (
         <View style={s.chips}>
           {[
@@ -486,7 +507,7 @@ function Consultation({
           ))}
         </View>
       )}
-      <View style={s.composer}>
+      <View style={[s.composer, Platform.OS !== 'web' && s.nativeComposer]}>
         <TextInput
           accessibilityLabel="AI 상담 질문"
           placeholder="지금 팔기 전에 무엇을 비교하면 좋을까요?"
@@ -553,6 +574,14 @@ export default function AiConsultation() {
 }
 
 const s = StyleSheet.create({
+  nativeChatShell: { padding: 0, borderWidth: 0, backgroundColor: 'transparent', gap: 16 },
+  nativeComposer: {
+    padding: 16,
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   stack: { gap: 14 },

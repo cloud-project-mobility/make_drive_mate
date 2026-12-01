@@ -290,14 +290,14 @@ test('confirmed inputs produce numeric model cards and actual comparable counts;
   await page.getByRole('tab', { name: '홈', exact: true }).click();
   await expect(page.getByTestId('home-auction-summary')).toContainText('800');
   await expect(page.getByTestId('home-auction-summary')).toContainText('같은 모델 학습 자료 8건');
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name: '다른 합성 차량', exact: true }).click();
   await expect(page.getByTestId('home-auction-summary')).toContainText('아직 분석한 가격이 없어요');
   await expect(page.getByTestId('home-auction-summary')).not.toContainText('800');
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
   await expect(page.getByText('800만원', { exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: '홈', exact: true }).click();
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name: 'private-nickname', exact: true }).click();
   await expect(page.getByTestId('home-auction-summary')).toContainText('800');
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
@@ -385,7 +385,7 @@ test('vehicle source selection clears on vehicle change and rejects unofficial s
   await page.getByRole('button', { name: '차량 자료 근거 보기', exact: true }).click();
   await expect(page.getByText(vehicleRag.sources[0].document_title, { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: '홈', exact: true }).click();
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name: '다른 합성 차량', exact: true }).click();
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
   await expect(page.getByText(vehicleRag.sources[0].document_title, { exact: true })).toHaveCount(

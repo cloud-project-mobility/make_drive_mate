@@ -4,10 +4,29 @@ import { router } from 'expo-router';
 import { Button, Card, Chip, Notice, SectionTitle, shared } from './ui';
 import LiveLocationMap from './LiveLocationMap';
 import { useLiveLocation } from '../services/useLiveLocation';
+import { RELAY_UNAVAILABLE } from '../services/useLocationRelayCapability';
 
 export default function LiveLocationCard() {
   const live = useLiveLocation();
   if (Platform.OS !== 'web') return null;
+  if (live.capability !== 'enabled') {
+    return (
+      <Card style={shared.stack}>
+        <SectionTitle title="내 기기 실시간 위치" />
+        <Text style={shared.muted}>
+          {live.capability === 'disabled'
+            ? RELAY_UNAVAILABLE
+            : live.capability === 'unknown'
+              ? '서버에서 기기 간 위치 공유 가능 여부를 확인하지 못했어요.'
+              : '서버의 기기 간 위치 공유 지원 여부를 확인하고 있어요.'}
+        </Text>
+        <Text style={shared.muted}>이 기기의 GPS로 주행을 기록할 수 있어요.</Text>
+        {live.capability === 'unknown' && (
+          <Button title="위치 공유 지원 여부 다시 확인" onPress={live.retry} variant="secondary" />
+        )}
+      </Card>
+    );
+  }
   return (
     <Card style={shared.stack}>
       <SectionTitle title="내 기기 실시간 위치" />

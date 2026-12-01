@@ -1,0 +1,70 @@
+{
+  "package": {
+    "source_revision": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+    "archive_sha256": "8ec46cd9af64f29fb319d77bd7e8d6b2663fa4e57b652829e9c81b8b49528594",
+    "members": 59,
+    "bytes": 66057348,
+    "private_data_included": false
+  },
+  "inspection": {
+    "status": "verified",
+    "source_revision": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+    "files": 59
+  },
+  "ecs_context": {
+    "files": 66,
+    "private_runtime_data_included": false,
+    "checked_each_file_sha256": true
+  },
+  "static_web_dry_run": [
+    "web/shared/_expo/static/js/web/entry-b69c65029b25a1b63a6b19f73a91e9e5.js",
+    "web/shared/_expo/static/js/web/index-235e804b8dc42ddf1f96af997245b41e.js",
+    "web/shared/assets/assets/vehicles/cutouts/avante-cn7-pe.2fc0c6f6f2f13c647a279729de32b170.png",
+    "web/shared/assets/assets/vehicles/cutouts/ev6-cv.8a342da81bce8fe3404f44e4a06abc1d.png",
+    "web/shared/assets/assets/vehicles/cutouts/grandeur-gn7.14109c10fb4d610e35463d97197aa523.png",
+    "web/shared/assets/assets/vehicles/cutouts/ioniq5-ne.dc62dcda1d7c6b403c34f3ed656d035a.png",
+    "web/shared/assets/assets/vehicles/cutouts/k5-dl3-pe.6c7b2514de56da719992dfaee74fb338.png",
+    "web/shared/assets/assets/vehicles/cutouts/k8-gl3.5abb06e8994503a4c54c4454fb288806.png",
+    "web/shared/assets/assets/vehicles/cutouts/niro-sg2.0536f8a347dddd075269099416a9a3d5.png",
+    "web/shared/assets/assets/vehicles/cutouts/sonata-dn8-pe.da38d7f17bf3330107fdbd2eb06c9b3d.png",
+    "web/shared/assets/assets/vehicles/cutouts/sorento-mq4-pe.51d1db3168fa1445015b350d0b68a26a.png",
+    "web/shared/assets/assets/vehicles/cutouts/sportage-nq5.6a694f27d531011654a5263e17b2a72d.png",
+    "web/shared/assets/assets/vehicles/ev.fb463f0dd56849257aa3fddf333988ec.png",
+    "web/shared/assets/assets/vehicles/hybrid.8d06198ed82d051063b060822aa60284.png",
+    "web/shared/assets/assets/vehicles/ice.0a779b17833b0ca23a0765fa3c9416d6.png",
+    "web/shared/assets/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ca4b48e04dc1ce10bfbddb262c8b835f.ttf",
+    "web/shared/assets/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png",
+    "web/shared/assets/node_modules/expo-router/assets/error.d1ea1496f9057eb392d5bbf3732a61b7.png",
+    "web/shared/assets/node_modules/expo-router/assets/file.19eeb73b9593a38f8e9f418337fc7d10.png",
+    "web/shared/assets/node_modules/expo-router/assets/forward.d8b800c443b8972542883e0b9de2bdc6.png",
+    "web/shared/assets/node_modules/expo-router/assets/pkg.ab19f4cbc543357183a20571f68380a3.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@2x.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@3x.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@4x.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@2x.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@3x.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@4x.png",
+    "web/shared/assets/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png",
+    "web/shared/assets/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png",
+    "web/shared/assets/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png",
+    "web/releases/9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418/favicon.ico",
+    "web/releases/9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418/index.html"
+  ],
+  "cloud_uploads": 0,
+  "source_kind": "local build",
+  "images_built": 1,
+  "local_oci_image": {
+    "source_revision": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+    "platform": "linux/amd64",
+    "verified_layers": 8,
+    "manifest_digest": "sha256:a37c38931e8899ffc27c49df4aaa14636bfcad5a9e32cba352df57373dc8ef81",
+    "archive_bytes": 322506752,
+    "archive_sha256": "430253dfca1b74bae5a9f17bbaf0e1ce396c045ef1610fb598fa5251949189e5",
+    "registry_pushes": 0,
+    "evidence": "oci-image.json"
+  }
+}

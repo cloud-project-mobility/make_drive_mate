@@ -81,17 +81,22 @@ public class Store {
     }
 
     public Map<String, Object> login(String email, String password) {
+        var rows = jdbc.queryForList("SELECT id,salt,password_hash FROM accounts WHERE email=?", email);
+        var row = rows.isEmpty() ? null : rows.get(0);
+        String salt = row == null ? "00".repeat(16) : (String) row.get("salt");
+        String expected = row == null ? "00".repeat(32) : (String) row.get("password_hash");
+        if (!passwordMatches(password, salt, expected) || row == null) throw invalidCredentials();
+        // Recheck the verified password version while creating the session. Hashing holds no DB lock.
         return transactions.execute(status -> {
-            // Serialize password verification/session creation with password rotation.
-            List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM accounts WHERE email = ? FOR UPDATE", email);
-            Map<String, Object> row = rows.isEmpty() ? null : rows.get(0);
-            String salt = row == null ? "00".repeat(16) : (String) row.get("salt");
-            String expected = row == null ? "00".repeat(32) : (String) row.get("password_hash");
-            if (!passwordMatches(password, salt, expected) || row == null) {
-                throw new ApiException("invalid_credentials", "이메일 또는 비밀번호를 확인해 주세요.", 401);
-            }
-            return newSession(Map.of("id", row.get("id"), "email", row.get("email")));
+            var current = jdbc.queryForList("SELECT id FROM accounts WHERE id=? AND password_hash=? FOR UPDATE",
+                    String.class, row.get("id"), expected);
+            if (current.isEmpty()) throw invalidCredentials();
+            return newSession(Map.of("id", row.get("id"), "email", email));
         });
+    }
+
+    private static ApiException invalidCredentials() {
+        return new ApiException("invalid_credentials", "이메일 또는 비밀번호를 확인해 주세요.", 401);
     }
 
     private static boolean passwordMatches(String password, String salt, String expected) {
@@ -100,15 +105,19 @@ public class Store {
     }
 
     public void changePassword(String userId, String currentPassword, String newPassword) {
+        var rows = jdbc.queryForList("SELECT salt,password_hash FROM accounts WHERE id=?", userId);
+        if (rows.isEmpty()) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
+        var row = rows.get(0);
+        String previous = (String) row.get("password_hash");
+        if (!passwordMatches(currentPassword, (String) row.get("salt"), previous)) {
+            throw new ApiException("invalid_current_password", "현재 비밀번호를 확인해 주세요.", 400);
+        }
+        String salt = random(16);
+        String next = passwordHash(newPassword, salt);
         transactions.executeWithoutResult(status -> {
-            List<Map<String, Object>> rows = jdbc.queryForList("SELECT salt,password_hash FROM accounts WHERE id=? FOR UPDATE", userId);
-            if (rows.isEmpty()) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
-            Map<String, Object> row = rows.get(0);
-            if (!passwordMatches(currentPassword, (String) row.get("salt"), (String) row.get("password_hash"))) {
-                throw new ApiException("invalid_current_password", "현재 비밀번호를 확인해 주세요.", 400);
-            }
-            String salt = random(16);
-            jdbc.update("UPDATE accounts SET salt=?,password_hash=? WHERE id=?", salt, passwordHash(newPassword, salt), userId);
+            int updated = jdbc.update("UPDATE accounts SET salt=?,password_hash=? WHERE id=? AND password_hash=?",
+                    salt, next, userId, previous);
+            if (updated != 1) throw new ApiException("invalid_current_password", "현재 비밀번호를 확인해 주세요.", 400);
             jdbc.update("DELETE FROM sessions WHERE user_id=?", userId);
         });
     }

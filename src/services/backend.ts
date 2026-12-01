@@ -15,6 +15,7 @@ export interface BackendSession {
 export interface BackendHealth {
   status: 'ok';
   provider_mode: 'mock' | 'disconnected' | 'live';
+  location_relay_enabled?: boolean;
 }
 export interface ServerSnapshot {
   revision: number;
@@ -70,11 +71,14 @@ export interface IntegrationStatus {
       auth_type?: string;
       requires_user_consent?: boolean;
       reason?: string;
-      capabilities?: Record<'places' | 'routes', {
-        configured: boolean;
-        live_verified: boolean;
-        last_verified_at: string | null;
-      }>;
+      capabilities?: Record<
+        'places' | 'routes',
+        {
+          configured: boolean;
+          live_verified: boolean;
+          last_verified_at: string | null;
+        }
+      >;
     }
   >;
 }
@@ -83,6 +87,7 @@ export class BackendError extends Error {
     message: string,
     public readonly status = 0,
     public readonly code = 'network_error',
+    public readonly scope?: 'paid_api',
   ) {
     super(message);
   }
@@ -247,6 +252,7 @@ export class BackendClient {
             : `서버 요청을 처리하지 못했어요. (${response.status})`,
           response.status,
           typeof detail?.code === 'string' ? detail.code : 'server_error',
+          detail?.scope === 'paid_api' ? 'paid_api' : undefined,
         );
       }
       return data as T;
@@ -282,13 +288,16 @@ export class BackendClient {
       );
     return value as T;
   }
-  health() {
+  health(signal?: AbortSignal) {
     return this.validated(
       '/health',
       (value): value is BackendHealth =>
         object(value) &&
         value.status === 'ok' &&
-        ['mock', 'live', 'disconnected'].includes(String(value.provider_mode)),
+        ['mock', 'live', 'disconnected'].includes(String(value.provider_mode)) &&
+        (value.location_relay_enabled === undefined ||
+          typeof value.location_relay_enabled === 'boolean'),
+      { signal },
     );
   }
   authenticate(mode: 'register' | 'login', email: string, password: string) {
@@ -418,15 +427,20 @@ export class BackendClient {
             typeof provider.connected === 'boolean' &&
             typeof provider.live_verified === 'boolean' &&
             (provider.auth_type === undefined || text(provider.auth_type, 80)) &&
-            (provider.requires_user_consent === undefined || typeof provider.requires_user_consent === 'boolean') &&
+            (provider.requires_user_consent === undefined ||
+              typeof provider.requires_user_consent === 'boolean') &&
             (provider.reason === undefined || text(provider.reason, 80)) &&
-            (provider.capabilities === undefined || (object(provider.capabilities) &&
-              ['places', 'routes'].every((capability) => {
-                const value = (provider.capabilities as ObjectData)[capability];
-                return object(value) && typeof value.configured === 'boolean'
-                  && typeof value.live_verified === 'boolean'
-                  && (value.last_verified_at === null || instant(value.last_verified_at));
-              })))
+            (provider.capabilities === undefined ||
+              (object(provider.capabilities) &&
+                ['places', 'routes'].every((capability) => {
+                  const value = (provider.capabilities as ObjectData)[capability];
+                  return (
+                    object(value) &&
+                    typeof value.configured === 'boolean' &&
+                    typeof value.live_verified === 'boolean' &&
+                    (value.last_verified_at === null || instant(value.last_verified_at))
+                  );
+                })))
           );
         }),
     );

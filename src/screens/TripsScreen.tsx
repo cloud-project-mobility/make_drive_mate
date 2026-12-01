@@ -22,6 +22,10 @@ import {
 } from '../components/ui';
 import { useApp } from '../state/AppProvider';
 import { useBackend } from '../state/BackendProvider';
+import {
+  RELAY_UNAVAILABLE,
+  useLocationRelayCapability,
+} from '../services/useLocationRelayCapability';
 import { departureAt } from '../domain/helpers';
 import type { TripPlan } from '../domain/types';
 import { useTripRecorder } from '../services/useTripRecorder';
@@ -36,6 +40,8 @@ import { useNow } from './useNow';
 export default function TripsScreen() {
   const { state, dispatch } = useApp();
   const { session } = useBackend();
+  const { status: relayStatus } = useLocationRelayCapability();
+  const locationLink = relayStatus === 'enabled' ? '내 기기 위치 보기' : '이 기기로 주행 기록';
   const now = useNow();
   const compact = useWindowDimensions().width < 600;
   const recorder = useTripRecorder();
@@ -309,7 +315,6 @@ export default function TripsScreen() {
             <Pressable
               key={value}
               accessibilityRole="tab"
-              accessibilityLabel={value === 'plans' ? '예정' : '완료'}
               accessibilityState={{ selected: tab === value }}
               aria-selected={tab === value}
               onPress={() => {
@@ -448,20 +453,24 @@ export default function TripsScreen() {
           {Platform.OS === 'web' && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="내 기기 위치 보기"
+              accessibilityLabel={locationLink}
               onPress={() => router.push('/route')}
               style={s.textButton}
             >
               <Icon name="map-pin" size={15} color={C.primary} />
-              <Text style={s.link}>내 기기 위치 보기</Text>
+              <Text style={s.link}>{locationLink}</Text>
             </Pressable>
           )}
         </View>
         {Platform.OS === 'web' && (
           <Text style={s.small}>
-            {session
-              ? '내 기기 위치는 직접 시작한 동안만 같은 계정에 공유해요.'
-              : '기기 간 위치 확인은 로그인 후 사용할 수 있어요.'}
+            {relayStatus === 'disabled'
+              ? RELAY_UNAVAILABLE
+              : relayStatus !== 'enabled'
+                ? '이 기기의 GPS로 주행을 기록할 수 있어요.'
+                : session
+                  ? '내 기기 위치는 직접 시작한 동안만 같은 계정에 공유해요.'
+                  : '기기 간 위치 확인은 로그인 후 사용할 수 있어요.'}
           </Text>
         )}
       </View>

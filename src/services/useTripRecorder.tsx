@@ -34,7 +34,7 @@ const RecorderContext = createContext<RecorderContextValue | null>(null);
 
 /** Foreground only. No background permissions, automatic detection, or synthetic coordinates. */
 export function TripRecorderProvider({ children }: { children: React.ReactNode }) {
-  const { state, ready, dispatch } = useApp();
+  const { getCurrentState, state, ready, dispatch } = useApp();
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
   const [distanceKm, setDistanceKm] = useState(0);
@@ -265,12 +265,20 @@ export function TripRecorderProvider({ children }: { children: React.ReactNode }
     ): Promise<ActionResult> => {
       if (activeRef.current || statusRef.current === 'requesting')
         return { ok: false, error: '진행 중인 주행을 먼저 저장하거나 취소해 주세요.' };
+      const vehicle = getCurrentState().vehicles.find((row) => row.id === vehicleId);
+      if (!vehicle) return { ok: false, error: '기록할 차량을 다시 선택해 주세요.' };
       const sequence = ++requestSequence.current;
       setError(null);
       changeStatus('requesting');
       const permission = await requestPermission();
       if (!mounted.current || requestSequence.current !== sequence)
         return { ok: false, error: '위치 요청이 중단됐어요. 다시 시작해 주세요.' };
+      // The same local id may exist in two account garages. A delayed permission dialog
+      // must still refer to the same stored vehicle before it may start GPS.
+      if (getCurrentState().vehicles.find((row) => row.id === vehicleId) !== vehicle) {
+        changeStatus('idle');
+        return { ok: false, error: '기기 차량이 바뀌었어요. 기록할 차량을 다시 선택해 주세요.' };
+      }
       if (!permission.ok) {
         changeStatus('error');
         setError(permission.error);
@@ -298,7 +306,7 @@ export function TripRecorderProvider({ children }: { children: React.ReactNode }
       setAccuracy(null);
       return enableWatcher(sequence);
     },
-    [changeStatus, dispatch, enableWatcher, requestPermission],
+    [changeStatus, dispatch, enableWatcher, getCurrentState, requestPermission],
   );
 
   const resume = useCallback(async (): Promise<ActionResult> => {

@@ -24,7 +24,7 @@ import { useBackend } from '../state/BackendProvider';
 import { SettingsDisclosure } from '../components/SettingsDisclosure';
 
 export default function SettingsScreen() {
-  const { state, dispatch } = useApp();
+  const { state, getCurrentState, dispatch } = useApp();
   const { session } = useBackend();
   const params = useLocalSearchParams<{ onboarding?: string; mode?: string }>();
   const onboarding = params.onboarding === '1';
@@ -100,16 +100,23 @@ export default function SettingsScreen() {
     }
   }
   function onAuthenticated(mode: 'register' | 'login') {
+    const current = getCurrentState();
+    if (current !== state) {
+      setWalk(String(current.settings.walkMinutes));
+      setBuffer(String(current.settings.bufferMinutes));
+      setMessage(null);
+      setError(null);
+    }
     setShowDeviceSettings(false);
     setConfirmReset(false);
-    if (!state.onboarded) {
+    if (!current.onboarded) {
       const result = dispatch({ type: 'COMPLETE_ONBOARDING', demo: false });
       if (!result.ok) {
         setError(result.error);
         return;
       }
     }
-    if (onboarding || (mode === 'register' && state.vehicles.length === 0))
+    if (onboarding || (mode === 'register' && current.vehicles.length === 0))
       router.replace('/vehicle?onboarding=1');
   }
   function onRestored(settings: { walkMinutes: number; bufferMinutes: number }) {

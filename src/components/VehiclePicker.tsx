@@ -5,7 +5,7 @@ import { VehicleArt } from './VehicleArt';
 import { useApp } from '../state/AppProvider';
 import { formatDistance } from '../domain/helpers';
 
-export function VehiclePicker() {
+export function VehiclePicker({ featured = false }: { featured?: boolean }) {
   const { state, dispatch } = useApp();
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState('');
@@ -16,23 +16,23 @@ export function VehiclePicker() {
     <View style={s.container}>
       <View style={s.summary}>
         <View style={s.copy}>
-          <Text style={s.caption}>
+          <Text style={[s.caption, featured && s.onDark]}>
             내 차 · {state.vehicles.indexOf(vehicle) + 1} / {state.vehicles.length}대
             {state.demoMode ? ' · 예시 차량' : ''}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="차량 선택"
+            accessibilityLabel={`${vehicle.name} · 차량 선택`}
             accessibilityState={{ expanded }}
             aria-expanded={expanded}
             onPress={() => setExpanded(!expanded)}
             style={s.selector}
           >
-            <Text style={s.name}>{vehicle.name}</Text>
-            <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={19} color={C.muted} />
+            <Text style={[s.name, featured && s.featuredName]}>{vehicle.name}</Text>
+            <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={19} color={featured ? '#D8E7FF' : C.muted} />
           </Pressable>
-          <Text style={s.description}>{vehicle.model}</Text>
-          <Text style={s.description}>
+          <Text style={[s.description, featured && s.onDark]}>{vehicle.model}</Text>
+          <Text style={[s.description, featured && s.onDark]}>
             {{ ICE: '내연기관', HYB: '하이브리드', EV: '전기차' }[vehicle.powertrain]} ·{' '}
             <Text testID="vehicle-odometer">{formatDistance(vehicle.odometerKm)}</Text> km
           </Text>
@@ -42,7 +42,7 @@ export function VehiclePicker() {
           model={vehicle.model}
           catalogId={vehicle.catalogId}
           caption={false}
-          style={s.art}
+          style={[s.art, featured && s.featuredArt]}
         />
       </View>
       {expanded && (
@@ -59,7 +59,7 @@ export function VehiclePicker() {
                 setError(result.ok ? '' : result.error);
                 if (result.ok) setExpanded(false);
               }}
-              style={[s.option, item.id === vehicle.id && s.selected]}
+              style={[s.option, featured && s.featuredOption, item.id === vehicle.id && s.selected]}
             >
               <Text style={s.optionText}>{item.name}</Text>
               {item.id === vehicle.id && <Icon name="check" size={16} color={C.primary} />}
@@ -73,6 +73,10 @@ export function VehiclePicker() {
 }
 const s = StyleSheet.create({
   container: { gap: 12 },
+  onDark: { color: '#D8E7FF' },
+  featuredName: { color: '#FFFFFF' },
+  featuredArt: { width: '40%', height: 106 },
+  featuredOption: { backgroundColor: C.surface },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   copy: { flex: 1, minWidth: 0, gap: 4 },
   caption: { color: C.muted, fontSize: 13, lineHeight: 21 },

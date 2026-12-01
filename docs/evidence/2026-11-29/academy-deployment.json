@@ -1,0 +1,533 @@
+{
+  "observed_utc": "2026-11-29T07:47:34.004156+00:00",
+  "url": "https://hb1cl5efq8.execute-api.us-east-1.amazonaws.com",
+  "stack": "drivemate-academy",
+  "region": "us-east-1",
+  "stack_status": "UPDATE_COMPLETE",
+  "release": {
+    "revision": "4a0a025f9d17a6c63e193febaa30707e52033e01",
+    "sha256": "0812c8dddb73c2b264144505707cf4d5c3c22b9b6d830e12805407758eb3a089",
+    "bytes": 66060052,
+    "build": {
+      "source_revision": "4a0a025f9d17a6c63e193febaa30707e52033e01",
+      "verified_utc": "2026-11-29T07:34:52.338915+00:00",
+      "application_health": {
+        "http": 200,
+        "backend": "spring",
+        "provider_mode": "mock",
+        "database": "temporary H2"
+      },
+      "web_api_origin": "HTTPS same-origin",
+      "web_files": 37,
+      "kakao_public_js_key_embedded": false,
+      "location_relay_enabled": false,
+      "manual_holding_ui": true,
+      "web_files_sha256": "a4d40aa4295068c8efe65f6ede124079ce96332c5bd246a4b4c278572483a309",
+      "expo": "57.0.34",
+      "sha256": {
+        "drivemate-api-0.2.0.jar": "c056680fd503d5263c38f17d142574481da0c5712f6fd45a4d0145a8f4549757",
+        "web-dist.tar.gz": "91ee53c5519c9440bc321fc8af7fc6d4f7ff406aed941f842603dc337d9006a4"
+      }
+    }
+  },
+  "runtime": {
+    "status": "ok",
+    "backend": "spring",
+    "schema_version": 2,
+    "provider_mode": "disconnected",
+    "location_relay_enabled": false
+  },
+  "compute": "t3.small",
+  "target": "healthy",
+  "origin_wide_ingress": false,
+  "instance_profile_attached": false,
+  "internal_load_balancer": "network",
+  "vpc_link": "AVAILABLE",
+  "account_volume_deletion_policy": "Retain",
+  "storage": [
+    {
+      "purpose": "account",
+      "type": "gp3",
+      "gib": 8,
+      "encrypted": true
+    },
+    {
+      "purpose": "system",
+      "type": "gp3",
+      "gib": 10,
+      "encrypted": true
+    }
+  ],
+  "public_build_match": {
+    "entry_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+    "matched_build_samples": 4
+  },
+  "bootstrap_sha256": "f1105219ecfc04a8a266aaa000abddf5d9a3c72e8b3785b63ed35ba42ff97c0c",
+  "normalized_template_sha256": "19ffa024f1ad120c36f9369f96c0017f860a2208b3a7b0ebf83206e9a44df92b",
+  "asset_acceptance": {
+    "source": "4a0a025f9d17a6c63e193febaa30707e52033e01",
+    "files_verified": 37,
+    "bytes_verified": 22999156,
+    "web_files_sha256": "a4d40aa4295068c8efe65f6ede124079ce96332c5bd246a4b4c278572483a309",
+    "match": "all public assets match AWS-built release"
+  },
+  "signup_acceptance": {
+    "mode": "public_isolated_chromium",
+    "phase": "complete",
+    "checks": [
+      {
+        "phase": "candidate_health_relay_disabled",
+        "http": 200
+      },
+      {
+        "phase": "register",
+        "http": 201
+      },
+      {
+        "phase": "onboarding_vehicle_save",
+        "http": 200
+      },
+      {
+        "phase": "signup_session_logout",
+        "http": 200
+      },
+      {
+        "phase": "login",
+        "http": 200
+      },
+      {
+        "phase": "fresh_device_garage_empty"
+      },
+      {
+        "phase": "fresh_login_own_vehicle_retrieved",
+        "http": 200
+      },
+      {
+        "phase": "fresh_device_garage_import"
+      },
+      {
+        "phase": "generated_account_deleted",
+        "http": 200
+      },
+      {
+        "phase": "deleted_identity_session_revoked",
+        "http": 401
+      }
+    ],
+    "started_at": "2026-11-29T07:47:50.366Z",
+    "cleanup": "verified",
+    "result": "passed",
+    "ended_at": "2026-11-29T07:48:09.935Z"
+  },
+  "screen_acceptance": {
+    "render": "passed",
+    "viewports": [
+      {
+        "width": 360,
+        "landing": "passed",
+        "sample_garage": "passed",
+        "manual_cost": "passed",
+        "manual_cost_requests": 0,
+        "real_server_relay_unavailable": "passed",
+        "local_recording_screen": "passed",
+        "horizontal_overflow": false,
+        "uncaught_page_errors": 0
+      },
+      {
+        "width": 1440,
+        "landing": "passed",
+        "sample_garage": "passed",
+        "manual_cost": "passed",
+        "manual_cost_requests": 0,
+        "real_server_relay_unavailable": "passed",
+        "local_recording_screen": "passed",
+        "horizontal_overflow": false,
+        "uncaught_page_errors": 0
+      }
+    ]
+  },
+  "retained_data_acceptance": {
+    "test_accounts": 2,
+    "shared_vehicle_id_with_distinct_fields": true,
+    "old_commit": "9e5b6ab14c2731f9dd0c4f1fa96e08ec8213e418",
+    "database": "H2 file on the same encrypted EBS volume",
+    "change": "graceful stop, completed EBS snapshot, replace EC2 origin, reattach original account volume",
+    "phases": [
+      {
+        "phase": "before",
+        "account_backups": {
+          "result": "passed",
+          "accounts": 2,
+          "revision_each": 2,
+          "payload_revision_timestamp_verified": true,
+          "stale_write_checked": true
+        },
+        "result": "passed",
+        "http_steps": [
+          {
+            "step": "health",
+            "http": 200
+          },
+          {
+            "step": "web_index",
+            "http": 200
+          },
+          {
+            "step": "web_entry",
+            "http": 200
+          },
+          {
+            "step": "web_icon",
+            "http": 200
+          },
+          {
+            "step": "a_register",
+            "http": 201
+          },
+          {
+            "step": "a_self",
+            "http": 200
+          },
+          {
+            "step": "a_own_garage",
+            "http": 200
+          },
+          {
+            "step": "a_save_vehicle",
+            "http": 200
+          },
+          {
+            "step": "a_read_existing_backup",
+            "http": 200
+          },
+          {
+            "step": "a_create_backup",
+            "http": 200
+          },
+          {
+            "step": "a_retry_backup_creation",
+            "http": 200
+          },
+          {
+            "step": "a_revise_backup",
+            "http": 200
+          },
+          {
+            "step": "a_retry_backup_revision",
+            "http": 200
+          },
+          {
+            "step": "a_stale_backup_rejected",
+            "http": 409
+          },
+          {
+            "step": "a_logout",
+            "http": 200
+          },
+          {
+            "step": "a_revoked",
+            "http": 401
+          },
+          {
+            "step": "a_login",
+            "http": 200
+          },
+          {
+            "step": "a_own_garage",
+            "http": 200
+          },
+          {
+            "step": "b_register",
+            "http": 201
+          },
+          {
+            "step": "b_self",
+            "http": 200
+          },
+          {
+            "step": "b_own_garage",
+            "http": 200
+          },
+          {
+            "step": "b_save_vehicle",
+            "http": 200
+          },
+          {
+            "step": "b_read_existing_backup",
+            "http": 200
+          },
+          {
+            "step": "b_create_backup",
+            "http": 200
+          },
+          {
+            "step": "b_retry_backup_creation",
+            "http": 200
+          },
+          {
+            "step": "b_revise_backup",
+            "http": 200
+          },
+          {
+            "step": "b_retry_backup_revision",
+            "http": 200
+          },
+          {
+            "step": "b_stale_backup_rejected",
+            "http": 409
+          },
+          {
+            "step": "b_logout",
+            "http": 200
+          },
+          {
+            "step": "b_revoked",
+            "http": 401
+          },
+          {
+            "step": "b_login",
+            "http": 200
+          },
+          {
+            "step": "b_own_garage",
+            "http": 200
+          },
+          {
+            "step": "a_own_garage",
+            "http": 200
+          },
+          {
+            "step": "b_own_garage",
+            "http": 200
+          },
+          {
+            "step": "a_restore_own_backup",
+            "http": 200
+          },
+          {
+            "step": "b_restore_own_backup",
+            "http": 200
+          },
+          {
+            "step": "unconfigured_model",
+            "http": 503
+          },
+          {
+            "step": "restricted_rag",
+            "http": 403
+          },
+          {
+            "step": "a_logout",
+            "http": 200
+          },
+          {
+            "step": "b_logout",
+            "http": 200
+          }
+        ]
+      },
+      {
+        "phase": "after",
+        "account_backups": {
+          "result": "passed",
+          "accounts": 2,
+          "revision_each": 2,
+          "payload_revision_timestamp_verified": true,
+          "stale_write_checked": false
+        },
+        "result": "passed",
+        "http_steps": [
+          {
+            "step": "health",
+            "http": 200
+          },
+          {
+            "step": "web_index",
+            "http": 200
+          },
+          {
+            "step": "web_entry",
+            "http": 200
+          },
+          {
+            "step": "web_icon",
+            "http": 200
+          },
+          {
+            "step": "vehicle_image",
+            "http": 200
+          },
+          {
+            "step": "a_login",
+            "http": 200
+          },
+          {
+            "step": "a_self",
+            "http": 200
+          },
+          {
+            "step": "a_own_garage",
+            "http": 200
+          },
+          {
+            "step": "b_login",
+            "http": 200
+          },
+          {
+            "step": "b_self",
+            "http": 200
+          },
+          {
+            "step": "b_own_garage",
+            "http": 200
+          },
+          {
+            "step": "a_own_garage",
+            "http": 200
+          },
+          {
+            "step": "b_own_garage",
+            "http": 200
+          },
+          {
+            "step": "a_restore_own_backup",
+            "http": 200
+          },
+          {
+            "step": "b_restore_own_backup",
+            "http": 200
+          },
+          {
+            "step": "unconfigured_model",
+            "http": 503
+          },
+          {
+            "step": "restricted_rag",
+            "http": 403
+          },
+          {
+            "step": "a_logout",
+            "http": 200
+          },
+          {
+            "step": "b_logout",
+            "http": 200
+          }
+        ]
+      },
+      {
+        "phase": "cleanup",
+        "result": "passed",
+        "http_steps": [
+          {
+            "step": "health",
+            "http": 200
+          },
+          {
+            "step": "web_index",
+            "http": 200
+          },
+          {
+            "step": "web_entry",
+            "http": 200
+          },
+          {
+            "step": "web_icon",
+            "http": 200
+          },
+          {
+            "step": "a_login",
+            "http": 200
+          },
+          {
+            "step": "a_own_garage",
+            "http": 200
+          },
+          {
+            "step": "a_delete_own_test_account",
+            "http": 200
+          },
+          {
+            "step": "b_login",
+            "http": 200
+          },
+          {
+            "step": "b_own_garage",
+            "http": 200
+          },
+          {
+            "step": "b_delete_own_test_account",
+            "http": 200
+          }
+        ]
+      }
+    ],
+    "live_test_accounts_removed": true
+  },
+  "local_tests": {
+    "npm_check": {
+      "typescript": "passed",
+      "eslint": "passed",
+      "unit_tests": 127
+    },
+    "expo_install_check": "passed",
+    "spring_verify": {
+      "passed": 101,
+      "failed": 0,
+      "skipped": 0
+    },
+    "relevant_playwright": {
+      "desktop_1440": 27,
+      "mobile_360": 27,
+      "failed": 0,
+      "scope": "8 relevant suites"
+    },
+    "http_only_local_recording_chromium": [
+      {
+        "viewport": [
+          1440,
+          1000
+        ],
+        "mode": "disconnected",
+        "relay": false,
+        "device": "Chromium emulation",
+        "health_responses": 2,
+        "tickets": 0,
+        "sockets": 0,
+        "local_recording": "started_then_paused"
+      },
+      {
+        "viewport": [
+          360,
+          800
+        ],
+        "mode": "disconnected",
+        "relay": false,
+        "device": "Chromium emulation",
+        "health_responses": 2,
+        "tickets": 0,
+        "sockets": 0,
+        "local_recording": "started_then_paused"
+      }
+    ],
+    "expo_exports": {
+      "web": "passed",
+      "ios": "Hermes bundle exported",
+      "android": "Hermes bundle exported"
+    },
+    "physical_phone_verification": false
+  },
+  "live_features_excluded": [
+    "private OnBid model and source data",
+    "restricted RAG collection",
+    "paid LLM",
+    "Kakao integration",
+    "Google and vehicle provider integrations",
+    "cross-device location relay"
+  ],
+  "screenshots": {
+    "academy-landing-360.png": "ebf8661a0307969730af7764b508c00ef47dcf7c06d64bd8584c80cf0104db64",
+    "academy-holding-cost-result-360.png": "af5507d2667adf3e62b2293baca1417970e02d0caeffda8112dda437522f426a",
+    "academy-local-recording-1440.png": "d0b363365228c906f97cebb7c022be58a853a8d6639e96d44e61db5ad0f79547"
+  }
+}

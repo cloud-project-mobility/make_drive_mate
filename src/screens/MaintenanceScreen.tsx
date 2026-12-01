@@ -20,12 +20,16 @@ import {
   parseLocalDateTime,
   parseNonNegativeNumber,
 } from '../domain/helpers';
+import type { MaintenanceRecord } from '../domain/types';
 import { getVehicleMaintenance } from '../domain/maintenance';
-const dateInput = () => {
-  const d = new Date();
+const dateInput = (d = new Date()) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 export default function MaintenanceScreen() {
+  const { state } = useApp();
+  return <MaintenanceContent key={state.selectedVehicleId ?? 'none'} />;
+}
+function MaintenanceContent() {
   const { item } = useLocalSearchParams<{ item?: string }>();
   const { state, dispatch } = useApp();
   const vehicle = state.vehicles.find((v) => v.id === state.selectedVehicleId);
@@ -33,24 +37,53 @@ export default function MaintenanceScreen() {
   const [km, setKm] = useState(vehicle?.odometerKm.toString() ?? '');
   const [date, setDate] = useState(dateInput());
   const [note, setNote] = useState('');
+  const [cost, setCost] = useState('');
+  const [editId, setEditId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(10);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const statuses = vehicle ? getVehicleMaintenance(vehicle, state.maintenance) : [];
+  const records = state.maintenance
+    .filter((record) => record.vehicleId === vehicle?.id)
+    .sort((a, b) => Date.parse(b.performedAt) - Date.parse(a.performedAt));
+  function openForm(itemId: string, record?: MaintenanceRecord) {
+    setEditing(itemId);
+    setEditId(record?.id ?? null);
+    setKm(String(record?.odometerKm ?? vehicle?.odometerKm ?? ''));
+    setDate(dateInput(record ? new Date(record.performedAt) : undefined));
+    setNote(record?.note ?? '');
+    setCost(record?.costKrw?.toString() ?? '');
+    setError('');
+    setSuccess('');
+    setDeleteId(null);
+  }
   function save(itemId: string) {
     if (!vehicle) return;
     const n = parseNonNegativeNumber(km, '점검 당시 주행거리');
     if (!n.ok) return setError(n.error);
     const d = parseLocalDateTime(date, '00:00');
     if (!d) return setError('점검일을 YYYY-MM-DD 형식의 실제 날짜로 입력해 주세요.');
+    const parsedCost = cost.trim()
+      ? parseNonNegativeNumber(cost, '점검 비용', 1_000_000_000)
+      : null;
+    if (parsedCost && (!parsedCost.ok || !Number.isSafeInteger(parsedCost.value)))
+      return setError('점검 비용은 0~10억원의 정수 원으로 입력해 주세요.');
+    const previous = editId ? records.find((record) => record.id === editId) : undefined;
+    const performedAt =
+      previous && dateInput(new Date(previous.performedAt)) === date
+        ? previous.performedAt
+        : d.toISOString();
     const result = dispatch({
-      type: 'ADD_MAINTENANCE',
+      type: editId ? 'UPDATE_MAINTENANCE' : 'ADD_MAINTENANCE',
       record: {
-        id: createId('service'),
+        id: editId ?? createId('service'),
         vehicleId: vehicle.id,
         itemId,
         odometerKm: n.value,
-        performedAt: d.toISOString(),
-        note: note.trim() || undefined,
+        performedAt,
+        ...(note.trim() ? { note: note.trim() } : {}),
+        ...(parsedCost?.ok ? { costKrw: parsedCost.value } : {}),
       },
     });
     if (!result.ok) return setError(result.error);
@@ -139,10 +172,8 @@ export default function MaintenanceScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${status.item.name} 점검 기록하기`}
               onPress={() => {
-                setEditing(editing === status.item.id ? null : status.item.id);
-                setError('');
-                setSuccess('');
-                setKm(vehicle.odometerKm.toString());
+                if (editing === status.item.id) setEditing(null);
+                else openForm(status.item.id);
               }}
               style={s.recordButton}
             >
@@ -166,6 +197,21 @@ export default function MaintenanceScreen() {
           {editing === status.item.id && (
             <View style={s.form}>
               <Text style={shared.text}>{status.item.description}</Text>
+              {editId && (
+                <View style={{ gap: 6 }}>
+                  <Text style={shared.muted}>수정할 점검 항목</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {statuses.map(({ item }) => (
+                      <Chip
+                        key={item.id}
+                        label={item.name}
+                        selected={editing === item.id}
+                        onPress={() => setEditing(item.id)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              )}
               <Field
                 label="점검일 (YYYY-MM-DD)"
                 value={date}
@@ -179,6 +225,13 @@ export default function MaintenanceScreen() {
                 onChangeText={setKm}
                 keyboardType="decimal-pad"
                 hint={`현재 누적 주행거리 ${formatDistance(vehicle.odometerKm)} km 이하로 입력해 주세요.`}
+              />
+              <Field
+                label="점검 비용 (원, 선택)"
+                value={cost}
+                onChangeText={setCost}
+                keyboardType="number-pad"
+                hint="월 유지비에 자동 합산하지 않아요."
               />
               <Field
                 label="메모 (선택)"
@@ -207,28 +260,55 @@ export default function MaintenanceScreen() {
         </Card>
       ))}
       <SectionTitle title="최근 점검 기록" />
-      {state.maintenance.filter((r) => r.vehicleId === vehicle.id).length ? (
-        state.maintenance
-          .filter((r) => r.vehicleId === vehicle.id)
-          .sort((a, b) => b.performedAt.localeCompare(a.performedAt))
-          .slice(0, 10)
-          .map((r) => (
-            <Card key={r.id} style={{ gap: 7 }}>
-              <View style={shared.between}>
-                <Text style={s.title}>
-                  {statuses.find((s) => s.item.id === r.itemId)?.item.name ?? r.itemId}
-                </Text>
-                <Text style={shared.muted}>
-                  {new Date(r.performedAt).toLocaleDateString('ko-KR')}
-                </Text>
-              </View>
-              <Text style={shared.muted}>
-                {formatDistance(r.odometerKm)} km{r.note ? ` · ${r.note}` : ''}
+      {records.length ? (
+        records.slice(0, visibleCount).map((r) => (
+          <Card key={r.id} style={{ gap: 7 }}>
+            <View style={shared.between}>
+              <Text style={s.title}>
+                {statuses.find((s) => s.item.id === r.itemId)?.item.name ?? r.itemId}
               </Text>
-            </Card>
-          ))
+              <Text style={shared.muted}>
+                {new Date(r.performedAt).toLocaleDateString('ko-KR')}
+              </Text>
+            </View>
+            <Text style={shared.muted}>
+              {formatDistance(r.odometerKm)} km
+              {r.costKrw === undefined ? '' : ` · ${r.costKrw.toLocaleString('ko-KR')}원`}
+              {r.note ? ` · ${r.note}` : ''}
+            </Text>
+            <Button title="기록 수정" variant="secondary" onPress={() => openForm(r.itemId, r)} />
+            {deleteId === r.id ? (
+              <View style={{ gap: 8 }}>
+                <Text style={shared.muted}>이 점검 기록을 삭제할까요?</Text>
+                <Button
+                  title="점검 기록 삭제 확인"
+                  onPress={() => {
+                    const deleted = dispatch({
+                      type: 'DELETE_MAINTENANCE',
+                      vehicleId: vehicle.id,
+                      recordId: r.id,
+                    });
+                    setDeleteId(null);
+                    if (editId === r.id) setEditing(null);
+                    setSuccess(deleted.ok ? '점검 기록을 삭제했어요.' : deleted.error);
+                  }}
+                />
+                <Button title="삭제 취소" variant="ghost" onPress={() => setDeleteId(null)} />
+              </View>
+            ) : (
+              <Button title="기록 삭제" variant="ghost" onPress={() => setDeleteId(r.id)} />
+            )}
+          </Card>
+        ))
       ) : (
         <Text style={shared.muted}>첫 점검 기록을 남기면 이곳에 모아드려요.</Text>
+      )}
+      {records.length > visibleCount && (
+        <Button
+          title="이전 점검 기록 더 보기"
+          variant="ghost"
+          onPress={() => setVisibleCount((count) => count + 10)}
+        />
       )}
     </Screen>
   );

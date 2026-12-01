@@ -139,6 +139,7 @@ class CoreApiTest {
 
     @Test void healthChecksDatabaseAndCorsIsExplicit() throws Exception {
         http.perform(get("/api/v1/health")).andExpect(status().isOk()).andExpect(jsonPath("$.backend").value("spring"))
+                .andExpect(jsonPath("$.location_relay_enabled").value(true))
                 .andExpect(header().string("Cache-Control", "no-store"));
         http.perform(options("/api/v1/state").header("Origin", "https://untrusted.example")
                 .header("Access-Control-Request-Method", "PUT")).andExpect(status().isForbidden());

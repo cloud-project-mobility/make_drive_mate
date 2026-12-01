@@ -24,10 +24,9 @@ public class AssistantController {
     public JsonNode query(@RequestBody JsonNode request, HttpServletRequest http) {
         String userId = (String) auth.require(http).get("id");
         AssistantService.validate(request);
-        assistant.requireEnabled();
+        assistant.requireConfigured(request);
         store.rateLimit("assistant:" + userId, 12, 60);
         // Same global UTC daily budget as price explanation and document Q&A.
-        budget.consume();
-        return assistant.query(request);
+        return budget.run("assistant", userId, () -> assistant.query(request));
     }
 }

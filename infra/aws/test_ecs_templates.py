@@ -56,7 +56,7 @@ class EcsTemplatesTests(unittest.TestCase):
         self.assertNotIn("*", json.dumps(statements))
         listing = [item for item in statements if "s3:ListBucket" in item["Action"]]
         self.assertEqual(len(listing), 1)
-        self.assertEqual(listing[0]["Condition"], {"StringEquals": {"s3:prefix": "data/cycles/latest.json"}})
+        self.assertEqual(listing[0]["Condition"], {"StringEquals": {"s3:prefix": ["data/cycles/latest.json", "data/cycles/daily/state.json"]}})
         api = self.resources["ApiTask"]["Properties"]["ContainerDefinitions"][0]
         required_secrets = [item for item in api["Secrets"] if "Name" in item]
         self.assertEqual({item["Name"] for item in required_secrets}, {
@@ -106,8 +106,15 @@ class EcsTemplatesTests(unittest.TestCase):
 
     def test_cloudfront_does_not_cache_authenticated_requests(self):
         config = self.resources["Distribution"]["Properties"]["DistributionConfig"]
-        self.assertEqual(config["DefaultCacheBehavior"]["ViewerProtocolPolicy"], "redirect-to-https")
-        self.assertEqual(config["DefaultCacheBehavior"]["CachePolicyId"], "4135ea2d-6df8-44a3-9df3-4b5a84be39ad")
+        condition, web, fallback = config["DefaultCacheBehavior"]["Fn::If"]
+        self.assertEqual((condition, web["TargetOriginId"], fallback["TargetOriginId"]), ("UseStaticWeb", "Web", "App"))
+        paths = [rule["Fn::If"][1] for rule in config["CacheBehaviors"]]
+        self.assertEqual([rule["PathPattern"] for rule in paths], ["/api", "/api/*"])
+        for rule in [fallback, *paths]:
+            self.assertEqual(rule["ViewerProtocolPolicy"], "redirect-to-https")
+            self.assertEqual(rule["CachePolicyId"], "4135ea2d-6df8-44a3-9df3-4b5a84be39ad")
+            self.assertEqual(rule["OriginRequestPolicyId"], "216adef6-5c7f-47e4-b989-5492eafa07d3")
+            self.assertEqual(rule["TargetOriginId"], "App")
         self.assertEqual(config["Origins"][0]["VpcOriginConfig"]["OriginReadTimeout"], 120)
 
     def test_pointer_allows_verified_metadata_path_only(self):

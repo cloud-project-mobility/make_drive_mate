@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 function selectedPhoto(page: Page) {
   return page
-    .getByRole('button', { name: '차량 선택', exact: true })
+    .getByRole('button', { name: / · 차량 선택$/ })
     .locator('xpath=ancestor::div[.//img][1]')
     .locator('img');
 }
@@ -18,9 +18,9 @@ test('vehicle cards show distinct local photos, preserve selection and expose ph
     ['우리 집 K5', 'k5-dl3-pe', '26,340'],
     ['아이오닉 5', 'ioniq5-ne', '31,780'],
   ]) {
-    await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+    await page.getByRole('button', { name: / · 차량 선택$/ }).click();
     await page.getByRole('button', { name, exact: true }).click();
-    await expect(page.getByRole('button', { name: '차량 선택', exact: true })).toContainText(name);
+    await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText(name);
     const photo = selectedPhoto(page);
     await expect(photo).toHaveCount(1);
     await expect(photo).toHaveAttribute('src', new RegExp(file));
@@ -42,27 +42,29 @@ test('vehicle cards show distinct local photos, preserve selection and expose ph
       ].every(([x, y]) => context.getImageData(x, y, 1, 1).data[3] <= 1);
     });
     expect(transparentCorners, `${name} has a real transparent PNG background`).toBe(true);
-    await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+    await page.getByRole('button', { name: / · 차량 선택$/ }).click();
     await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+    await page.getByRole('button', { name: / · 차량 선택$/ }).click();
     await expect(
       page
-        .getByRole('button', { name: '차량 선택', exact: true })
+        .getByRole('button', { name: / · 차량 선택$/ })
         .locator('..')
         .getByTestId('vehicle-odometer'),
     ).toHaveText(distance);
   }
   await page.reload();
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await expect(page.getByRole('button', { name: '아이오닉 5', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
-  await page.getByRole('button', { name: '차량 사진 안내와 출처', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
+  await page
+    .getByRole('button', { name: '차종 참고 이미지 · 사진 안내와 출처', exact: true })
+    .click();
   await expect(page.getByText(/내 차량이나 개별 매물의 실제 사진이 아니에요/)).toBeVisible();
   await expect(
     page.getByRole('link', { name: '아반떼 사진 원본 · 외부 사이트', exact: true }),
@@ -90,7 +92,7 @@ test('photo cards fit narrow and wide screens and unknown models keep a labelled
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
   for (const width of [360, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+    await page.getByRole('button', { name: / · 차량 선택$/ }).click();
     await page.getByRole('button', { name: '우리 집 K5', exact: true }).click();
     await expect
       .poll(() => selectedPhoto(page).evaluate((image: HTMLImageElement) => image.naturalWidth))
@@ -109,8 +111,6 @@ test('photo cards fit narrow and wide screens and unknown models keep a labelled
     .fill('기아 EV9 2024');
   await expect(page.getByText('차종 사진 준비 중 · 기본 이미지', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '변경사항 저장', exact: true }).click();
-  await expect(page.getByRole('button', { name: '차량 선택', exact: true })).toContainText(
-    '우리 집 K5',
-  );
+  await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText('우리 집 K5');
   await expect(selectedPhoto(page)).not.toHaveAttribute('src', /k5/);
 });

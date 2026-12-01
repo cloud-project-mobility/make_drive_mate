@@ -53,15 +53,15 @@ test('demo selection keeps vehicle identity consistent and excludes engine maint
   await start(page);
   await expect(
     page
-      .getByRole('button', { name: '차량 선택', exact: true })
+      .getByRole('button', { name: / · 차량 선택$/ })
       .locator('..')
       .getByTestId('vehicle-odometer'),
   ).toHaveText('48,250');
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name: '아이오닉 5', exact: true }).click();
   await expect(
     page
-      .getByRole('button', { name: '차량 선택', exact: true })
+      .getByRole('button', { name: / · 차량 선택$/ })
       .locator('..')
       .getByTestId('vehicle-odometer'),
   ).toHaveText('31,780');
@@ -78,7 +78,7 @@ test('demo selection keeps vehicle identity consistent and excludes engine maint
     page.getByRole('button', { name: '엔진 에어필터 점검 기록하기', exact: true }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name: '우리 집 K5', exact: true }).click();
   await page.getByRole('button', { name: '정비·소모품 기록', exact: true }).click();
   await expect(page.getByText('우리 집 K5 · 26,340 km', { exact: true })).toBeVisible();
@@ -152,6 +152,21 @@ test('maintenance rejects impossible baselines and persists a successful service
   await expect(
     page.getByText('48,250 km · 정비소에서 오일과 필터 교체', { exact: true }),
   ).toBeVisible();
+  const row = page
+    .getByText('48,250 km · 정비소에서 오일과 필터 교체', { exact: true })
+    .locator('..');
+  await row.getByRole('button', { name: '기록 수정', exact: true }).click();
+  await page.getByLabel('점검 비용 (원, 선택)', { exact: true }).fill('51234');
+  await page.getByRole('button', { name: '엔진오일 기록 저장', exact: true }).click();
+  await page.reload();
+  const amended = page.getByText('48,250 km · 51,234원 · 정비소에서 오일과 필터 교체', {
+    exact: true,
+  });
+  await expect(amended).toBeVisible();
+  await amended.locator('..').getByRole('button', { name: '기록 삭제', exact: true }).click();
+  await page.getByRole('button', { name: '점검 기록 삭제 확인', exact: true }).click();
+  await page.reload();
+  await expect(amended).toHaveCount(0);
 });
 
 test('a cross-midnight plan keeps its previous-day departure after saving and reloading', async ({
@@ -242,7 +257,7 @@ test('settings validate time limits, persist, and prefill the next plan with hon
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: '내 계정', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: '운전·알림 설정', exact: true }).click();
+  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
   await page.getByRole('textbox', { name: '여유 시간 (분)', exact: true }).fill('181');
   await page.getByRole('button', { name: '기본 시간 저장', exact: true }).click();
   await expect(page.getByText('여유 시간은 180 이하여야 해요.', { exact: true })).toBeVisible();
@@ -254,7 +269,7 @@ test('settings validate time limits, persist, and prefill the next plan with hon
   ).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: '운전·알림 설정', exact: true }).click();
+  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
   await expect(page.getByRole('textbox', { name: '여유 시간 (분)', exact: true })).toHaveValue(
     '30',
   );
@@ -380,8 +395,8 @@ test('backup export and reviewed restore preserve data and reject invalid conten
   await start(page);
   await page.goto('/settings');
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: '운전·알림 설정', exact: true }).click();
-  await page.getByRole('button', { name: '기기 데이터 관리', exact: true }).click();
+  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^기기 데이터 관리(?:\s|$)/ }).click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '내 데이터 백업 내보내기', exact: true }).click();
   const download = await downloadPromise;
@@ -423,12 +438,12 @@ test('backup export and reviewed restore preserve data and reject invalid conten
   );
   await page.reload();
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: '운전·알림 설정', exact: true }).click();
+  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
   await expect(page.getByRole('textbox', { name: '여유 시간 (분)', exact: true })).toHaveValue(
     '10',
   );
   await page.goto('/');
-  await page.getByRole('button', { name: '차량 선택', exact: true }).click();
+  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await expect(page.getByRole('button', { name: '나의 아반떼', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '아이오닉 5', exact: true })).toBeVisible();
 });

@@ -27,8 +27,8 @@ public class ValuationController {
         store.rateLimit("valuation:" + userId, 12, 60);
         ValuationService.validate(request);
         if (request.path("use_llm").asBoolean(false)) {
-            // One shared DB bucket across all users and API instances; UTC calendar day.
-            budget.consume();
+            valuation.requireConfigured(true);
+            return budget.run("valuation", userId, () -> valuation.simulate(request));
         }
         return valuation.simulate(request);
     }

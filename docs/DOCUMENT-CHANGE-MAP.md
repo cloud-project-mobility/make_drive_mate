@@ -13,7 +13,7 @@
 | `01_DriveMate_발표.pptx` | 실제 발표 순서의 15개 슬라이드 | `e516a23782fb1c5d66a9e8e1d999c0f8808ae857dda86adb6bd5d7a9e2687d65` |
 | `301.Modeling(Boosting).ipynb` | 실제 코드 10개 셀과 저장 출력 | `dd1af79320bcaff35a5e496d48e3f573651d90f5da6887505d65de4af8e8ba5f` |
 
-네 파일 모두 사용자가 지정한 `C:/Users/User/OneDrive/바탕 화면/`의 원본을 이번에 읽었다. 기존 RAG가 사용한 저장소 사본과 이 직접 검토를 구분한다. Word 쪽 배치를 렌더링해 확인한 작업은 아니므로 **쪽 번호를 추정하지 않았다.** 아래 `P숫자`는 `word/document.xml` 본문에서 표 안 문단과 빈 문단까지 포함해 센 위치 보조 번호이며 Word 화면의 문단 번호가 아니다. 수정할 때는 **절 제목과 짧은 원문 검색어**를 먼저 찾는다. PPT 번호는 실제 슬라이드 순서이고, 노트북 셀 번호는 위에서부터 1번이다.
+네 파일 모두 사용자가 지정한 OneDrive 폴더의 원본을 이번에 읽었다. 기존 RAG가 사용한 저장소 사본과 이 직접 검토를 구분한다. Word 쪽 배치를 렌더링해 확인한 작업은 아니므로 **쪽 번호를 추정하지 않았다.** 아래 `P숫자`는 `word/document.xml` 본문에서 표 안 문단과 빈 문단까지 포함해 센 위치 보조 번호이며 Word 화면의 문단 번호가 아니다. 수정할 때는 **절 제목과 짧은 원문 검색어**를 먼저 찾는다. PPT 번호는 실제 슬라이드 순서이고, 노트북 셀 번호는 위에서부터 1번이다.
 
 ## 모든 자료에 공통으로 적용할 사실
 
@@ -185,3 +185,13 @@
 5. 쓰기 권한이 있는 저장소 담당자는 필요한 코드 변경만 검토·반영하고 CI 실행 결과를 연결한다. 팀원이 개인별 수행 내용과 검토자를 최종 확인한다.
 
 근거: [인수 메모](DELIVERY-NOTES.md), [팀 실행·디버깅 분담](TEAM-HANDOFF.md), [문서 수정 프롬프트](DOCUMENT-UPDATE-PROMPT.md), [데이터](ONBID-DATA.md), [모델](ONBID-MODEL.md), [문서 검색](RAG.md), [분석 사이클](CYCLE.md), [구조](ARCHITECTURE.md), [CI/CD](CICD.md). 실제 구현 계약은 `backend/scripts/onbid_model.py`, `onbid_worker.py`, `onbid_explain.py`, `document_rag.py`, Spring의 `ValuationService`·`KnowledgeService`, 프런트의 `OnbidValuation.tsx`를 함께 확인한다.
+
+## 11월 29일 인수 자료
+
+| 찾는 내용 | 위치 |
+| --- | --- |
+| 실제 검증, 승인 자료 주입, 시작·복구 명령 | [최종 상태](FINAL-STATUS.md) |
+| 원 발표 1~16쪽과 운영 요구사항 | [대응표](REQUIREMENTS-TRACEABILITY.md) · [교체 원고](PRESENTATION.md) |
+| 새벽 게시와 서버·웹 릴리스 | [일일 갱신](../infra/aws/ECS-CYCLE-SCHEDULE.md) · [정적 웹](STATIC-WEB.md) |
+| 직접 제어기·추정 비용·실험 | [운영](FINOPS.md) · [평가](FINOPS-EVALUATION.md) |
+| 실제 사용자 평가 | [진행 안내와 집계](USER-STUDY.md) |

@@ -16,8 +16,8 @@ export function SettingsDisclosure({
     <Card style={{ gap: opened ? 20 : 0 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={title}
         accessibilityState={{ expanded: opened }}
+        aria-expanded={opened}
         onPress={() => setOpened(!opened)}
         style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}
       >

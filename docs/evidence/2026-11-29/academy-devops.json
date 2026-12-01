@@ -1,0 +1,269 @@
+{
+  "stack": {
+    "observed_utc": "2026-11-29T08:01:09.102291+00:00",
+    "stack_status": "UPDATE_COMPLETE",
+    "region": "us-east-1",
+    "source_revision": "4a0a025f9d17a6c63e193febaa30707e52033e01",
+    "release_zip": "0812c8dddb73c2b264144505707cf4d5c3c22b9b6d830e12805407758eb3a089",
+    "aws_template_sha256": "c50c9ab1c01cc8ec4d21cae2cb453387e9ea91a5540ba1fa9ac3ecc6bd4fa2e3",
+    "bootstrap_sha256": "1eab7d600fa2c0531bb6958b64da17599b7154363d561abf0713b567b7b8928d",
+    "same_instance": true,
+    "same_account_volume": true,
+    "same_api": true,
+    "application_target": "healthy",
+    "origin_public_ingress": false,
+    "nlb": {
+      "HealthCheckIntervalSeconds": 15,
+      "HealthyThresholdCount": 2,
+      "UnhealthyThresholdCount": 2,
+      "HealthCheckPath": "/api/v1/health"
+    }
+  },
+  "aws_archive_check": {
+    "source_revision": "4a0a025f9d17a6c63e193febaa30707e52033e01",
+    "bootstrap_sha256": "1eab7d600fa2c0531bb6958b64da17599b7154363d561abf0713b567b7b8928d",
+    "normalized_template_sha256": "c50c9ab1c01cc8ec4d21cae2cb453387e9ea91a5540ba1fa9ac3ecc6bd4fa2e3",
+    "template_updated": false,
+    "archive_verified": true,
+    "ArtifactSha256": "0812c8dddb73c2b264144505707cf4d5c3c22b9b6d830e12805407758eb3a089",
+    "artifact_key": "releases/4a0a025f9d17a6c63e193febaa30707e52033e01/0812c8dddb73c2b264144505707cf4d5c3c22b9b6d830e12805407758eb3a089/code-release.zip"
+  },
+  "web": {
+    "before": {
+      "observed_utc": "2026-11-29T07:55:26.468765+00:00",
+      "http": {
+        "root": {
+          "http": 200,
+          "wire_bytes": 1214,
+          "decoded_sha256": "39a00bd1f03f66266017083f50c3ce44fb12a9a1c81060b05506376c653fd4d5",
+          "encoding": "identity",
+          "cache": "no-cache",
+          "vary": null,
+          "referrer_policy": null,
+          "nosniff": null
+        },
+        "entry_gzip": {
+          "http": 200,
+          "wire_bytes": 1643829,
+          "decoded_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+          "encoding": "identity",
+          "cache": null,
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "entry_identity": {
+          "http": 200,
+          "wire_bytes": 1643829,
+          "decoded_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+          "encoding": "identity",
+          "cache": null,
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "car_image": {
+          "http": 200,
+          "wire_bytes": 1688169,
+          "decoded_sha256": "2191a15e89afbf3fc99b031f72cde3642ad4a626dc20a1c98f95c3568529094f",
+          "encoding": "identity",
+          "cache": null,
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "health": {
+          "http": 200,
+          "wire_bytes": 133,
+          "decoded_sha256": "0ae4caac9307b47cecabec808d703e0a3a64e427a990d6deecb7cc4d2f7a2431",
+          "encoding": "identity",
+          "cache": "no-store",
+          "vary": "Origin",
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "unsigned_account": {
+          "http": 401,
+          "wire_bytes": 72,
+          "decoded_sha256": "18a2c70bd17a60d5b8d82538bfda0774de19384f73e05e9133b239ff94f7d43b",
+          "encoding": "identity",
+          "cache": "no-store",
+          "vary": "Origin",
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "missing_hashed": {
+          "http": 404,
+          "wire_bytes": 146,
+          "decoded_sha256": "55f7d9e99b8e2d4e0e193b2f0275501e6d9c1ebd29cadbea6a0da48a8587e3e0",
+          "encoding": "identity",
+          "cache": null,
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        }
+      }
+    },
+    "after": {
+      "observed_utc": "2026-11-29T08:02:01.213702+00:00",
+      "http": {
+        "root": {
+          "http": 200,
+          "wire_bytes": 1214,
+          "decoded_sha256": "39a00bd1f03f66266017083f50c3ce44fb12a9a1c81060b05506376c653fd4d5",
+          "encoding": "identity",
+          "cache": "no-cache",
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "entry_gzip": {
+          "http": 200,
+          "wire_bytes": 454667,
+          "decoded_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+          "encoding": "gzip",
+          "cache": "public, max-age=31536000, immutable",
+          "vary": "Accept-Encoding",
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "entry_identity": {
+          "http": 200,
+          "wire_bytes": 1643829,
+          "decoded_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+          "encoding": "identity",
+          "cache": "public, max-age=31536000, immutable",
+          "vary": "Accept-Encoding",
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "car_image": {
+          "http": 200,
+          "wire_bytes": 1688169,
+          "decoded_sha256": "2191a15e89afbf3fc99b031f72cde3642ad4a626dc20a1c98f95c3568529094f",
+          "encoding": "identity",
+          "cache": "public, max-age=31536000, immutable",
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "health": {
+          "http": 200,
+          "wire_bytes": 133,
+          "decoded_sha256": "e7853a29bc51db5c77baa1ac3c5ad23d0175932af433599c82b8de52fac2075a",
+          "encoding": "identity",
+          "cache": "no-store",
+          "vary": "Origin",
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "unsigned_account": {
+          "http": 401,
+          "wire_bytes": 72,
+          "decoded_sha256": "b6da0794dae5d032d2be7c536e67f896668592efe2ef6a1ab03fe87346c3a8e4",
+          "encoding": "identity",
+          "cache": "no-store",
+          "vary": "Origin",
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        },
+        "missing_hashed": {
+          "http": 404,
+          "wire_bytes": 146,
+          "decoded_sha256": "55f7d9e99b8e2d4e0e193b2f0275501e6d9c1ebd29cadbea6a0da48a8587e3e0",
+          "encoding": "identity",
+          "cache": "no-store",
+          "vary": null,
+          "referrer_policy": "no-referrer",
+          "nosniff": "nosniff"
+        }
+      }
+    },
+    "release_pinned_check": {
+      "entry_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+      "identity_bytes": 1643829,
+      "gzip_bytes": 454667,
+      "saved_bytes": 1189162,
+      "result": "passed"
+    },
+    "entry_repeat_navigation": {
+      "browser": "Chromium",
+      "viewport": 360,
+      "cold": {
+        "wire_bytes_including_headers": 454967,
+        "encoded_body_bytes": 454667,
+        "decoded_body_bytes": 1643829
+      },
+      "warm": {
+        "wire_bytes_including_headers": 0,
+        "encoded_body_bytes": 454667,
+        "decoded_body_bytes": 1643829
+      }
+    }
+  },
+  "account_checks": [
+    {
+      "phase": "before",
+      "account_backups": {
+        "result": "passed",
+        "accounts": 2,
+        "revision_each": 2,
+        "payload_revision_timestamp_verified": true,
+        "stale_write_checked": true
+      },
+      "result": "passed",
+      "successful_http_assertions": 40
+    },
+    {
+      "phase": "after",
+      "account_backups": {
+        "result": "passed",
+        "accounts": 2,
+        "revision_each": 2,
+        "payload_revision_timestamp_verified": true,
+        "stale_write_checked": false
+      },
+      "result": "passed",
+      "successful_http_assertions": 19
+    },
+    {
+      "phase": "cleanup",
+      "result": "passed",
+      "successful_http_assertions": 10
+    }
+  ],
+  "same_hashed_web_build": true,
+  "public_health_after_update": true,
+  "scope": "AWS Academy us-east-1 and local repository CI verification. The measured byte reduction applies to this JavaScript entry; billing was not measured.",
+  "local_workflow_checks": {
+    "ci_python_discovery": 10,
+    "new_ci_regressions": 7,
+    "deployment_workflow_regressions": 4,
+    "npm_tests": 127,
+    "expo_dependencies": "up_to_date",
+    "all_platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "web_entry_sha256": "e6d9d534720492c232c64e9e2928b3fe192ebe10420b1e1f6a8a810162950c94",
+    "spring_jar_sha256": "6362cef9a0f450846103fc26f691a95ba9e52ed5828da973569d6011d9576e16",
+    "spring_package_success": true,
+    "chromium_first_run": {
+      "passed": 15,
+      "failed": 1,
+      "desktop": 7,
+      "mobile_360": 8
+    },
+    "same_case_isolated_rerun_passed": true,
+    "temporary_qa_ports_closed": true,
+    "preview_port_still_listening": true,
+    "historical_first_parent_diffs": 31,
+    "allowlisted_first_parent_diffs": 6,
+    "historical_base": "2f252ee",
+    "actual_hosted_runs_observed": false,
+    "aws_infrastructure_tests": 90,
+    "new_academy_release_regressions": 5,
+    "browser_timeout_case": "Desktop signed-out location recording pause; the same unchanged test and artifacts passed in isolation."
+  }
+}

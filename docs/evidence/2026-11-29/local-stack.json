@@ -1,0 +1,44 @@
+{
+  "scope": "local Spring/JAR + Expo web export, mock providers, disposable file-backed H2",
+  "observed_at_kst": "2026-11-29T14:37:18+09:00",
+  "before_start": {
+    "exit": 1,
+    "api_ready": false,
+    "web_ready": false
+  },
+  "startup_seconds": 15.989,
+  "ready": {
+    "exit": 0,
+    "api_ready": true,
+    "web_ready": true
+  },
+  "web_index_status": 200,
+  "index_html_sha256": "1736522efb25d575e2960b010b9c3bb2a75a44fea3e2dbe3b11e4b083c913acc",
+  "web_index_artifact_matches": true,
+  "web_javascript_sha256": "78e27efee717e1b273fe8076bfcc65ed6c50b0e996fde21915daf22ff431c092",
+  "web_javascript_artifact_matches": true,
+  "jar_sha256": "bbfe3dccbd675aa3d90240c74979614a274d1cd9daa6182c6174df2e116c52bc",
+  "health": {
+    "direct_api": {
+      "http": 200,
+      "status": "ok"
+    },
+    "via_web_proxy": {
+      "http": 200,
+      "status": "ok"
+    }
+  },
+  "temporary_h2_file_created": true,
+  "shutdown": {
+    "signal": "SIGTERM",
+    "exit": 0,
+    "seconds": 0.57,
+    "child_processes_reaped": 2
+  },
+  "after_stop": {
+    "exit": 1,
+    "api_ready": false,
+    "web_ready": false
+  },
+  "temporary_database_cleaned": true
+}

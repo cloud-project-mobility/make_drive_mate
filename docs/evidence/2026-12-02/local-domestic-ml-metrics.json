@@ -1,0 +1,140 @@
+{
+  "source_sha256": "57c4960619fd9df6486c4d5341f232cca47e04e25154b0cb7eaadc8f2fda20e6",
+  "versions": {
+    "sklearn": "1.6.1",
+    "pandas": "2.2.3",
+    "numpy": "2.2.6"
+  },
+  "dataset_scope": {
+    "policy": "domestic-nameplate-v1",
+    "source_rows": 14867,
+    "included_rows": 6835,
+    "unreviewed_identity": 8032,
+    "non_passenger_with_reviewed_identity": 0
+  },
+  "split": {
+    "method": "calendar_duration_60_15_10_15_purge_crossing_groups",
+    "start": "2020-01-02T00:00:00+00:00",
+    "boundaries": [
+      "2024-02-08T19:12:00+00:00",
+      "2025-02-17T12:00:00+00:00",
+      "2025-10-25T07:12:00+00:00"
+    ],
+    "end_exclusive": "2026-11-04T00:00:00+00:00",
+    "excluded_crossing_groups": 15,
+    "excluded_crossing_rows": 34,
+    "segments": {
+      "train": {
+        "rows": 4321,
+        "groups": 3866,
+        "first_date": "2020-01-02T00:00:00+00:00",
+        "last_date": "2024-02-08T00:00:00+00:00"
+      },
+      "validation": {
+        "rows": 826,
+        "groups": 737,
+        "first_date": "2024-02-13T00:00:00+00:00",
+        "last_date": "2025-02-14T00:00:00+00:00"
+      },
+      "calibration": {
+        "rows": 769,
+        "groups": 695,
+        "first_date": "2025-02-18T00:00:00+00:00",
+        "last_date": "2025-10-24T00:00:00+00:00"
+      },
+      "test": {
+        "rows": 885,
+        "groups": 820,
+        "first_date": "2025-10-27T00:00:00+00:00",
+        "last_date": "2026-11-03T00:00:00+00:00"
+      }
+    }
+  },
+  "selection_metric": "validation_mae_krw",
+  "selected_model": "extra_trees_log",
+  "validation_scores": {
+    "median": {
+      "rows": 826,
+      "mae_krw": 1680811.3607748183,
+      "mae_manwon": 168.08113607748183,
+      "median_absolute_error_krw": 1120000.0,
+      "rmse_krw": 2752574.416651142,
+      "wape_pct": 47.66028927098665
+    },
+    "model_age_median": {
+      "rows": 826,
+      "mae_krw": 1186904.4079903148,
+      "mae_manwon": 118.69044079903148,
+      "median_absolute_error_krw": 772000.0,
+      "rmse_krw": 2091345.8091062626,
+      "wape_pct": 33.65529811492398
+    },
+    "extra_trees_log": {
+      "rows": 826,
+      "mae_krw": 946219.0226086533,
+      "mae_manwon": 94.62190226086533,
+      "median_absolute_error_krw": 572928.4231464994,
+      "rmse_krw": 1802851.5512521267,
+      "wape_pct": 26.830537550894395
+    },
+    "random_forest_log": {
+      "rows": 826,
+      "mae_krw": 971630.5622706598,
+      "mae_manwon": 97.16305622706598,
+      "median_absolute_error_krw": 572035.1146862151,
+      "rmse_krw": 1882792.9629302828,
+      "wape_pct": 27.551095109806944
+    }
+  },
+  "test_metrics": {
+    "rows": 885,
+    "mae_krw": 1264164.4472754323,
+    "mae_manwon": 126.41644472754322,
+    "median_absolute_error_krw": 778641.0279652271,
+    "rmse_krw": 2307188.9420938413,
+    "wape_pct": 26.907093052168555,
+    "empirical_interval_coverage_pct": 91.07344632768361,
+    "mean_interval_width_krw": 5461689.528780787
+  },
+  "baseline_test_metrics": {
+    "median": {
+      "rows": 885,
+      "mae_krw": 2125632.0350282486,
+      "mae_manwon": 212.56320350282485,
+      "median_absolute_error_krw": 1320000.0,
+      "rmse_krw": 3704682.5048405738,
+      "wape_pct": 45.24298961613981
+    },
+    "model_age_median": {
+      "rows": 885,
+      "mae_krw": 1476288.865536723,
+      "mae_manwon": 147.62888655367232,
+      "median_absolute_error_krw": 882000.0,
+      "rmse_krw": 2868219.8654224053,
+      "wape_pct": 31.42205269455922
+    }
+  },
+  "service_support_audit": {
+    "rule": "domestic-nameplate-v1_same_model_numeric_bounds",
+    "test_rows": 885,
+    "supported_rows": 823,
+    "deferred_rows": 62,
+    "supported_percent": 92.99435028248587,
+    "defer_reason_counts": {
+      "unseen_model_or_make_model_combination": 14,
+      "outside_same_model_range:age_years": 38,
+      "outside_same_model_range:odometer_km": 15,
+      "outside_training_range:odometer_km": 1
+    },
+    "supported_test_metrics": {
+      "rows": 823,
+      "mae_krw": 1142961.6644541766,
+      "mae_manwon": 114.29616644541765,
+      "median_absolute_error_krw": 770270.0685841818,
+      "rmse_krw": 1728204.4928451704,
+      "wape_pct": 25.011364142855154,
+      "empirical_interval_coverage_pct": 91.49453219927096
+    },
+    "interpretation": "Conditional subset performance; report alongside full test metrics."
+  }
+}

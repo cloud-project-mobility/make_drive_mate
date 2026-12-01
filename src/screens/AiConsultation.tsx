@@ -470,7 +470,11 @@ function Consultation({
                   • {fact.statement}
                 </Text>
               ))}
-              {message.result.vehicle_rag && <VehicleReferences rag={message.result.vehicle_rag} />}
+              {message.result.vehicle_rag ? (
+                <VehicleReferences rag={message.result.vehicle_rag} />
+              ) : (
+                <Text style={s.caption}>이 답변에는 차량 자료 인용이 제공되지 않았어요.</Text>
+              )}
               <Text style={s.caption}>
                 AI 설명은 잘못될 수 있어요. 가격 숫자는 모델 계산값이며 거래를 보장하지 않아요.
               </Text>

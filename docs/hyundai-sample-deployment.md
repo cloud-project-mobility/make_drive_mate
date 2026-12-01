@@ -1,5 +1,9 @@
 # 현대 Sample 설정과 배포
 
+운영 서버에서 로그인 후 `GET /api/v1/vehicles/hyundai-sample`과 `POST /api/v1/vehicles/hyundai-sample?powertrain=ICE`가 모두 405를 반환하면 배포된 API가 이 경로를 처리하지 못하는 상태다. 새 Spring 이미지와 task revision을 먼저 확인한다. 지원 버전에서 아직 저장한 샘플이 없는 계정의 GET은 404 `hyundai_sample_not_found`이고, 설정이 꺼진 서버의 POST는 503 `hyundai_sample_disabled`다.
+
+CloudFormation으로 배포할 경우 기존 `AppSecretArn`의 JSON에 Sample Token과 Sample Car ID를 추가하고 `infra/aws/ecs-service.json`의 `EnableHyundaiSample=true`를 지정한다. 이 옵션은 API 컨테이너에만 두 필드를 전달한다. GitHub Actions로 별도 비밀 ARN을 지정할 때는 아래 배포 변수를 사용한다.
+
 이번 경로는 현대 Sample Test의 누적거리 응답을 조회한다. `HYUNDAI_CLIENT_ID`와
 `HYUNDAI_CLIENT_SECRET`은 이 Sample Bearer 요청에 사용하지 않는다.
 

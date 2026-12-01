@@ -134,12 +134,18 @@ def service():
         "RagPointerKey": {"Type": "String", "AllowedPattern": "(?:releases/[a-zA-Z0-9._/-]+|data/rag/pointers/[a-f0-9]{64}\\.json)"},
         "RagPointerSha256": {"Type": "String", "AllowedPattern": "[a-f0-9]{64}"},
         "AppSecretArn": {"Type": "String", "AllowedPattern": "arn:aws:secretsmanager:.*"},
+        "EnableHyundaiSample": {"Type": "String", "AllowedValues": ["false", "true"], "Default": "false",
+            "Description": "Inject HYUNDAI_SAMPLE_TOKEN and HYUNDAI_SAMPLE_CAR_ID from AppSecretArn into the API."},
+        "PublicVehiclePointerSha256": {"Type": "String", "Default": "", "AllowedPattern": "(|[a-f0-9]{64})",
+            "Description": "Verified public vehicle collection pointer digest. The pgvector collection must already exist."},
         "KakaoSecretArn": {"Type": "String", "Default": "",
             "AllowedPattern": "(?:|arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+)",
             "Description": "Optional existing secret ARN containing DRIVEMATE_KAKAO_REST_KEY; empty keeps provider mock mode."},
         "RefreshQueueUrl": {"Type": "String", "AllowedPattern": "https://sqs\\.[a-z0-9-]+\\.amazonaws\\.com/[0-9]{12}/[a-zA-Z0-9_-]+"},
         "RefreshQueueArn": {"Type": "String", "AllowedPattern": "arn:aws:sqs:.*"}}
     data["Conditions"] = {"HasKakao": {"Fn::Not": [{"Fn::Equals": [ref("KakaoSecretArn"), ""]}]}}
+    data["Conditions"]["HasHyundaiSample"] = {"Fn::Equals": [ref("EnableHyundaiSample"), "true"]}
+    data["Conditions"]["HasPublicVehicle"] = {"Fn::Not": [{"Fn::Equals": [ref("PublicVehiclePointerSha256"), ""]}]}
     resources = data["Resources"]
     for label, zone in [("A", 0), ("B", 1)]:
         resources["TaskSubnet" + label] = resource("EC2::Subnet", {
@@ -176,6 +182,7 @@ def service():
     release_arn = sub("arn:${AWS::Partition}:s3:::${DataBucket}/${ReleaseKey}")
     resources["ApiTaskRole"] = role([statement(["s3:GetObject"], [
         release_arn, sub("arn:${AWS::Partition}:s3:::${DataBucket}/${RagPointerKey}"),
+        {"Fn::If": ["HasPublicVehicle", sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/rag/pointers/${PublicVehiclePointerSha256}.json"), ref("AWS::NoValue")]},
         sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/latest.json"),
         sub("arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/daily/state.json")]),
         {**statement(["s3:ListBucket"], sub("arn:${AWS::Partition}:s3:::${DataBucket}")),
@@ -192,12 +199,16 @@ def service():
     api = container("api", {**shared_env, "DRIVEMATE_RAG_POINTER_KEY": ref("RagPointerKey"),
         "DRIVEMATE_RAG_POINTER_SHA256": ref("RagPointerSha256"), "DRIVEMATE_DB_HOST": ref("DbHost"),
         "DRIVEMATE_ANALYTICS_LATEST_KEY": "data/cycles/latest.json", "DRIVEMATE_ALLOW_LLM": "true",
+        "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED": ref("EnableHyundaiSample"),
+        "DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256": ref("PublicVehiclePointerSha256"),
         "DRIVEMATE_PROVIDER_MODE": {"Fn::If": ["HasKakao", "live", "mock"]},
         "DRIVEMATE_LLM_DAILY_LIMIT": "20", "SPRING_SQL_INIT_MODE": "never"},
         [secret(name) for name in ["DRIVEMATE_DB_PASSWORD", "OPENAI_API_KEY", "OPENAI_MODEL", "DRIVEMATE_KNOWLEDGE_ALLOWED_EMAILS"]])
     api["Secrets"].append({"Fn::If": ["HasKakao", {
         "Name": "DRIVEMATE_KAKAO_REST_KEY", "ValueFrom": sub("${KakaoSecretArn}:DRIVEMATE_KAKAO_REST_KEY::")},
         ref("AWS::NoValue")]})
+    for name in ("HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID"):
+        api["Secrets"].append({"Fn::If": ["HasHyundaiSample", secret(name), ref("AWS::NoValue")]})
     api["HealthCheck"] = {"Command": ["CMD", "/opt/drivemate/venv/bin/python", "/opt/drivemate/container/healthcheck.py", "api"],
                           "Interval": 15, "Timeout": 5, "Retries": 3, "StartPeriod": 120}
     api["MountPoints"] = [{"SourceVolume": "runtime", "ContainerPath": "/opt/drivemate/runtime"},

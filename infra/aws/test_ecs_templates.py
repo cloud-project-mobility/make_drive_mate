@@ -77,7 +77,10 @@ class EcsTemplatesTests(unittest.TestCase):
         api = self.resources["ApiTask"]["Properties"]["ContainerDefinitions"][0]
         mode = next(item["Value"] for item in api["Environment"] if item["Name"] == "DRIVEMATE_PROVIDER_MODE")
         self.assertEqual(mode, {"Fn::If": ["HasKakao", "live", "mock"]})
-        optional = [item for item in api["Secrets"] if "Fn::If" in item]
+        optional = [item for item in api["Secrets"] if item.get("Fn::If", [None])[0] == "HasKakao"]
+        sample = [item["Fn::If"][1] for item in api["Secrets"] if item.get("Fn::If", [None])[0] == "HasHyundaiSample"]
+        for name in ("HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID"):
+            self.assertIn({"Name": name, "ValueFrom": {"Fn::Sub": "${AppSecretArn}:" + name + "::"}}, sample)
         self.assertEqual(optional, [{"Fn::If": ["HasKakao", {
             "Name": "DRIVEMATE_KAKAO_REST_KEY",
             "ValueFrom": {"Fn::Sub": "${KakaoSecretArn}:DRIVEMATE_KAKAO_REST_KEY::"}}, {"Ref": "AWS::NoValue"}]}])

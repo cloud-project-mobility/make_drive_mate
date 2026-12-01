@@ -243,6 +243,16 @@ def prepare_artifacts(client, environment, runtime, mode):
             raise ValueError("RAG pointer checksum mismatch")
         validate_pointer(pointer)
         write_atomic(artifact_root / "backend/data/rag/active_collection.json", pointer)
+        vehicle_digest = environment.get("DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256")
+        if vehicle_digest:
+            key = f"data/rag/pointers/{digest(vehicle_digest)}.json"
+            vehicle = object_bytes(client, bucket, key, 65536)
+            if hashlib.sha256(vehicle).hexdigest() != vehicle_digest:
+                raise ValueError("Public vehicle pointer checksum mismatch")
+            metadata = strict_json(vehicle)
+            if not isinstance(metadata, dict) or metadata.get("purpose") != "public_vehicle" or metadata.get("schema_version") != "vehicle-rag-v1":
+                raise ValueError("Expected an indexed public vehicle collection")
+            write_atomic(artifact_root / "backend/data/rag/public_vehicle.json", vehicle)
     return artifact_root, hashes
 
 
@@ -304,4 +314,11 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
     for key, value in {"DRIVEMATE_PROVIDER_MODE": "mock", "DRIVEMATE_ALLOW_LLM": "true" if result.get("OPENAI_API_KEY") else "false", "DRIVEMATE_LLM_DAILY_LIMIT": "20", "OPENAI_MODEL": "gpt-6-astra"}.items():
         result.setdefault(key, value)
     result.pop("LOGGING_FILE_NAME", None)
+    if environment.get("DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256"):
+        result.update({
+            "DRIVEMATE_VEHICLE_RAG_ENABLED": "true",
+            "DRIVEMATE_VEHICLE_RAG_COLLECTION": str(artifacts / "backend/data/rag/public_vehicle.json"),
+            "DRIVEMATE_VEHICLE_RAG_COLLECTION_SHA256": digest(environment["DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256"]),
+            "DRIVEMATE_VEHICLE_RAG_BACKEND": "pgvector",
+        })
     return result

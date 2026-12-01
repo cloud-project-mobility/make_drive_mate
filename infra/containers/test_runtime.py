@@ -142,6 +142,27 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual((artifacts / "backend/data/rag/active_collection.json").read_bytes(), meta)
             self.assertEqual(len(hashes), 3)
 
+    def test_public_vehicle_pointer_cannot_select_private_project_documents(self):
+        archive = archive_bytes()
+        private = json.dumps(pointer()).encode()
+        public = json.dumps({**pointer(), "purpose": "public_vehicle", "schema_version": "vehicle-rag-v1"}).encode()
+        for body, expected, valid in ((public, public, True), (private, private, False), (private, public, False)):
+            checksum = hashlib.sha256(expected).hexdigest()
+            objects = {"releases/test.zip": archive, "runtime/private.json": private,
+                       f"data/rag/pointers/{checksum}.json": body}
+            environment = {"DRIVEMATE_RELEASE_BUCKET": "private-test-bucket", "DRIVEMATE_RELEASE_KEY": "releases/test.zip",
+                           "DRIVEMATE_RELEASE_SHA256": hashlib.sha256(archive).hexdigest(),
+                           "DRIVEMATE_RAG_POINTER_KEY": "runtime/private.json",
+                           "DRIVEMATE_RAG_POINTER_SHA256": hashlib.sha256(private).hexdigest(),
+                           "DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256": checksum}
+            with self.subTest(valid=valid, checksum=checksum), tempfile.TemporaryDirectory() as folder:
+                if valid:
+                    root, _ = runtime.prepare_artifacts(FakeS3(objects), environment, Path(folder), "api")
+                    self.assertEqual((root / "backend/data/rag/public_vehicle.json").read_bytes(), public)
+                else:
+                    with self.assertRaises(ValueError):
+                        runtime.prepare_artifacts(FakeS3(objects), environment, Path(folder), "api")
+
     def test_bad_release_or_pointer_checksum_fails_before_start(self):
         raw = archive_bytes()
         meta = json.dumps(pointer()).encode()

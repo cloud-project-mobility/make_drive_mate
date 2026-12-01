@@ -57,14 +57,21 @@ function SampleContent() {
     } catch (cause) {
       if (!valid()) return;
       const code = cause instanceof BackendError ? cause.status : 0;
+      const notSaved =
+        !importing &&
+        cause instanceof BackendError &&
+        cause.status === 404 &&
+        cause.code === 'hyundai_sample_not_found';
       setResult({
         client,
         sample: null,
         busy: false,
-        message: code === 404 ? '아직 이 계정에 저장한 현대 샘플이 없어요.' : '',
-        error:
-          code === 404
-            ? ''
+        message: notSaved ? '아직 이 계정에 저장한 현대 샘플이 없어요.' : '',
+        error: notSaved
+          ? ''
+          : code === 405 ||
+              (code === 404 && cause instanceof BackendError && cause.code === 'http_error')
+            ? '연결한 서버에 현대 Sample API가 배포되지 않았어요. 서버 업데이트 후 다시 가져와 주세요.'
             : code === 401
               ? '로그인이 만료됐어요. 설정에서 다시 로그인해 주세요.'
               : code === 503
@@ -86,7 +93,9 @@ function SampleContent() {
         정보는 제공하지 않아요. 다시 가져오면 같은 샘플 차량의 저장 상태를 갱신해요.
       </Text>
       <Text style={shared.text}>앱에서 사용할 차량 분류 선택</Text>
-      <Text style={shared.muted}>선택한 분류는 앱 체험용 설정이며 현대에서 조회한 정보가 아니에요.</Text>
+      <Text style={shared.muted}>
+        선택한 분류는 앱 체험용 설정이며 현대에서 조회한 정보가 아니에요.
+      </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {categories.map(({ value, label }) => (
           <Chip

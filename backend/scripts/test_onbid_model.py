@@ -44,7 +44,7 @@ class ModelContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.csv"
             data = fixture_data()
-            data.loc[len(data) - 1, "vehicle_group_id"] = data.loc[0, "vehicle_group_id"]
+            data.loc[len(data) - 1, "vehicle_group_id"] = " " + data.loc[0, "vehicle_group_id"] + " "
             data.to_csv(path, index=False)
             splits, dropped, _ = chronological_group_split(load_data(path))
         self.assertEqual(len(dropped), 2)
@@ -58,6 +58,19 @@ class ModelContractTests(unittest.TestCase):
             if previous is not None:
                 self.assertLess(previous, segment["sold_at"].min())
             previous = segment["sold_at"].max()
+
+    def test_training_rejects_missing_sale_date_and_inconsistent_event_ids(self):
+        for column, value, message in [
+                ("event_date", "", "invalid core records"),
+                ("source_record_id", " ", "source_record_id"),
+                ("source_record_id", " fixture-event-1 ", "Duplicate event IDs")]:
+            with self.subTest(column=column, value=value), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "fixture.csv"
+                data = fixture_data(4)
+                data.loc[0, column] = value
+                data.to_csv(path, index=False)
+                with self.assertRaisesRegex(ValueError, message):
+                    load_data(path)
 
     def test_unknown_category_prediction_does_not_fit_on_validation(self):
         with tempfile.TemporaryDirectory() as directory:

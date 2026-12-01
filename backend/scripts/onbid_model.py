@@ -133,15 +133,15 @@ def load_data(csv_path, *, require_event_id=False):
     if "engine_cc" not in frame:
         frame["engine_cc"] = np.nan
     frame["engine_cc"] = pd.to_numeric(frame["engine_cc"], errors="coerce")
-    if frame["vehicle_group_id"].isna().any() or frame["vehicle_group_id"].str.strip().eq("").any():
+    frame["vehicle_group_id"] = frame["vehicle_group_id"].str.strip()
+    if frame["vehicle_group_id"].isna().any() or frame["vehicle_group_id"].eq("").any():
         raise ValueError("Vehicle group IDs must be present to prevent repeated-car leakage.")
-    if require_event_id:
-        frame["vehicle_group_id"] = frame["vehicle_group_id"].str.strip()
+    if "source_record_id" in frame:
         frame["source_record_id"] = frame["source_record_id"].str.strip()
         if frame["source_record_id"].isna().any() or frame["source_record_id"].eq("").any():
-            raise ValueError("The common holdout requires a source_record_id on every event.")
+            raise ValueError("A source_record_id is required on every event when the column is supplied.")
     invalid = (
-        frame[["price_krw", "odometer_km", "model_year"]].isna().any(axis=1)
+        frame[["sold_at", "price_krw", "odometer_km", "model_year"]].isna().any(axis=1)
         | ~np.isfinite(frame[["price_krw", "odometer_km", "model_year"]]).all(axis=1)
         | frame["price_krw"].le(0)
         | frame["odometer_km"].lt(0)

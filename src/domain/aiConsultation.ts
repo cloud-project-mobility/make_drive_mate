@@ -53,8 +53,9 @@ export function consultationVehicleIdentity(
     analysis !== undefined &&
     normalize(analysis.make) === normalize(make) &&
     normalize(analysis.model) === normalize(model) &&
+    (analysis.model_year === undefined || analysis.model_year === modelYear) &&
     analysis.age_years === now.getFullYear() - modelYear;
-  const fuel = sameVehicle ? analysis?.fuel?.trim() : undefined;
+  const fuel = (sameVehicle ? analysis?.fuel?.trim() : '') || draft.fuel.trim();
   return {
     make,
     model,

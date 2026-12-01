@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -103,10 +104,10 @@ def validate_chunk(chunk, document):
     documents.secret_check(chunk["quote"])
 
 
-def validate_public_index(index):
+def validate_public_index(index, *, require_vectors=True):
     if not isinstance(index, dict) or index.get("schema_version") != SCHEMA_VERSION or index.get("purpose") != PURPOSE:
         raise ValueError("A dedicated public vehicle collection is required.")
-    documents.validate_index(index)
+    documents.validate_index(index, require_vectors=require_vectors)
     docs = index.get("documents")
     if not isinstance(docs, list) or not 1 <= len(docs) <= 200:
         raise ValueError("Invalid public document count.")
@@ -200,9 +201,19 @@ def source_view(chunk):
             "excerpt": chunk["quote"], "applicability": chunk["applicability"], "source_kind": chunk["source_kind"]}
 
 
+def manual_ranking(question, chunks):
+    # Mileage alone does not make a resale question a maintenance question.
+    price = re.search(r"시세|매도|매각|낙찰가|매입가|판매가|감가|중고차\s*가격|팔아도|팔까요", question)
+    manual_topic = re.search(r"점검|정비|교체|교환|오일|브레이크|타이어|공기압|냉각|필터|"
+                             r"충전|배터리|주행\s*가능\s*거리|램프|누유|가혹\s*조건", question)
+    if price and not manual_topic:
+        return []
+    return documents.bm25_ranking(question, chunks)
+
+
 def rank_sources(question, chunks, ranked, *, lexical=None):
     if lexical is None:
-        lexical = documents.bm25_ranking(question, chunks)
+        lexical = manual_ranking(question, chunks)
     relevant = {identifier for identifier, score in ranked if score >= .30} & {identifier for identifier, _ in lexical}
     fused = documents.reciprocal_rank_fusion([lexical, ranked])
     lookup = {chunk["source_id"]: chunk for chunk in chunks}
@@ -264,7 +275,7 @@ def retrieve(question, identity, pointer, backend, api_key, index=None, embedder
                 missing = any(chunk["applicability"]["fuel_types"] and
                               applies({**chunk["applicability"], "fuel_types": []}, identity) for chunk in chunks)
             return empty_result("needs_vehicle_details" if missing else "no_match", method)
-        lexical = documents.bm25_ranking(question, eligible)
+        lexical = manual_ranking(question, eligible)
         if not lexical:
             return empty_result("no_match", method)
         query = question + ("\n차량 입력: " + documents.canonical(identity) if identity else "")
@@ -315,13 +326,41 @@ def retrieve_for_assistant(question, identity, pointer_file, expected_sha256, ba
         return empty_result("unavailable")
 
 
-def build(prepared_index, output_dir, backend):
+def reviewed_corpus(path):
+    manuals, _ = read_json(path, 1024 * 1024)
+    docs, chunks = [], []
+    for manual in manuals:
+        for section in manual["sections"]:
+            identifier = manual["document_id"] + ":" + section["id"]
+            metadata = {"source_uri": section["source_uri"], "applicability": manual["applicability"],
+                        "source_kind": "official_manual_summary", "content_kind": "narrative", "audience": PURPOSE}
+            docs.append({**metadata, "document_id": identifier, "title": manual["title"]})
+            chunks.append({**metadata, "document_id": identifier, "document_title": manual["title"],
+                           "parent_id": identifier, "source_id": identifier, "section": section["section"],
+                           "location": section["section"], "page": section["page"], "quote": section["summary"]})
+    digest = documents.digest(documents.canonical({"documents": docs, "chunks": chunks}).encode())
+    return validate_public_index({"schema_version": SCHEMA_VERSION, "purpose": PURPOSE,
+                                  "embedding_model": documents.EMBEDDING_MODEL, "dimensions": documents.DIMENSIONS,
+                                  "documents": docs, "chunks": chunks, "corpus_sha256": digest,
+                                  "collection_id": "rag-" + digest[:20]}, require_vectors=False)
+
+
+def build(prepared_index, output_dir, backend, *, manuals=None):
     if backend not in {"pgvector", "local"}:
         raise ValueError("Unsupported public retrieval backend.")
-    index, _ = read_json(prepared_index, MAX_INDEX_BYTES)
+    output_dir = Path(output_dir)
+    embedded = False
+    if manuals is None:
+        index, _ = read_json(prepared_index, MAX_INDEX_BYTES)
+    else:
+        index = reviewed_corpus(manuals)
+        key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if not key:
+            raise ValueError("OPENAI_API_KEY is required to embed reviewed manuals.")
+        index["vectors"], usage = documents.cached_embeddings(index, output_dir, key)
+        embedded = usage["embedded_chunks"] > 0
     validate_public_index(index)
     storage = documents.store_pgvector(index) if backend == "pgvector" else {"backend": "local"}
-    output_dir = Path(output_dir)
     relative = "collections/" + index["collection_id"] + ".json"
     if backend == "local":
         documents.write_json(output_dir / relative, index)
@@ -332,18 +371,35 @@ def build(prepared_index, output_dir, backend):
     documents.write_json(target, pointer)
     return {"collection_id": index["collection_id"], "document_count": len(index["documents"]),
             "chunk_count": len(index["chunks"]), "pointer_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
-            "external_embedding_called": False, "backend": backend}
+            "external_embedding_called": embedded, "backend": backend}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["build"])
-    parser.add_argument("--prepared-index", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--backend", choices=["pgvector", "local"], default="pgvector")
+    commands = parser.add_subparsers(dest="operation", required=True)
+    builder = commands.add_parser("build")
+    source = builder.add_mutually_exclusive_group(required=True)
+    source.add_argument("--prepared-index", type=Path)
+    source.add_argument("--manuals", type=Path)
+    builder.add_argument("--output-dir", type=Path, required=True)
+    builder.add_argument("--backend", choices=["pgvector", "local"], default="pgvector")
+    preview = commands.add_parser("preview", help="Inspect lexical retrieval without embeddings or GPT.")
+    preview.add_argument("--manuals", type=Path, required=True)
+    for field in ("make", "model", "fuel", "question"):
+        preview.add_argument("--" + field, required=True)
+    preview.add_argument("--year", type=int, required=True)
     args = parser.parse_args(argv)
     try:
-        result = build(args.prepared_index, args.output_dir, args.backend)
+        if args.operation == "preview":
+            identity = validate_identity({"make": args.make, "model": args.model, "model_year": args.year, "fuel": args.fuel})
+            eligible = [item for item in reviewed_corpus(args.manuals)["chunks"] if applies(item["applicability"], identity)]
+            by_id = {item["source_id"]: item for item in eligible}
+            ranked = manual_ranking(bounded_text(args.question, 1000), eligible)
+            result = {"method": "bm25-preview", "sources": [source_view(by_id[key]) for key, _ in ranked[:3]]}
+        else:
+            if args.manuals and not os.environ.get("OPENAI_API_KEY", "").strip():
+                parser.error("build --manuals requires OPENAI_API_KEY; preview runs without it")
+            result = build(args.prepared_index, args.output_dir, args.backend, manuals=args.manuals)
         print(documents.canonical({"ok": True, "result": result}))
         return 0
     except Exception:

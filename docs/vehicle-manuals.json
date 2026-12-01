@@ -1,0 +1,65 @@
+[
+  {
+    "document_id": "avante-cn7-2023",
+    "title": "현대 아반떼 2023 한국어 취급설명서",
+    "applicability": {"scope":"model_specific","make":"현대","model":"아반떼","year_from":2023,"year_to":2023,"fuel_types":["휘발유","LPG"]},
+    "sections": [
+      {
+        "id": "daily-check",
+        "section": "일상 점검 · 9-6",
+        "page": 374,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374",
+        "summary": "출발 전 일상 점검에는 타이어의 손상·마모, 차 아래 누유 흔적, 램프 작동과 브레이크 상태 확인이 포함된다. 전날 발견한 이상이 계속되는지도 살핀다."
+      },
+      {
+        "id": "service-conditions",
+        "section": "정기 점검 · 9-7",
+        "page": 375,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375",
+        "summary": "짧은 거리 출퇴근, 심한 정체, 장시간 공회전이 반복되면 가혹 조건 점검표를 확인한다. 정비표에서 기간과 주행거리를 함께 지정한 항목은 먼저 도달하는 쪽을 기준으로 삼는다."
+      },
+      {
+        "id": "cold-tires",
+        "section": "타이어 및 휠 점검 · 9-28",
+        "page": 396,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396",
+        "summary": "타이어 공기압은 주행으로 열이 오르기 전 냉간 상태에서 확인한다. 운전석 쪽 B필러의 공기압 라벨이나 설명서 제원에서 내 차량의 권장값을 확인한다. 주행 직후 높아진 압력을 냉간 기준에 맞춰 낮추면 식은 뒤 공기압이 부족해질 수 있다."
+      }
+    ]
+  },
+  {
+    "document_id": "k5-dl3kh-2024",
+    "title": "기아 K5 하이브리드 2024 한국어 사용 설명서",
+    "applicability": {"scope":"model_specific","make":"기아","model":"K5","year_from":2024,"year_to":2024,"fuel_types":["하이브리드"]},
+    "sections": [
+      {
+        "id": "service-conditions",
+        "section": "정기 점검 · 가혹 조건",
+        "page": null,
+        "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
+        "summary": "시내 정체에서 자주 멈추고 출발하거나 짧은 거리 위주로 운행하는 K5 하이브리드는 가혹 조건 점검표에서 해당 항목을 찾는다. 먼지가 많은 길을 반복해서 다니는 경우도 해당한다."
+      },
+      {
+        "id": "oil-check",
+        "section": "정기 점검 · 통상 조건과 엔진 오일",
+        "page": null,
+        "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
+        "summary": "엔진 오일 교환일이 남아 있어도 오일량은 정기적으로 점검한다. 주행 중 소모될 수 있기 때문이다. 교환 시기는 차량의 운행 조건에 맞는 점검표에서 거리와 기간 중 먼저 도달하는 기준으로 확인한다."
+      }
+    ]
+  },
+  {
+    "document_id": "ioniq5-ne1-2024",
+    "title": "현대 아이오닉 5 2024 한국어 취급설명서",
+    "applicability": {"scope":"model_specific","make":"현대","model":"아이오닉 5","year_from":2024,"year_to":2024,"fuel_types":["전기"]},
+    "sections": [
+      {
+        "id": "driving-range",
+        "section": "전기차 시작하기 · 주행가능거리",
+        "page": null,
+        "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html",
+        "summary": "계기판의 주행가능거리는 남은 전력으로 갈 수 있는 거리의 추정치다. 겨울 외기온, 냉난방 사용, 경사와 운전 습관에 따라 같은 충전량에서도 달라진다. 표시 거리만으로 개별 차량 배터리의 열화 정도를 판단할 수 없다."
+      }
+    ]
+  }
+]

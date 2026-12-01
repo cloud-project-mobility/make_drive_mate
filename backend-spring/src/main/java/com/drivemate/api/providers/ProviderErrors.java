@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = {ProviderController.class, HyundaiSampleController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ProviderErrors {
+    @ExceptionHandler(org.springframework.core.task.TaskRejectedException.class)
+    public ResponseEntity<Map<String, Object>> workerBusy() {
+        return providerError(new ProviderException("route_worker_busy", "경로 조회가 몰렸어요. 잠시 후 다시 확인해 주세요.", 503, true, null, 10.0));
+    }
     @ExceptionHandler(ProviderException.class)
     public ResponseEntity<Map<String, Object>> providerError(ProviderException error) {
         Map<String, Object> detail = map("code", error.code(), "message", error.getMessage(), "retryable", error.retryable());

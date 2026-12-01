@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.Callable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -68,7 +69,7 @@ public class ProviderController {
         if (query.isBlank() || query.length() > 160) throw new ApiException("invalid_query", "검색할 장소를 입력해 주세요.", 422);
         return kakao.search(query);
     }
-    @PostMapping("/routes") public Map<String, Object> route(@RequestBody JsonNode body, HttpServletRequest request) {
+    @PostMapping("/routes") public Callable<Map<String, Object>> route(@RequestBody JsonNode body, HttpServletRequest request) {
         auth.requireProvider(request);
         try {
             if (!body.isObject()) throw new IllegalArgumentException();
@@ -79,6 +80,12 @@ public class ProviderController {
             double walk = body.has("walk_minutes") ? number(body.get("walk_minutes"), false) : 10;
             double buffer = body.has("buffer_minutes") ? number(body.get("buffer_minutes"), false) : 10;
             if (walk < 0 || walk > 180 || buffer < 0 || buffer > 180) throw new IllegalArgumentException();
+            return () -> calculateRoute(origin, destination, arrival, walk, buffer);
+        } catch (IllegalArgumentException | DateTimeException | ArithmeticException | NullPointerException error) { throw invalid(); }
+    }
+    private Map<String, Object> calculateRoute(Map<String, Object> origin, Map<String, Object> destination,
+                                              OffsetDateTime arrival, double walk, double buffer) {
+        try {
             Map<String, Object> result = kakao.route(origin, destination);
             long drivingSeconds = ((Number) result.get("duration_s")).longValue();
             OffsetDateTime departure = arrival.minusSeconds(drivingSeconds).minusNanos(Math.round(60 * (walk + buffer) * 1_000_000_000));

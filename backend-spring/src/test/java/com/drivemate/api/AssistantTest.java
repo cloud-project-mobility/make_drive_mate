@@ -92,7 +92,7 @@ class AssistantTest {
         ByteArrayOutputStream stdin = new ByteArrayOutputStream();
         try (var service = new AssistantService(json, "fixed-python", "fixed/onbid_worker.py", "model", true, false, "", "", "pgvector") {
             @Override Process start(List<String> command) {
-                assertThat(command).containsExactly("fixed-python", "fixed/assistant_worker.py", "--allow-llm");
+                assertThat(command).containsExactly("fixed-python", java.nio.file.Path.of("fixed", "assistant_worker.py").toString(), "--allow-llm");
                 return new Process() {
                     public OutputStream getOutputStream() { return stdin; }
                     public InputStream getInputStream() { return new ByteArrayInputStream(output.getBytes(StandardCharsets.UTF_8)); }

@@ -38,6 +38,22 @@ def service(arn=OLD):
 
 
 class EcsDeployTests(unittest.TestCase):
+    def test_google_config_replaces_only_api_google_fields_and_is_repeatable(self):
+        task = task_definition()
+        api, nginx = task["containerDefinitions"]
+        for container in (api, nginx):
+            container["environment"].append({"name": deploy.GOOGLE_FIELDS[0], "value": "placeholder"})
+        result = deploy.clone_task(task, IMAGE, "drivemate-api", google_secret_arn=SAMPLE_SECRET)
+        api, nginx_after = result["containerDefinitions"]
+        self.assertEqual(nginx_after["environment"], nginx["environment"])
+        self.assertEqual(nginx_after["secrets"], nginx["secrets"])
+        self.assertFalse(any(item["name"] in deploy.GOOGLE_FIELDS for item in api["environment"]))
+        self.assertEqual([s["valueFrom"] for s in api["secrets"] if s["name"] in deploy.GOOGLE_FIELDS],
+                         [f"{SAMPLE_SECRET}:{name}::" for name in deploy.GOOGLE_FIELDS])
+        self.assertEqual(result, deploy.clone_task({**result, "status": "ACTIVE"}, IMAGE, "drivemate-api", google_secret_arn=SAMPLE_SECRET))
+        with self.assertRaises(ValueError):
+            deploy.clone_task(task, IMAGE, "drivemate-api", google_secret_arn="invalid")
+
     def test_sample_configuration_requires_explicit_complete_settings(self):
         self.assertIsNone(deploy.hyundai_sample_configuration("", ""))
         self.assertEqual(deploy.hyundai_sample_configuration("false", ""), {"enabled": False})

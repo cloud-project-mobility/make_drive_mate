@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const workflow = fs.readFileSync(require.resolve('../.github/workflows/deploy.yml'), 'utf8');
+const workflow = fs.readFileSync(require.resolve('../.github/workflows/deploy.yml'), 'utf8').replace(/\r\n/g, '\n');
 const guard = workflow.match(/    if: >-\n([\s\S]*?)    runs-on:/)[1].trim();
 const script = workflow.match(/          script: \|\n([\s\S]*?)      - uses: actions\/checkout/)[1]
   .split('\n').map((line) => line.startsWith('            ') ? line.slice(12) : line).join('\n');

@@ -2,6 +2,40 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BackendClient, BackendError } from '../services/backend';
 import { requestWithValuation } from '../services/valuationRequest';
+import { queryAssistant } from '../services/aiConsultation';
+import { consultationContext } from './aiConsultation';
+import { createInitialState } from './state';
+
+test('a legacy validation rejection can return ordinary consultation without claiming a vehicle citation', async () => {
+  const requests: Record<string, unknown>[] = [];
+  const answer = {
+    ok: true,
+    api_version: 'assistant-v1',
+    status: 'answered',
+    answer: '정비 기록을 확인하세요.',
+    facts: [],
+    provider: {},
+    valuation: null,
+    price_generation_by_llm: false,
+  };
+  const client = new BackendClient('http://localhost', 'test', async (_url, options) => {
+    const body = JSON.parse(options!.body as string);
+    requests.push(body);
+    return body.vehicle_identity
+      ? new Response(JSON.stringify({ error: { code: 'invalid_request' } }), { status: 422 })
+      : new Response(JSON.stringify(answer), { status: 200 });
+  });
+  const question = {
+    question: '정비 기록을 알려줘',
+    context: consultationContext(createInitialState()),
+  };
+  const identity = { make: '현대', model: '아반떼', model_year: 2023, fuel: null };
+  assert.deepEqual(
+    await queryAssistant(client, { ...question, vehicle_identity: identity }),
+    answer,
+  );
+  assert.deepEqual(requests, [{ ...question, vehicle_identity: identity }, question]);
+});
 
 const analysis = {
   vehicle: {

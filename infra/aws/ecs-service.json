@@ -367,6 +367,17 @@
                       "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/${RagPointerKey}"
                     },
                     {
+                      "Fn::If": [
+                        "HasPublicVehicle",
+                        {
+                          "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/data/rag/pointers/${PublicVehiclePointerSha256}.json"
+                        },
+                        {
+                          "Ref": "AWS::NoValue"
+                        }
+                      ]
+                    },
+                    {
                       "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/data/cycles/latest.json"
                     },
                     {
@@ -591,6 +602,18 @@
                 "Value": "true"
               },
               {
+                "Name": "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED",
+                "Value": {
+                  "Ref": "EnableHyundaiSample"
+                }
+              },
+              {
+                "Name": "DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256",
+                "Value": {
+                  "Ref": "PublicVehiclePointerSha256"
+                }
+              },
+              {
                 "Name": "DRIVEMATE_PROVIDER_MODE",
                 "Value": {
                   "Fn::If": [
@@ -672,6 +695,34 @@
                     "Name": "DRIVEMATE_KAKAO_REST_KEY",
                     "ValueFrom": {
                       "Fn::Sub": "${KakaoSecretArn}:DRIVEMATE_KAKAO_REST_KEY::"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "HasHyundaiSample",
+                  {
+                    "Name": "HYUNDAI_SAMPLE_TOKEN",
+                    "ValueFrom": {
+                      "Fn::Sub": "${AppSecretArn}:HYUNDAI_SAMPLE_TOKEN::"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "HasHyundaiSample",
+                  {
+                    "Name": "HYUNDAI_SAMPLE_CAR_ID",
+                    "ValueFrom": {
+                      "Fn::Sub": "${AppSecretArn}:HYUNDAI_SAMPLE_CAR_ID::"
                     }
                   },
                   {
@@ -1446,6 +1497,21 @@
       "Type": "String",
       "AllowedPattern": "arn:aws:secretsmanager:.*"
     },
+    "EnableHyundaiSample": {
+      "Type": "String",
+      "AllowedValues": [
+        "false",
+        "true"
+      ],
+      "Default": "false",
+      "Description": "Inject HYUNDAI_SAMPLE_TOKEN and HYUNDAI_SAMPLE_CAR_ID from AppSecretArn into the API."
+    },
+    "PublicVehiclePointerSha256": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(|[a-f0-9]{64})",
+      "Description": "Verified public vehicle collection pointer digest. The pgvector collection must already exist."
+    },
     "KakaoSecretArn": {
       "Type": "String",
       "Default": "",
@@ -1489,6 +1555,26 @@
           "Fn::Equals": [
             {
               "Ref": "KakaoSecretArn"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "HasHyundaiSample": {
+      "Fn::Equals": [
+        {
+          "Ref": "EnableHyundaiSample"
+        },
+        "true"
+      ]
+    },
+    "HasPublicVehicle": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "PublicVehiclePointerSha256"
             },
             ""
           ]

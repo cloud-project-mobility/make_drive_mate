@@ -176,7 +176,22 @@ export async function queryAssistant(
     vehicle_identity?: ConsultationVehicleIdentity;
   },
 ): Promise<AssistantResult> {
-  const result = await requestWithValuation(client, '/assistant/query', body);
+  let result: unknown;
+  try {
+    result = await requestWithValuation(client, '/assistant/query', body);
+  } catch (error) {
+    if (
+      !(error instanceof BackendError) ||
+      error.status !== 422 ||
+      error.code !== 'invalid_request' ||
+      !body.vehicle_identity
+    )
+      throw error;
+    // A validation rejection precedes generation. Preserve the question, account context,
+    // and every valuation constraint when talking to releases without vehicle retrieval.
+    const { vehicle_identity: _identity, ...legacy } = body;
+    result = await requestWithValuation(client, '/assistant/query', legacy);
+  }
   if (!isAssistantResult(result))
     throw new BackendError('AI 답변을 근거와 대조하지 못했어요.', 502, 'invalid_response');
   return result;

@@ -2,6 +2,14 @@
 
 [12월 1일 Android UI 및 ECS API 호환성 변경·검증 기록](docs/android-2026-12-01.md)
 
+## Android 앱 화면
+
+내부 배포용 APK 1.0.2를 Android 에뮬레이터에서 실행해 촬영했습니다. 홈의 아반떼는 **예시 차량**입니다. 이미지를 누르면 크게 볼 수 있습니다.
+
+| 로그인 | 회원가입 | 홈 |
+|:---:|:---:|:---:|
+| [<img src="docs/evidence/android-1.0.2/login.png" alt="이메일과 비밀번호를 입력하는 로그인 화면" width="208">](docs/evidence/android-1.0.2/login.png) | [<img src="docs/evidence/android-1.0.2/signup.png" alt="새 계정을 만드는 회원가입 화면" width="208">](docs/evidence/android-1.0.2/signup.png) | [<img src="docs/evidence/android-1.0.2/home.png" alt="예시 차량과 이동 계획, 유지비 비교, 차량 관리를 표시한 홈" width="208">](docs/evidence/android-1.0.2/home.png) |
+
 차량 정보를 등록하고 **현재 조건의 공매 참고 가격, 향후 보유 시나리오, 판단 근거**를 함께 확인하는 차량 관리·분석 프로젝트입니다. 차량 가격은 ML이 계산하고, GPT는 차량·정비·이동 계획에 관한 일반 상담과 근거 설명을 담당합니다. 프로젝트 문서 검색은 별도의 허용 계정 기능입니다.
 
 **현재 기본 백엔드는 Spring Boot입니다.** Python은 데이터 수집·전처리·학습·추론·문서 검색 작업을 담당합니다. `backend/app/`에 남아 있는 FastAPI 코드는 이전 구현이며 기본 실행 서버가 아닙니다.

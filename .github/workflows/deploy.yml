@@ -131,6 +131,7 @@ jobs:
           SOURCE_REVISION: ${{ steps.verified.outputs.revision }}
           DRIVEMATE_HYUNDAI_SAMPLE_ENABLED: ${{ vars.DRIVEMATE_HYUNDAI_SAMPLE_ENABLED }}
           HYUNDAI_SAMPLE_SECRET_ARN: ${{ vars.HYUNDAI_SAMPLE_SECRET_ARN }}
+          GOOGLE_CALENDAR_SECRET_ARN: ${{ vars.GOOGLE_CALENDAR_SECRET_ARN }}
         run: python infra/aws/deploy_ecs.py deploy --image-file release-artifacts/image.json --revision "$SOURCE_REVISION" --report release-artifacts/ecs-deployment.json
       - name: Publish the matched web revision after ECS validation
         if: steps.web.outputs.mode == 'static'

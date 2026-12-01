@@ -147,8 +147,14 @@ def hyundai_sample_configuration(enabled, secret_arn):
     return {"enabled": True, "secret_arn": secret_arn}
 
 
-def clone_task(task, image, family, hyundai_sample=None):
+GOOGLE_FIELDS = ("DRIVEMATE_GOOGLE_CLIENT_ID", "DRIVEMATE_GOOGLE_CLIENT_SECRET",
+                 "DRIVEMATE_GOOGLE_REDIRECT_URI", "DRIVEMATE_TOKEN_ENCRYPTION_KEY")
+
+
+def clone_task(task, image, family, hyundai_sample=None, google_secret_arn=""):
     image_value(image)
+    if google_secret_arn and not re.fullmatch(r"arn:aws:secretsmanager:[a-z]{2}(?:-[a-z]+)+-[0-9]:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]{1,512}", google_secret_arn):
+        raise ValueError("GOOGLE_CALENDAR_SECRET_ARN must be a full Secrets Manager ARN without a field suffix.")
     if task.get("family") != family or task.get("status") != "ACTIVE":
         raise ValueError("The active service task does not match the approved API family.")
     if task.get("networkMode") != "awsvpc" or "FARGATE" not in task.get("requiresCompatibilities", []):
@@ -161,6 +167,10 @@ def clone_task(task, image, family, hyundai_sample=None):
         if not container.get("essential", True) or not container.get("healthCheck"):
             raise ValueError("Both API containers need essential health checks before deployment.")
         container["image"] = image
+        if container["name"] == "api" and google_secret_arn:
+            container["environment"] = [item for item in container.get("environment", []) if item["name"] not in GOOGLE_FIELDS]
+            container["secrets"] = [item for item in container.get("secrets", []) if item["name"] not in GOOGLE_FIELDS]
+            container["secrets"].extend({"name": name, "valueFrom": f"{google_secret_arn}:{name}::"} for name in GOOGLE_FIELDS)
         if container["name"] == "api" and hyundai_sample is not None:
             names = {"HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID", "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED"}
             container["environment"] = [item for item in container.get("environment", []) if item["name"] not in names]
@@ -180,7 +190,7 @@ def wait_stable(ecs, cluster, service, expected):
         raise RuntimeError("The expected ECS task revision did not become healthy.")
 
 
-def deploy_service(ecs, cluster, service, family, image, revision, report_path, hyundai_sample=None):
+def deploy_service(ecs, cluster, service, family, image, revision, report_path, hyundai_sample=None, google_secret_arn=""):
     for value, label in ((cluster, "ECS cluster"), (service, "ECS service"), (family, "API task family")):
         name_value(value, label)
     image_value(image)
@@ -194,7 +204,7 @@ def deploy_service(ecs, cluster, service, family, image, revision, report_path, 
             or config.get("deploymentCircuitBreaker") != {"enable": True, "rollback": True}):
         raise ValueError("Require a stable single-task service, 0/100 rollout and circuit-breaker rollback.")
     task = ecs.describe_task_definition(taskDefinition=old_arn)["taskDefinition"]
-    registration = clone_task(task, image, family, hyundai_sample)
+    registration = clone_task(task, image, family, hyundai_sample, google_secret_arn)
     if registration == {name: task[name] for name in REGISTER_FIELDS if name in task}:
         result = {"status": "already_deployed", "source_revision": revision, "image": image,
                   "previous_task_definition": old_arn, "task_definition": old_arn}
@@ -269,7 +279,7 @@ def main():
             result = deploy_service(aws_client("ecs", os.environ.get("AWS_REGION", "")),
                                     os.environ.get("ECS_CLUSTER", ""), os.environ.get("ECS_SERVICE", ""),
                                     os.environ.get("ECS_API_TASK_FAMILY", ""), image["image"], args.revision, args.report,
-                                    hyundai_sample)
+                                    hyundai_sample, os.environ.get("GOOGLE_CALENDAR_SECRET_ARN", ""))
         print(json.dumps(result))
         return 0
     except (ValueError, RuntimeError) as error:

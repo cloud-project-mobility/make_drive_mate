@@ -100,6 +100,19 @@ class EcsTemplatesTests(unittest.TestCase):
             self.assertTrue(container["ReadonlyRootFilesystem"])
             self.assertEqual(container["LinuxParameters"]["Capabilities"]["Drop"], ["ALL"])
 
+    def test_hyundai_owner_and_sample_account_settings_are_scoped_to_api(self):
+        api, nginx = self.resources["ApiTask"]["Properties"]["ContainerDefinitions"]
+        env = {item["Name"]: item["Value"] for item in api["Environment"] if "Name" in item}
+        self.assertEqual(env["DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS"], {"Ref": "HyundaiSampleAccountIds"})
+        self.assertEqual(env["DRIVEMATE_HYUNDAI_OWNER_ENABLED"], {"Ref": "EnableHyundaiOwner"})
+        self.assertEqual(self.service["Parameters"]["EnableHyundaiOwner"]["Default"], "false")
+        self.assertEqual(self.service["Parameters"]["HyundaiSampleAccountIds"]["Default"], "")
+        owner = [item["Fn::If"][1] for item in api["Secrets"] if item.get("Fn::If", [None])[0] == "HasHyundaiOwner"]
+        fields = {"HYUNDAI_CLIENT_ID", "HYUNDAI_CLIENT_SECRET", "HYUNDAI_REDIRECT_URI", "HYUNDAI_TOKEN_ENCRYPTION_KEY"}
+        self.assertEqual({item["Name"] for item in owner}, fields)
+        self.assertTrue(all(item["ValueFrom"] == {"Fn::Sub": "${AppSecretArn}:" + item["Name"] + "::"} for item in owner))
+        self.assertNotIn("HYUNDAI", json.dumps(nginx))
+
     def test_cycle_is_separate_one_shot_with_onbid_only(self):
         cycle = self.resources["CycleTask"]["Properties"]
         self.assertEqual(cycle["TaskRoleArn"], {"Fn::GetAtt": ["CycleTaskRole", "Arn"]})

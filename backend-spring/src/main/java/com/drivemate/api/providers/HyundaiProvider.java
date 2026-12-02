@@ -14,12 +14,20 @@ import org.springframework.stereotype.Service;
 public class HyundaiProvider {
     private final ProviderSettings settings;
     private final ObjectMapper mapper;
-    public HyundaiProvider(ProviderSettings settings, ObjectMapper mapper) { this.settings = settings; this.mapper = mapper; }
+    private final HyundaiOwnerClient owner;
+    public HyundaiProvider(ProviderSettings settings, ObjectMapper mapper) { this(settings, mapper, null); }
+    @org.springframework.beans.factory.annotation.Autowired
+    public HyundaiProvider(ProviderSettings settings, ObjectMapper mapper, HyundaiOwnerClient owner) {
+        this.settings = settings;
+        this.mapper = mapper;
+        this.owner = owner;
+    }
     public Map<String, Object> status() {
-        return map("mode", settings.mode(), "configured", false, "connected", false, "live_verified", false,
+        boolean configured = owner != null && owner.configured();
+        return map("mode", configured ? "live" : settings.mode(), "configured", configured, "connected", false, "live_verified", false,
             "auth_type", "oauth_vehicle_consent", "requires_user_consent", true,
-            "reason", settings.mode().equals("live") ? "implementation_pending" : settings.mode(),
-            "notice", "현대 실차 연결은 아직 제공하지 않습니다. 개발 차량 활성화, 차량별 접근 동의와 개인정보 제3자 제공 동의 후 연동 구현·검증이 필요합니다.");
+            "reason", configured ? "owner_consent_required" : (settings.mode().equals("live") ? "hyundai_owner_unconfigured" : settings.mode()),
+            "notice", configured ? "내 차량 등록에서 현대 계정으로 로그인하고 가져올 차량을 선택하세요." : "실차 연결에는 현대 서비스 승인과 서버 OAuth 설정이 필요합니다.");
     }
     public static Map<String, Object> normalizeOdometer(JsonNode payload, Instant receivedAt) {
         try {

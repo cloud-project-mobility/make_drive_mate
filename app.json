@@ -2,7 +2,7 @@
   "expo": {
     "name": "DriveMate",
     "slug": "drivemate-fe-test",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.cloudprojectmobility.drivemate"
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 6,
       "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

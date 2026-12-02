@@ -132,26 +132,37 @@ def stable_revision(service, expected):
             and deployments[0].get("rolloutState") == "COMPLETED")
 
 
-def hyundai_sample_configuration(enabled, secret_arn):
+def hyundai_configuration(enabled, secret_arn, label):
     """Optional deployment override; values stay in Secrets Manager, never CI output."""
     if not enabled and not secret_arn:
         return None
     if enabled not in {"true", "false"}:
-        raise ValueError("Configure DRIVEMATE_HYUNDAI_SAMPLE_ENABLED as true or false.")
+        raise ValueError(f"Configure DRIVEMATE_HYUNDAI_{label}_ENABLED as true or false.")
     if enabled == "false":
         if secret_arn:
-            raise ValueError("Clear HYUNDAI_SAMPLE_SECRET_ARN when disabling Hyundai samples.")
+            raise ValueError(f"Clear HYUNDAI_{label}_SECRET_ARN when disabling this Hyundai integration.")
         return {"enabled": False}
     if not re.fullmatch(r"arn:aws:secretsmanager:[a-z]{2}(?:-[a-z]+)+-[0-9]:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]{1,512}", secret_arn):
-        raise ValueError("Configure HYUNDAI_SAMPLE_SECRET_ARN as the full JSON secret ARN, without a JSON key suffix.")
+        raise ValueError(f"Configure HYUNDAI_{label}_SECRET_ARN as a full JSON secret ARN, without a field suffix.")
     return {"enabled": True, "secret_arn": secret_arn}
+
+
+def hyundai_sample_configuration(enabled, secret_arn, account_ids=""):
+    config = hyundai_configuration(enabled, secret_arn, "SAMPLE")
+    if account_ids:
+        ids = [item.strip().lower() for item in account_ids.split(",")]
+        if not config or not config["enabled"] or not all(re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", item) for item in ids):
+            raise ValueError("Sample account IDs must be DriveMate account UUIDs with sample import enabled.")
+        config["account_ids"] = ",".join(dict.fromkeys(ids))
+    return config
 
 
 GOOGLE_FIELDS = ("DRIVEMATE_GOOGLE_CLIENT_ID", "DRIVEMATE_GOOGLE_CLIENT_SECRET",
                  "DRIVEMATE_GOOGLE_REDIRECT_URI", "DRIVEMATE_TOKEN_ENCRYPTION_KEY")
 
 
-def clone_task(task, image, family, hyundai_sample=None, google_secret_arn=""):
+def clone_task(task, image, family, hyundai_sample=None, google_secret_arn="", hyundai_owner=None):
     image_value(image)
     if google_secret_arn and not re.fullmatch(r"arn:aws:secretsmanager:[a-z]{2}(?:-[a-z]+)+-[0-9]:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]{1,512}", google_secret_arn):
         raise ValueError("GOOGLE_CALENDAR_SECRET_ARN must be a full Secrets Manager ARN without a field suffix.")
@@ -171,15 +182,25 @@ def clone_task(task, image, family, hyundai_sample=None, google_secret_arn=""):
             container["environment"] = [item for item in container.get("environment", []) if item["name"] not in GOOGLE_FIELDS]
             container["secrets"] = [item for item in container.get("secrets", []) if item["name"] not in GOOGLE_FIELDS]
             container["secrets"].extend({"name": name, "valueFrom": f"{google_secret_arn}:{name}::"} for name in GOOGLE_FIELDS)
-        if container["name"] == "api" and hyundai_sample is not None:
-            names = {"HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID", "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED"}
+        for label, config, fields in (
+                ("SAMPLE", hyundai_sample, ("HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID")),
+                ("OWNER", hyundai_owner, ("HYUNDAI_CLIENT_ID", "HYUNDAI_CLIENT_SECRET", "HYUNDAI_REDIRECT_URI",
+                                         "HYUNDAI_TOKEN_ENCRYPTION_KEY"))):
+            if container["name"] != "api" or config is None:
+                continue
+            toggle = f"DRIVEMATE_HYUNDAI_{label}_ENABLED"
+            names = {*fields, toggle}
+            if label == "SAMPLE":
+                names.add("DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS")
             container["environment"] = [item for item in container.get("environment", []) if item["name"] not in names]
             container["secrets"] = [item for item in container.get("secrets", []) if item["name"] not in names]
-            container["environment"].append({"name": "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED",
-                                             "value": "true" if hyundai_sample["enabled"] else "false"})
-            if hyundai_sample["enabled"]:
-                for name in ("HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID"):
-                    container["secrets"].append({"name": name, "valueFrom": hyundai_sample["secret_arn"] + ":" + name + "::"})
+            container["environment"].append({"name": toggle, "value": "true" if config["enabled"] else "false"})
+            if config["enabled"]:
+                if label == "SAMPLE" and config.get("account_ids"):
+                    container["environment"].append({"name": "DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS",
+                                                     "value": config["account_ids"]})
+                for name in fields:
+                    container["secrets"].append({"name": name, "valueFrom": config["secret_arn"] + ":" + name + "::"})
     return result
 
 
@@ -190,7 +211,7 @@ def wait_stable(ecs, cluster, service, expected):
         raise RuntimeError("The expected ECS task revision did not become healthy.")
 
 
-def deploy_service(ecs, cluster, service, family, image, revision, report_path, hyundai_sample=None, google_secret_arn=""):
+def deploy_service(ecs, cluster, service, family, image, revision, report_path, hyundai_sample=None, google_secret_arn="", hyundai_owner=None):
     for value, label in ((cluster, "ECS cluster"), (service, "ECS service"), (family, "API task family")):
         name_value(value, label)
     image_value(image)
@@ -204,7 +225,7 @@ def deploy_service(ecs, cluster, service, family, image, revision, report_path, 
             or config.get("deploymentCircuitBreaker") != {"enable": True, "rollback": True}):
         raise ValueError("Require a stable single-task service, 0/100 rollout and circuit-breaker rollback.")
     task = ecs.describe_task_definition(taskDefinition=old_arn)["taskDefinition"]
-    registration = clone_task(task, image, family, hyundai_sample, google_secret_arn)
+    registration = clone_task(task, image, family, hyundai_sample, google_secret_arn, hyundai_owner)
     if registration == {name: task[name] for name in REGISTER_FIELDS if name in task}:
         result = {"status": "already_deployed", "source_revision": revision, "image": image,
                   "previous_task_definition": old_arn, "task_definition": old_arn}
@@ -272,14 +293,17 @@ def main():
         else:
             hyundai_sample = hyundai_sample_configuration(
                 os.environ.get("DRIVEMATE_HYUNDAI_SAMPLE_ENABLED", ""),
-                os.environ.get("HYUNDAI_SAMPLE_SECRET_ARN", ""))
+                os.environ.get("HYUNDAI_SAMPLE_SECRET_ARN", ""),
+                os.environ.get("DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS", ""))
+            hyundai_owner = hyundai_configuration(os.environ.get("DRIVEMATE_HYUNDAI_OWNER_ENABLED", ""),
+                                                  os.environ.get("HYUNDAI_OWNER_SECRET_ARN", ""), "OWNER")
             image = json.loads(Path(args.image_file).read_text(encoding="utf-8"))
             if image.get("source_revision") != args.revision:
                 raise ValueError("Image source identity mismatch.")
             result = deploy_service(aws_client("ecs", os.environ.get("AWS_REGION", "")),
                                     os.environ.get("ECS_CLUSTER", ""), os.environ.get("ECS_SERVICE", ""),
                                     os.environ.get("ECS_API_TASK_FAMILY", ""), image["image"], args.revision, args.report,
-                                    hyundai_sample, os.environ.get("GOOGLE_CALENDAR_SECRET_ARN", ""))
+                                    hyundai_sample, os.environ.get("GOOGLE_CALENDAR_SECRET_ARN", ""), hyundai_owner)
         print(json.dumps(result))
         return 0
     except (ValueError, RuntimeError) as error:

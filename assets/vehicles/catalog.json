@@ -196,5 +196,41 @@
     "representative": true,
     "note": "출처가 2016 아반떼 AD 1.6 GDi로 명시한 2025년 촬영 원본 사진입니다. 변경 없이 사용했으며 배경을 제거하지 않았습니다. 2016년형 가솔린 차종 참고 이미지로, Mock 차량의 실제 사진이나 실제 소유 차량임을 뜻하지 않습니다. 2023 CN7 이미지와 구분합니다.",
     "imageObjectKey": "data/vehicle-catalog/avante-ad-2016.jpg"
+  },
+  {
+    "id": "ioniq5-ne-2021",
+    "manufacturer": "현대",
+    "model": "아이오닉 5",
+    "generation": "NE 국내 출시형",
+    "yearFrom": 2021,
+    "yearTo": 2021,
+    "powertrains": [
+      "EV"
+    ],
+    "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_%28front%29.jpg",
+    "imageAuthor": "crash71100",
+    "imageLicense": "CC0 1.0",
+    "imageLicenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "representative": true,
+    "note": "2021년 7월 촬영. 원본의 개별 차량 연식·시장·트림은 미표기.",
+    "imageObjectKey": "data/vehicle-catalog/ioniq5-ne-2021.jpg"
+  },
+  {
+    "id": "ioniq6-ce-2022",
+    "manufacturer": "현대",
+    "model": "아이오닉 6",
+    "generation": "CE 국내 출시형",
+    "yearFrom": 2022,
+    "yearTo": 2022,
+    "powertrains": [
+      "EV"
+    ],
+    "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:2023_Hyundai_ioniq_6.jpg",
+    "imageAuthor": "Calreyn88",
+    "imageLicense": "CC0 1.0",
+    "imageLicenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "representative": true,
+    "note": "영국에서 촬영한 2023 아이오닉 6. 국내 롱레인지 2WD와 외관·세부 트림이 다를 수 있음.",
+    "imageObjectKey": "data/vehicle-catalog/ioniq6-ce-2022.jpg"
   }
 ]

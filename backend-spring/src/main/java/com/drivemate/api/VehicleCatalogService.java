@@ -61,6 +61,41 @@ public class VehicleCatalogService implements ApplicationRunner {
             throw new IllegalStateException("Vehicle catalog or its packaged images are missing or invalid.", exception);
         }
         for (VehicleCatalogEntry entry : entries) upsert(entry);
+        seedLaunchSpecs(ids);
+    }
+
+    private void seedLaunchSpecs(Set<String> catalogIds) {
+        try (var specFile = new ClassPathResource("vehicle-catalog/hyundai-launch-specs.json").getInputStream();
+             var vectorFile = new ClassPathResource("vehicle-catalog/launch-vectors.json").getInputStream()) {
+            var vectors = json.readTree(vectorFile);
+            for (var spec : json.readTree(specFile)) {
+                String id = spec.path("id").asText();
+                var evidence = vectors.path("vehicles").path(id);
+                if (!catalogIds.contains(id) || !evidence.isObject()) invalidSeed();
+                for (String kind : List.of("dimensions", "power", "photo"))
+                    if (!evidence.path(kind).isArray() || evidence.path(kind).size() != vectors.path("dimensions").asInt()) invalidSeed();
+                var record = json.createObjectNode();
+                record.set("spec", spec);
+                record.set("evidence", evidence);
+                record.set("model", vectors.path("model"));
+                record.set("dimensions", vectors.path("dimensions"));
+                String body = json.writeValueAsString(record);
+                String hash = Store.digest(body);
+                jdbc.update("INSERT INTO vehicle_launch_specs (catalog_id,content_hash,spec_body) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+                        id, hash, body);
+                jdbc.update("UPDATE vehicle_launch_specs SET content_hash=?, spec_body=? WHERE catalog_id=? AND content_hash<>?",
+                        hash, body, id, hash);
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot read packaged vehicle launch specifications", error);
+        }
+    }
+
+    public JsonNode launchSpec(String id) {
+        var rows = jdbc.queryForList("SELECT spec_body FROM vehicle_launch_specs WHERE catalog_id=?", String.class, id);
+        if (rows.isEmpty()) throw notFound();
+        try { return json.readTree(rows.get(0)); }
+        catch (IOException error) { throw new IllegalStateException("Invalid catalog specification", error); }
     }
 
     public Map<String, Object> list(String query, String manufacturer, int limit) {

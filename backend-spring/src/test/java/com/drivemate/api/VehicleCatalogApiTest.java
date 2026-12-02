@@ -38,6 +38,17 @@ class VehicleCatalogApiTest {
         return (String) store.register(UUID.randomUUID() + "@example.test", "catalog-test-password-2026").get("access_token");
     }
 
+    @Test void reseedingPreservesLaunchSpecificationsAndTheirPhotoVectors() throws Exception {
+        var hashes = jdbc.queryForList("SELECT content_hash FROM vehicle_launch_specs ORDER BY catalog_id", String.class);
+        assertThat(hashes).hasSize(2);
+        catalog.seed();
+        assertThat(jdbc.queryForList("SELECT content_hash FROM vehicle_launch_specs ORDER BY catalog_id", String.class)).isEqualTo(hashes);
+        http.perform(get("/api/v1/vehicle-catalog/ioniq5-ne-2021/specs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.spec.length").value(4635)).andExpect(jsonPath("$.spec.year").value(2021))
+                .andExpect(jsonPath("$.dimensions").value(512)).andExpect(jsonPath("$.evidence.photo.length()").value(512));
+        http.perform(get("/api/v1/vehicle-catalog/ioniq5-ne/specs")).andExpect(status().isNotFound());
+    }
+
     private VehicleCatalogEntry firstEntry() {
         String id = jdbc.queryForObject("SELECT id FROM vehicle_catalog ORDER BY id LIMIT 1", String.class);
         return catalog.find(id);

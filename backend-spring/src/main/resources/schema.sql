@@ -79,6 +79,11 @@ CREATE TABLE IF NOT EXISTS vehicle_catalog (
   note VARCHAR(1000) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS vehicle_catalog_manufacturer_idx ON vehicle_catalog(manufacturer);
+CREATE TABLE IF NOT EXISTS vehicle_launch_specs (
+  catalog_id VARCHAR(80) PRIMARY KEY REFERENCES vehicle_catalog(id),
+  content_hash VARCHAR(64) NOT NULL,
+  spec_body TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS registered_vehicles (
   user_id VARCHAR(36) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

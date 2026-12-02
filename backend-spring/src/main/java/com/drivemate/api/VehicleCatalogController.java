@@ -27,6 +27,9 @@ public class VehicleCatalogController {
     @GetMapping("/{id}")
     public VehicleCatalogEntry find(@PathVariable String id) { return catalog.find(id); }
 
+    @GetMapping("/{id}/specs")
+    public com.fasterxml.jackson.databind.JsonNode specs(@PathVariable String id) { return catalog.launchSpec(id); }
+
     @GetMapping("/{id}/image")
     public ResponseEntity<Resource> image(@PathVariable String id) {
         VehicleCatalogEntry entry = catalog.find(id);

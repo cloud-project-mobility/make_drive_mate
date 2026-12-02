@@ -153,6 +153,7 @@ function AppShell() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="emergency" />
+        <Stack.Screen name="vehicle-specs" />
         <Stack.Screen name="(tabs)" />
         <Stack.Protected guard={!canOpenGarage}>
           <Stack.Screen name="welcome" />

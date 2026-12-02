@@ -10,6 +10,8 @@ const artwork = {
   EV: require('../../assets/vehicles/ev.png'),
 };
 const photos: Record<string, ImageSourcePropType> = {
+  'ioniq5-ne-2021': require('../../assets/vehicles/ioniq5-ne-2021.jpg'),
+  'ioniq6-ce-2022': require('../../assets/vehicles/ioniq6-ce-2022.jpg'),
   'avante-ad-2016': require('../../assets/vehicles/avante-ad-2016.jpg'),
   'avante-cn7-pe': require('../../assets/vehicles/cutouts/avante-cn7-pe.png'),
   'k5-dl3-pe': require('../../assets/vehicles/cutouts/k5-dl3-pe.png'),

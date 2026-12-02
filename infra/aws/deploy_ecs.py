@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import sys
 import tempfile
 import zipfile
@@ -206,9 +207,20 @@ def clone_task(task, image, family, hyundai_sample=None, google_secret_arn="", h
 
 def wait_stable(ecs, cluster, service, expected):
     ecs.get_waiter("services_stable").wait(cluster=cluster, services=[service], WaiterConfig=WAITER_CONFIG)
-    # A circuit-breaker rollback can make the waiter succeed on the OLD revision.
-    if not stable_revision(service_state(ecs, cluster, service), expected):
-        raise RuntimeError("The expected ECS task revision did not become healthy.")
+    # The AWS waiter checks running counts, which can settle before rolloutState.
+    # A rollback to a different revision must still fail immediately.
+    for attempt in range(WAITER_CONFIG["MaxAttempts"]):
+        current = service_state(ecs, cluster, service)
+        if stable_revision(current, expected):
+            return
+        if current.get("taskDefinition") != expected or not any(
+            d.get("taskDefinition") == expected and d.get("rolloutState") == "IN_PROGRESS"
+            for d in current.get("deployments", [])
+        ):
+            break
+        if attempt + 1 < WAITER_CONFIG["MaxAttempts"]:
+            time.sleep(WAITER_CONFIG["Delay"])
+    raise RuntimeError("The expected ECS task revision did not become healthy.")
 
 
 def deploy_service(ecs, cluster, service, family, image, revision, report_path, hyundai_sample=None, google_secret_arn="", hyundai_owner=None):

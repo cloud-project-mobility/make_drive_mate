@@ -1,5 +1,26 @@
 # DriveMate
 
+## 현대차 출시 제원과 대표 사진
+
+[차량 제원 검색](https://d3p5p0ti3es5d7.cloudfront.net/vehicle-specs)에서 `2021 아이오닉 5 전장` 또는 `2022 아이오닉 6 배터리 용량`을 입력합니다. 차량 등록의 **내 차종 찾기**와 **AI 상담**에서도 검색할 수 있습니다. 상담에서 제원을 물으면 원문 수치와 링크를 바로 보여줍니다. 차량 이름·연식·트림 조건에 맞는 자료가 없으면 미확인으로 표시합니다.
+
+| 국내 출시 기준 | 차체 전장 × 전폭 × 전고 | 축간거리 | 배터리 · 최고출력 | 제원과 사진 출처 |
+| --- | --- | --- | --- | --- |
+| 현대 아이오닉 5 · 2021년 4월 · 58 kWh, 세부 트림 미표기 | 4,635 × 1,890 × 1,605 mm | 3,000 mm | 58 kWh · 125 kW | [현대 국내 출시 제원](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2021-ioniq5) · [crash71100의 2021년 촬영 사진, CC0](https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_\(front\).jpg) |
+| 현대 아이오닉 6 · 2022년 9월 · 롱레인지 2WD, 18인치 | 4,855 × 1,880 × 1,495 mm | 2,950 mm | 77.4 kWh · 168 kW | [현대 국내 출시 제원](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2022-ioniq6) · [Calreyn88의 영국 촬영 2023 아이오닉 6, CC0](https://commons.wikimedia.org/wiki/File:2023_Hyundai_ioniq_6.jpg) |
+
+아이오닉 5 사진은 개별 차량의 시장과 트림이 확인되지 않았습니다. 아이오닉 6은 현대 페이지의 출시 제목(2022.09)을 기준으로 매핑했습니다. 같은 페이지 제원표 캡션에는 2021.12가 적혀 있습니다. 국내 출시 제원과 대표 사진의 촬영 연도·트림을 각각 저장합니다. 원본 다운로드 주소와 SHA-256, 촬영자, CC0 1.0 링크를 보관하고 앱에는 긴 변 960픽셀 이하의 JPEG를 제공합니다.
+
+**검색 인덱스.** 두 차량의 차체 제원·전동계 제원·대표 사진을 각각 인코딩했습니다. 검색 대상은 텍스트 4개와 이미지 2개로 **512차원 벡터 6개**입니다. 크기·전동계·외관을 나타내는 검색 문구 3개를 같은 공간에 미리 인코딩했습니다. 차종·연식·단위·지원 트림을 먼저 확인하고, 지원하는 검색 주제에서 코사인 유사도로 결과를 정렬합니다. 숫자는 구조화된 원문 값에서 읽습니다. 카탈로그는 사진까지 인코딩하는 CLIP ViT-B/32 양자화 ONNX를 사용합니다. 기존 취급설명서 RAG는 `text-embedding-3-small` 1,536차원을 사용합니다. [모델 고정 리비전](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) · [제원 데이터](assets/vehicles/hyundai-launch-specs.json) · [벡터와 이미지 해시](assets/vehicles/launch-vectors.json)
+
+**적재와 재현.** 두 번 인코딩한 벡터 인덱스의 SHA-256은 `626323da3042aee750dc044bcfb48e6424d012adccf33b65200555eed8ece9f6`으로 같았습니다. Spring은 기존 카탈로그 ID를 외래 키로 사용해 `vehicle_launch_specs`에 제원·벡터를 저장합니다. 콘텐츠 해시가 바뀐 행만 갱신합니다. 재시딩 후 행 수 2개와 두 해시가 유지되는지 검사합니다. 앱 검색은 같은 버전의 인덱스를 번들에서 읽으며 키 입력 시 외부 API 호출이 없습니다. 개별 DB 레코드는 `GET /api/v1/vehicle-catalog/{id}/specs`에서 확인할 수 있습니다. [적재 코드](scripts/index-hyundai-launch-specs.py)
+
+재생성에는 Python 3.11 이상, ONNX Runtime 1.32.0, Pillow 13.0.0, tokenizers 0.23.3, NumPy 2.5.5를 사용했습니다. 모델 리비전의 `onnx/vision_model_quantized.onnx`, `onnx/text_model_quantized.onnx`, `tokenizer.json`, `preprocessor_config.json`을 한 폴더에 두고 실행합니다.
+
+```sh
+python scripts/index-hyundai-launch-specs.py --model-dir /tmp/drivemate-clip --photo-cache /tmp/drivemate-photos
+```
+
 ## 12월 3일 길안내와 주행 기록
 
 홈에서 **길안내**를 누르고 목적지를 선택하면 현재 기기 위치에서 바로 출발할 수 있습니다. 출발지를 직접 지정할 수도 있습니다. 등록한 차량으로 주행한 뒤 **저장**을 선택하면 주행 기록과 누적거리에 반영합니다. 버리기를 선택하면 기록을 남기지 않습니다. **이동 계획**의 주간 계획표는 Google 캘린더의 읽기 권한으로 해당 주 일정을 조회하고 직접 만든 계획도 날짜별로 표시합니다. 바로 길안내를 시작하거나 마쳐도 일정을 생성하지 않습니다.

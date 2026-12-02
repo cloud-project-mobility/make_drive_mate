@@ -490,6 +490,30 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   );
 });
 
+test('Hyundai launch facts link to the domestic specification and credited photograph in search and chat', async ({
+  page,
+}) => {
+  await page.goto('/vehicle-specs');
+  const input = page.getByRole('textbox', { name: '차종·연식·제원 검색' });
+  await input.fill('2021 아이오닉 5 전장');
+  await expect(page.getByText(/전장 4,635 mm/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /사진 원본 · crash71100/ })).toHaveAttribute('href', /^https:\/\/upload\.wikimedia\.org\//);
+  await input.fill('2022 IONIQ 6 배터리 용량');
+  await expect(page.getByText('배터리 77.4 kWh · 최고출력 168 kW')).toBeVisible();
+  await expect(page.getByText(/영국에서 촬영한 2023/)).toBeVisible();
+  await input.fill('2023 아이오닉 6 전장');
+  await expect(page.getByText(/이 조건으로 확인한 출시 제원이 없어요/)).toBeVisible();
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
+  await page.getByRole('textbox', { name: 'AI 상담 질문' }).fill('2022 아이오닉 6 배터리 용량은?');
+  await page.getByRole('button', { name: 'AI에게 보내기' }).click();
+  await expect(page.getByText('배터리 77.4 kWh · 최고출력 168 kW')).toBeVisible();
+  await expect(page.getByRole('link', { name: /현대자동차 국내 제원 원문/ })).toHaveAttribute('href',
+    'https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2022-ioniq6');
+});
+
 test('direct directions show emergency GPS and only save a drive after confirmation', async ({
   page,
   context,

@@ -230,6 +230,15 @@ class EcsDeployTests(unittest.TestCase):
                     client.register_task_definition.assert_not_called()
                     client.update_service.assert_not_called()
 
+    def test_counts_settle_before_ecs_marks_the_rollout_complete(self):
+        client = self.client()
+        starting = service(NEW)
+        starting["deployments"][0]["rolloutState"] = "IN_PROGRESS"
+        client.describe_services.side_effect = [{"services": [starting]}, {"services": [service(NEW)]}]
+        with unittest.mock.patch.object(deploy.time, "sleep") as delay:
+            deploy.wait_stable(client, "drivemate", "api", NEW)
+        delay.assert_called_once()
+
     def test_circuit_breaker_returning_old_revision_is_not_success(self):
         client = self.client()
         with tempfile.TemporaryDirectory() as directory:

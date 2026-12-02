@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
+import { searchLaunchSpecs } from '../domain/launchSpecs';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import type { VehicleCatalogEntry } from '../domain/vehicleCatalog';
 import { useVehicleCatalog } from '../state/VehicleCatalogProvider';
 import { VehicleArt } from './VehicleArt';
-import { C, Card, Field, Notice, shared } from './ui';
+import { Button, C, Card, Field, Notice, shared } from './ui';
 
 export function VehicleCatalogPicker({ selectedId, disabled, onSelect }: {
   selectedId?: string;
@@ -12,8 +14,9 @@ export function VehicleCatalogPicker({ selectedId, disabled, onSelect }: {
 }) {
   const { entries, source, loading, error } = useVehicleCatalog();
   const [query, setQuery] = useState('');
+  const matched = new Set(query.trim() ? searchLaunchSpecs(query).map((hit) => hit.row.id) : []);
   const filtered = entries.filter((entry) =>
-    `${entry.manufacturer} ${entry.model} ${entry.generation}`.toLowerCase().includes(query.trim().toLowerCase()),
+    matched.has(entry.id) || `${entry.manufacturer} ${entry.model} ${entry.generation}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
     <Card style={{ gap: 14 }}>
@@ -41,6 +44,7 @@ export function VehicleCatalogPicker({ selectedId, disabled, onSelect }: {
         ))}
       </ScrollView>
       {!filtered.length && <Text style={shared.muted}>등록된 차종이 없어요. 아래에서 직접 입력할 수 있어요.</Text>}
+      <Button title="국내 출시 제원과 사진 보기" variant="ghost" onPress={() => router.push({ pathname: '/vehicle-specs', params: { q: query } })} />
       <View><Text style={shared.muted}>차량등록증의 연식과 세대를 확인해 주세요. 사진은 외관 참고용이에요.</Text></View>
     </Card>
   );

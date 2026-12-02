@@ -1,4 +1,11 @@
 import { HoldingComparison } from '../components/HoldingComparison';
+import LaunchSpecCard from '../components/LaunchSpecCard';
+import {
+  isSpecQuestion,
+  searchLaunchSpecs,
+  specSummary,
+  type SpecHit,
+} from '../domain/launchSpecs';
 import {
   ManualHoldingComparison,
   useEnteredHoldingInputs,
@@ -238,7 +245,8 @@ function VehicleReferences({ rag }: { rag: VehicleRagResult }) {
   );
 }
 
-type Message = { question: string; result: AssistantResult };
+type Message =
+  { question: string; result: AssistantResult } | { question: string; hits: SpecHit[] };
 function ConversationAnswer({ result }: { result: AssistantResult }) {
   const [details, setDetails] = useState(false);
   const extension = result.facts.find((fact) => fact.id === 'holding_extension');
@@ -417,16 +425,36 @@ function Consultation({
     setError('');
     const input = confirmed?.input;
     if (!messages.length) onFirstQuestion(value);
-    const revision = input ? valuation.reserve() : null;
     const latest = () => current === sequence.current && isCurrentClient(client);
     try {
+      if (isSpecQuestion(value)) {
+        const hits = searchLaunchSpecs(value, consultationVehicleIdentity(vehicle, input));
+        setMessages((previous) => [...previous, { question: value, hits }]);
+        setQuestion('');
+        return;
+      }
+      const revision = input ? valuation.reserve() : null;
       const result = await queryAssistant(client, {
         question: value,
         ...(messages.length
           ? {
               history: messages.slice(-3).map((turn) => ({
                 question: turn.question,
-                answer: turn.result.answer,
+                answer:
+                  'result' in turn
+                    ? turn.result.answer
+                    : turn.hits
+                        .map(
+                          ({ row, topic }) =>
+                            row.year +
+                            ' ' +
+                            row.model +
+                            ' ' +
+                            row.trim +
+                            ' ' +
+                            specSummary(row, topic),
+                        )
+                        .join('\n') || '해당 조건의 출시 제원 미확인',
               })),
             }
           : {}),
@@ -574,7 +602,22 @@ function Consultation({
             <View style={s.userBubble}>
               <Text style={s.userText}>{message.question}</Text>
             </View>
-            <ConversationAnswer result={message.result} />
+            {'result' in message ? (
+              <ConversationAnswer result={message.result} />
+            ) : message.hits.length ? (
+              message.hits.map((hit) => <LaunchSpecCard key={hit.row.id} {...hit} />)
+            ) : (
+              <Card style={s.stack}>
+                <Text style={s.body}>
+                  해당 차종·연식·트림에 맞는 국내 출시 제원을 확인하지 못했어요.
+                </Text>
+                <Button
+                  title="제원 목록 보기"
+                  variant="ghost"
+                  onPress={() => router.push('/vehicle-specs')}
+                />
+              </Card>
+            )}
           </View>
         ))}
       </View>

@@ -1,0 +1,76 @@
+{
+  "observed_utc": "2026-12-02T09:58:25.3190274Z",
+  "result": "passed",
+  "source_commit": "db7c92b823901ef1ee896227578c25ee671455e3",
+  "apk_sha256": "fc67a0c46ba7cc420038bc5fd93e6f4e4f2ee97eb86ae378e82ef2b40c9a9083",
+  "apk_workflow_run": "46851237638",
+  "version": "1.1.0",
+  "version_code": 7,
+  "device": {
+    "avd": "Medium_Phone_API_37.0",
+    "read_only_avd": true,
+    "model": "sdk_gphone64_x86_64",
+    "android_api": 37,
+    "physical_device": false,
+    "serial": "emulator-5580",
+    "gpu": "host",
+    "kind": "Android emulator"
+  },
+  "fixture": {
+    "vehicle": "built-in local demo Avante",
+    "account": "none",
+    "gps": "public synthetic coordinates near Seoul City Hall",
+    "production_account_created": false,
+    "google_consent_opened": false,
+    "paid_model_requests": 0
+  },
+  "checks": [
+    {
+      "passed": true,
+      "name": "explicit_native_start_permissions",
+      "details": "Tapped Start; granted foreground precise location in Android prompt, Allow all the time in Android Settings, and notification permission in Android prompt."
+    },
+    {
+      "passed": true,
+      "name": "location_foreground_service_started",
+      "details": "LocationTaskService isForeground=true, location foreground-service type, observed after explicit Start."
+    },
+    {
+      "passed": true,
+      "name": "recording_notification_visible",
+      "details": "Real Android notification shade showed DriveMate 주행 기록 중 and background-recording explanation."
+    },
+    {
+      "passed": true,
+      "name": "background_gps_accumulation",
+      "details": "Sent HOME, injected four public synthetic GPS points five seconds apart, returned to app; displayed distance increased from 0.00 km to 0.18 km and recording continued."
+    },
+    {
+      "passed": true,
+      "name": "explicit_finish_save",
+      "details": "Confirmed finish once through the app dialog; saved-trip UI shown and foreground service became inactive."
+    },
+    {
+      "passed": true,
+      "name": "single_durable_trip_after_restart",
+      "details": "Force-stopped and relaunched only the test app. Exactly one 자유 주행 row and one 0.18 km row remained; displayed vehicle odometer changed from 48,250 km to 48,250.2 km (UI rounding)."
+    },
+    {
+      "passed": true,
+      "name": "no_gps_restart_after_finish",
+      "details": "After relaunch, active location-provider registration for the app was absent and LocationTaskService/foreground-service entries were absent."
+    }
+  ],
+  "screenshots": [
+    "native-background-return.png",
+    "native-recording-notification.png",
+    "native-saved-trip.png",
+    "native-reopened-mileage.png"
+  ],
+  "limitations": [
+    "Synthetic emulator test, not actual road driving or physical GPS accuracy.",
+    "HOME simulated an app handoff; actual Kakao Maps navigation was not invoked.",
+    "Physical Android/iOS, manufacturer battery restrictions, screen-lock endurance, force-kill recovery during active recording, and cancel UI were not tested in this run."
+  ],
+  "raw_artifacts": "private/native-emulator (ignored workspace directory)"
+}

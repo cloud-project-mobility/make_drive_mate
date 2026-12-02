@@ -70,7 +70,7 @@ export default function HomeScreen() {
           <Button title="내 차 등록" icon="plus" onPress={() => router.push('/vehicle')} />
           {session && (
             <Button
-              title="길안내"
+              title="길찾기"
               icon="navigation"
               variant="secondary"
               onPress={() => router.push({ pathname: '/route', params: { mode: 'direct' } })}
@@ -91,7 +91,7 @@ export default function HomeScreen() {
                   route: { pathname: '/(tabs)/trips', params: { view: 'plans' } },
                 },
                 {
-                  label: '길안내',
+                  label: '길찾기',
                   icon: 'navigation',
                   route: { pathname: '/route', params: { mode: 'direct' } },
                 },

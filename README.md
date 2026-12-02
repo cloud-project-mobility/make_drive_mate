@@ -6,7 +6,7 @@
 
 | 국내 내연기관 사양 | 제원 | 공식 문서 | 대표 사진 |
 | --- | --- | --- | --- |
-| 2016 아반떼 AD 1.6 GDi 가솔린 | 1,591 cc · 132 PS · 전장 4,570 mm | [2016 취급설명서](https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR) · [2015년 9월 출시 대표 제원](https://www.hyundai.com/kr/ko/brand/heritage/model/avante-history/2015-avante-ad) | [Avante2025 · 2016 AD 1.6 GDi, 2025년 촬영 · CC BY 4.0](https://commons.wikimedia.org/wiki/File:2016_Hyundai_Avante_AD_%28Elantra%29_1.6_GDi_%281%29.jpg) |
+| 2016 아반떼 AD 1.6 GDi 가솔린 | 1,591 cc · 132 PS · 전장 4,570 mm | [2016 취급설명서](https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR) · [2015년 9월 출시 대표 제원](https://www.hyundai.com/kr/ko/brand/heritage/model/avante-history/2015-avante-ad) | [EurovisionNim · 호주 2017 엘란트라 AD Elite · CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:2017_Hyundai_Elantra_%28AD%29_Elite_sedan_%282017-12-09%29_01.jpg) |
 | 2019 쏘나타 DN8 스마트스트림 가솔린 2.0 | 1,999 cc · 160 PS · 전장 4,900 mm | [2019 취급설명서](https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR) · [현대 국내 출시 제원](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2019-sonata-dn8) | [Kevauto · 미국 뉴욕 오토쇼 전시차, 2019년 촬영 · CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:2019_Hyundai_Sonata_%28DN8%29_front_in_bright_red%2C_NYIAS_2019.jpg) |
 
 아반떼는 국내 출시표의 대표 엔진 사양과 2016년 취급설명서의 차체 제원을 연결했습니다. 쏘나타의 뉴욕 전시 사진은 같은 세대 외관 참고용이며 앱에서 축소본으로 표시합니다. 전기차 제원에는 [2021 아이오닉 5 국내 자료](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2021-ioniq5)와 [crash71100의 CC0 사진](https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_%28front%29.jpg), [2022 아이오닉 6 국내 자료](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2022-ioniq6)와 [Calreyn88의 영국 2023년 CC0 사진](https://commons.wikimedia.org/wiki/File:2023_Hyundai_ioniq_6.jpg)을 사용했습니다. 아이오닉 6은 공식 페이지의 출시 제목인 2022년 9월을 따랐습니다.
@@ -14,13 +14,13 @@
 | 인덱스 | 자료와 벡터 | 검증 |
 | --- | --- | --- |
 | 차량 설명서 RAG | 공식 문서 5종의 검토된 본문 요약 10개 · `text-embedding-3-small` · 1,536차원 | 실제 임베딩 질의에서 아반떼 AD 가솔린의 오일량 질문은 [PDF 924쪽](https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924), 쏘나타 DN8의 전장·축거 질문은 [PDF 13쪽](https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13)을 반환했습니다. 2016 아반떼 경유로 바꾸면 가솔린 근거는 0건입니다. [검색 로그](docs/evidence/registered-vehicles/manual-retrieval.json) · [GPT 상담의 924쪽 인용 결과](docs/evidence/registered-vehicles/assistant-answer.json) |
-| 대표 제원·사진 | 4개 차종·연식 · 제원 텍스트 8개와 사진 4개 · CLIP ViT-B/32, 512차원 · 검색 주제 벡터 3개 별도 | 2회 생성한 인덱스 SHA-256 `485d69115b70ef6ca4fec2cf5dccb41d83744e312f3678663a1f2c36c1c4b435`. DB에 카탈로그 ID별로 적재하고 내용이 바뀐 행만 갱신합니다. [모델 리비전](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) · [제원·사진 출처 및 해시](assets/vehicles/hyundai-launch-specs.json) |
+| 대표 제원·사진 | 4개 차종·연식 · 제원 텍스트 8개와 사진 4개 · CLIP ViT-B/32, 512차원 · 검색 주제 벡터 3개 별도 | 2회 생성한 인덱스 SHA-256 `5bf5670deaa5c54d88e22fe5c966615f61f5678e45ef70dc7060010278b5b2b0`. DB에 카탈로그 ID별로 적재하고 내용이 바뀐 행만 갱신합니다. [모델 리비전](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) · [제원·사진 출처 및 해시](assets/vehicles/hyundai-launch-specs.json) |
 
 운영 컨테이너는 설정된 pgvector 컬렉션을 우선 사용합니다. 해당 설정이 비어 있으면 릴리스와 함께 검증한 공개 설명서 인덱스를 사용합니다. 두 경로 모두 적용 차종을 확인한 뒤 BM25와 코사인 순위를 결합합니다. 임베딩은 문서 적재 시 만들며, 차량 한 대를 추가할 때마다 같은 설명서를 다시 임베딩하지 않습니다. [차량 RAG](backend/scripts/vehicle_rag.py) · [컨테이너 설정](infra/containers/runtime.py) · [제원 생성 코드](scripts/index-hyundai-launch-specs.py) · [서울 DB 스키마 적용](infra/aws/SCHEMA-MIGRATIONS.md)
 
 ## 캘린더·길안내 GPS 실험
 
-**이동 계획 → 주간 이동 계획표 → 일정 장소로 길안내**에서 Google 일정의 장소가 도착지에 채워집니다. **홈 → 길안내**에서는 목적지를 직접 입력합니다. 두 경로 모두 현재 위치를 출발지로 받아 카카오 검색 후보에서 고른 도로 경로를 표시합니다. 주행을 마친 뒤 **기록 저장**을 선택하면 내 차 주행 기록에 반영됩니다. 캘린더를 읽는 동작이나 즉시 길안내는 이동 계획을 생성하지 않습니다. [Google Calendar Events](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) · [카카오 자동차 길찾기](https://developers.kakaomobility.com/docs/navi-api/directions/)
+**이동 계획 → 주간 이동 계획표 → 일정 장소로 길안내**에서 Google 일정의 장소가 도착지에 채워집니다. **홈 → 길찾기**에서는 목적지를 직접 입력합니다. 두 경로 모두 현재 위치를 출발지로 받아 카카오 검색 후보에서 고른 도로 경로를 표시합니다. 주행을 마친 뒤 **기록 저장**을 선택하면 내 차 주행 기록에 반영됩니다. 캘린더를 읽는 동작이나 즉시 길안내는 이동 계획을 생성하지 않습니다. [Google Calendar Events](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) · [카카오 자동차 길찾기](https://developers.kakaomobility.com/docs/navi-api/directions/)
 
 | 재현 입력 | 원본 도로 데이터 | 검증 범위 |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ python3 backend/scripts/vehicle_rag.py preview --manuals docs/vehicle-manuals.js
 
 ## 12월 3일 길안내와 주행 기록
 
-홈에서 **길안내**를 누르고 목적지를 선택하면 현재 기기 위치에서 바로 출발할 수 있습니다. 출발지를 직접 지정할 수도 있습니다. 등록한 차량으로 주행한 뒤 **저장**을 선택하면 주행 기록과 누적거리에 반영합니다. 버리기를 선택하면 기록을 남기지 않습니다. **이동 계획**의 주간 계획표는 Google 캘린더의 읽기 권한으로 해당 주 일정을 조회하고 직접 만든 계획도 날짜별로 표시합니다. 바로 길안내를 시작하거나 마쳐도 일정을 생성하지 않습니다.
+홈에서 **길찾기**를 누르면 DriveMate 지도와 목적지 검색이 열립니다. 출발지는 현재 기기 위치로 채워집니다. 목적지를 고르면 지도에 도로 경로와 예상 거리·시간이 표시됩니다. **이 경로로 안내 시작**을 누르면 현재 위치를 따라가고, 등록한 차량의 주행 기록을 시작합니다. 출발지를 직접 지정할 수도 있습니다. 등록한 차량으로 주행한 뒤 **저장**을 선택하면 주행 기록과 누적거리에 반영합니다. 버리기를 선택하면 기록을 남기지 않습니다. **이동 계획**의 주간 계획표는 Google 캘린더의 읽기 권한으로 해당 주 일정을 조회하고 직접 만든 계획도 날짜별로 표시합니다. 바로 길안내를 시작하거나 마쳐도 일정을 생성하지 않습니다.
 
 홈과 길안내 화면의 **긴급 도움**에서는 교통사고·의도치 않은 가속 대처 안내, 119·112 전화 연결, 현재 좌표와 측정 시각을 확인할 수 있습니다. 위치를 확인할 수 없을 때도 안내를 볼 수 있습니다. 위치 공유는 직접 선택하며 차량 설명서 검색에 좌표를 보내지 않습니다. [DriveMate 웹](https://d3p5p0ti3es5d7.cloudfront.net) · [긴급 도움](https://d3p5p0ti3es5d7.cloudfront.net/emergency)
 
@@ -394,7 +394,7 @@ docs/             설계·검증·데이터·팀 인수 문서
 
 ## 기존 기능의 제한과 출처
 
-Kakao·Google 연동 경계와 Kakao 웹 SDK 키·허용 도메인 설정은 준비했습니다. Kakao 장소·경로 서버 API는 앞선 운영 배포에서 검증했지만 실제 휴대전화의 지도·길안내와 Google 연동 검증은 미완료이며 현대 실차 연결은 미지원입니다. UI 03의 길안내는 외부 카카오맵 길안내·검색으로 연결하며 앱 내부 음성 내비게이션은 제공하지 않습니다. 계정 이메일 확인·비밀번호 복구, 백업 자동 병합은 제공하지 않습니다. 이전 Python 서버의 계정·토큰 자동 이전도 지원하지 않습니다. [외부 연동](backend-spring/PROVIDERS.md)과 [연동 범위](docs/INTEGRATION.md)를 참고하세요.
+Kakao·Google 연동 경계와 Kakao 웹 SDK 키·허용 도메인 설정은 준비했습니다. Kakao 장소·경로 서버 API는 앞선 운영 배포에서 검증했지만 실제 휴대전화의 지도·길안내와 Google 연동 검증은 미완료이며 현대 실차 연결은 미지원입니다. 저장한 이동 계획에서도 **앱에서 길안내 시작**을 누르면 DriveMate 지도에서 경로를 확인합니다. 계정 이메일 확인·비밀번호 복구, 백업 자동 병합은 제공하지 않습니다. 이전 Python 서버의 계정·토큰 자동 이전도 지원하지 않습니다. [외부 연동](backend-spring/PROVIDERS.md)과 [연동 범위](docs/INTEGRATION.md)를 참고하세요.
 
 GPS는 앱이 활성화된 동안 측정하며 화면 잠금·다른 앱 전환 시 멈춥니다. 기존 이동 경로 도식은 실제 지도가 아닙니다. 실시간 기기 위치 화면의 카카오 지도는 별도 SDK 키·도메인 설정과 사용자의 연결 동작이 필요합니다. 기기 저장은 암호화된 클라우드 보관함이 아니며 삭제에 대비해 사용자가 백업해야 합니다.
 

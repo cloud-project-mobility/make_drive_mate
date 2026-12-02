@@ -22,12 +22,15 @@ import type { ActiveTrip } from '../domain/types';
 import { useTripRecorder } from '../services/useTripRecorder';
 import { dateLabel, durationLabel, RouteStops, TimeBreakdown, timeLabel } from './tripParts';
 import { useNow } from './useNow';
-import { mapsUrl } from '../domain/routing';
 import LiveLocationCard from '../components/LiveLocationCard';
 import NavigationView, { type NavigationStops } from './NavigationView';
 
 export default function RouteScreen() {
-  const { id, mode, event } = useLocalSearchParams<{ id?: string; mode?: string; event?: string }>();
+  const { id, mode, event } = useLocalSearchParams<{
+    id?: string;
+    mode?: string;
+    event?: string;
+  }>();
   const { state, getCurrentState } = useApp();
   const { session, client } = useBackend();
   const now = useNow();
@@ -65,16 +68,6 @@ export default function RouteScreen() {
   const destination = boundTrip
     ? boundTrip.destination
     : (plan?.destination ?? directRoute?.destination);
-  const mapLink =
-    origin && destination
-      ? mapsUrl({
-          origin,
-          destination,
-          originPoint: plan?.originPoint ?? directRoute?.originPoint,
-          destinationPoint: plan?.destinationPoint ?? directRoute?.destinationPoint,
-        })
-      : null;
-  const hasMapDirections = mapLink?.startsWith('https://map.kakao.com/link/by/car/') ?? false;
   const canRefresh = !!(
     session &&
     !completed &&
@@ -179,15 +172,6 @@ export default function RouteScreen() {
       setSettling(false);
     }
   }
-  async function openMaps() {
-    if (!mapLink) return;
-    if (recording && (Platform.OS === 'web' || !recorder.backgroundActive)) recorder.pause();
-    try {
-      await Linking.openURL(mapLink);
-    } catch {
-      setFeedback('카카오맵을 열지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-    }
-  }
   function startNavigationLocation(selected?: NavigationStops) {
     if (!plan && selected) setDirectRoute(selected);
     if (!vehicle) return;
@@ -271,7 +255,13 @@ export default function RouteScreen() {
             key={`${session.user.id}:${navigationId}`}
             direct={!plan}
             vehicleId={vehicle?.id}
-            plan={plan ?? directRoute ?? { origin: '', destination: calendarDestination(client, session.user.id, event) }}
+            plan={
+              plan ??
+              directRoute ?? {
+                origin: '',
+                destination: calendarDestination(client, session.user.id, event),
+              }
+            }
             onEnd={endNavigation}
             onStartLocation={startNavigationLocation}
             locationError={feedback || recorder.error}
@@ -285,7 +275,7 @@ export default function RouteScreen() {
       )}
       {session && !plan && !active && navigationId === null && (
         <Button
-          title="바로 길안내"
+          title="길찾기"
           icon="navigation"
           onPress={() => {
             setDirectRoute(null);
@@ -303,11 +293,11 @@ export default function RouteScreen() {
       )}
       {Platform.OS !== 'web' && !recording && !recorder.backgroundActive && !completed && (
         <Notice
-          title="카카오맵 사용 중에도 GPS 기록"
+          title="화면을 잠가도 주행 기록"
           body={
             Platform.OS === 'android'
-              ? '출발하거나 기록을 재개할 때 위치 권한을 요청해요. Android 11 이상에서는 설정 화면의 ‘항상 허용’이 필요해요. 허용하면 카카오맵이나 잠금 화면에서도 기록하고, 주행을 마치거나 취소하면 중단해요.'
-              : '출발하거나 기록을 재개할 때 위치 권한을 요청해요. ‘항상 허용’하면 카카오맵이나 잠금 화면에서도 기록하고, 주행을 마치거나 취소하면 중단해요.'
+              ? '출발하거나 기록을 재개할 때 위치 권한을 요청해요. Android 11 이상에서는 설정 화면의 ‘항상 허용’이 필요해요. 허용하면 화면을 잠가도 기록하고, 주행을 마치거나 취소하면 중단해요.'
+              : '출발하거나 기록을 재개할 때 위치 권한을 요청해요. ‘항상 허용’하면 화면을 잠가도 기록하고, 주행을 마치거나 취소하면 중단해요.'
           }
         />
       )}
@@ -425,6 +415,9 @@ export default function RouteScreen() {
             <Card style={s.routeCard}>
               <View style={s.routeBody}>
                 <RouteStops origin={origin} destination={destination} />
+                {!session && plan && !completed && (
+                  <Notice title="길찾기는 Google 로그인 후 사용할 수 있어요" />
+                )}
                 {session && plan && !completed && (
                   <>
                     <Button
@@ -442,26 +435,6 @@ export default function RouteScreen() {
                     </Text>
                   </>
                 )}
-                <Button
-                  title={hasMapDirections ? '카카오맵에서 길안내' : '카카오맵에서 목적지 검색'}
-                  variant="secondary"
-                  icon="external-link"
-                  onPress={openMaps}
-                  disabled={requesting || settling}
-                  testID="open-maps"
-                />
-                <Text style={shared.muted}>
-                  {hasMapDirections
-                    ? '카카오맵 앱 또는 웹에서 선택한 출발지와 도착지의 자동차 경로를 열어요.'
-                    : '장소 좌표가 없어 카카오맵에서 목적지를 검색해요. 정확한 장소와 출발지를 선택해 주세요.'}
-                  {active
-                    ? recording && recorder.backgroundActive
-                      ? ' 카카오맵으로 이동해도 GPS 기록을 계속해요. 도착하면 DriveMate로 돌아와 주행을 마치고 저장해 주세요.'
-                      : recording
-                        ? ' 다른 앱으로 전환하면 거리 측정은 일시 정지돼요.'
-                        : ' 현재 기록이 일시 정지되어 있어요. 기록을 재개한 뒤 길안내를 열어 주세요.'
-                    : ' 이동 시간은 실제 경로를 확인한 뒤 판단해 주세요.'}
-                </Text>
               </View>
             </Card>
           ) : (
@@ -601,7 +574,7 @@ export default function RouteScreen() {
             )}
             {recording && recorder.backgroundActive && (
               <Notice
-                title="카카오맵에서도 GPS 기록 중"
+                title="백그라운드 GPS 기록 중"
                 body="화면을 잠그거나 다른 앱을 사용해도 위치를 기록해요. 도착하면 주행을 마치고 저장해 주세요."
               />
             )}

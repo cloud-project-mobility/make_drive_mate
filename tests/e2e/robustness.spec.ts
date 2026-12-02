@@ -147,33 +147,20 @@ test('same-name selected places retain coordinates, route provenance, backup com
   await expect(
     page.getByRole('heading', { name: '동명 장소으로 이동', exact: true }),
   ).toBeVisible();
-  await page.evaluate(() => {
-    window.open = (url) => {
-      localStorage.setItem('test:last-map-url', String(url));
-      return null;
-    };
-  });
-  await page.getByRole('button', { name: '카카오맵에서 길안내', exact: true }).click();
-  const opened = new URL((await page.evaluate(() => localStorage.getItem('test:last-map-url')))!);
-  expect(opened.origin).toBe('https://map.kakao.com');
-  expect(decodeURIComponent(opened.pathname)).toBe(
-    '/link/by/car/동명 장소,37.5547,126.9726/동명 장소,37.5666,126.9784',
-  );
   await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   await page.getByRole('button', { name: '진행 중인 주행 확인', exact: true }).click();
   expect(new URL(page.url()).searchParams.has('id')).toBe(false);
-  await page.getByRole('button', { name: '카카오맵에서 길안내', exact: true }).click();
-  const resumedMap = new URL(
-    (await page.evaluate(() => localStorage.getItem('test:last-map-url')))!,
-  );
-  expect(resumedMap.origin).toBe('https://map.kakao.com');
-  expect(decodeURIComponent(resumedMap.pathname)).toBe(
-    '/link/by/car/동명 장소,37.5547,126.9726/동명 장소,37.5666,126.9784',
-  );
-  await page.getByRole('button', { name: '이번 측정 취소', exact: true }).click();
-  await page.getByRole('button', { name: '측정 내용 버리기', exact: true }).click();
+  const request = page.waitForRequest((r) => r.url().endsWith('/api/v1/routes') && r.method() === 'POST');
+  await page.getByRole('button', { name: '앱에서 길안내 시작', exact: true }).click();
+  const body = (await request).postDataJSON();
+  expect(body.origin).toEqual({ latitude: 37.5547, longitude: 126.9726 });
+  expect(body.destination).toEqual({ latitude: 37.5666, longitude: 126.9784 });
+  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+  await page.getByRole('button', { name: '안내 종료', exact: true }).click();
+  await page.getByRole('button', { name: '저장하지 않고 종료', exact: true }).click();
   const saved = await page.evaluate(
     () => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).plans[0],
   );

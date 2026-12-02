@@ -44,7 +44,7 @@ export default function LiveLocationMap({ ownPosition, peerPositions }: LiveLoca
         <MapConnection points={points} javascriptKey={key} />
       ) : (
         <Button
-          title="카카오 지도 연결"
+          title="지도 보기"
           onPress={() => {}}
           disabled
           variant="secondary"
@@ -162,7 +162,7 @@ function MapConnection({
             <Notice title="지도 미연결" body={MAP_CONNECTION_ERROR} tone="error" />
           )}
           <Button
-            title="지도 연결 닫기"
+            title="지도 닫기"
             onPress={() => {
               setRequested(false);
               setState('idle');
@@ -173,7 +173,7 @@ function MapConnection({
         </>
       ) : (
         <Button
-          title="카카오 지도 연결"
+          title="지도 보기"
           onPress={() => {
             setState('loading');
             setRequested(true);

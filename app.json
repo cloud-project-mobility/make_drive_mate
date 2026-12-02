@@ -37,7 +37,7 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "출발하기를 눌렀을 때 GPS로 주행거리와 시간을 기록합니다.",
-          "locationAlwaysAndWhenInUsePermission": "주행 중 카카오맵을 사용하거나 화면을 잠가도 주행거리를 기록합니다. 주행을 마치거나 취소하면 위치 기록을 중단합니다.",
+          "locationAlwaysAndWhenInUsePermission": "주행 중 화면을 잠그거나 다른 앱을 사용해도 주행거리를 기록합니다. 주행을 마치거나 취소하면 위치 기록을 중단합니다.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true

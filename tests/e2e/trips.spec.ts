@@ -213,37 +213,10 @@ test('360px schedule layout retains usable actions without horizontal overflow',
   await expect(page.getByTestId('trip-plan-manual')).toBeVisible();
 });
 
-test('external Kakao navigation uses saved coordinates and names-only plans use search', async ({
-  page,
-}) => {
+test('offline plans explain how to use in-app directions', async ({ page }) => {
   await openTrips(page);
   await page.getByRole('button', { name: '조회한 경로 일정 이동 계획 보기', exact: true }).click();
-  await page.evaluate(() => {
-    window.open = (url) => {
-      localStorage.setItem('test:kakao-link', String(url));
-      return null;
-    };
-  });
-  await expect(
-    page.getByText('카카오맵 앱 또는 웹에서 선택한 출발지와 도착지의 자동차 경로를 열어요.', {
-      exact: false,
-    }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: '카카오맵에서 길안내', exact: true }).click();
-  const link = new URL((await page.evaluate(() => localStorage.getItem('test:kakao-link')))!);
-  expect(link.origin).toBe('https://map.kakao.com');
-  expect(decodeURIComponent(link.pathname)).toBe(
-    '/link/by/car/서울역,37.5547,126.9726/강남역,37.5666,126.9784',
-  );
+  await expect(page.getByText('길찾기는 Google 로그인 후 사용할 수 있어요', { exact: true })).toBeVisible();
   await page.goto('/route?id=manual');
-  await page.evaluate(() => {
-    window.open = (url) => {
-      localStorage.setItem('test:kakao-link', String(url));
-      return null;
-    };
-  });
-  await page.getByRole('button', { name: '카카오맵에서 목적지 검색', exact: true }).click();
-  const search = new URL((await page.evaluate(() => localStorage.getItem('test:kakao-link')))!);
-  expect(search.origin).toBe('https://map.kakao.com');
-  expect(decodeURIComponent(search.pathname)).toBe('/link/search/강남역');
+  await expect(page.getByText('길찾기는 Google 로그인 후 사용할 수 있어요', { exact: true })).toBeVisible();
 });

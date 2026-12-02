@@ -3,9 +3,10 @@ import type { Coordinates } from './types';
 import type { RouteEstimate, RouteGuide } from '../services/backend';
 
 export type NavigationMapData = {
-  origin: Coordinates;
-  destination: Coordinates;
+  origin?: Coordinates;
+  destination?: Coordinates;
   geometry: Coordinates[];
+  devices?: (Coordinates & { label: string })[];
 };
 export type NavigationMapProps = { data: NavigationMapData; position: Coordinates | null };
 export const navigationMapPath =

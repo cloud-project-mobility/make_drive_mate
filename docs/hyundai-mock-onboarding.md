@@ -29,7 +29,7 @@
 
 ## 2016년형 사진 출처
 
-2016년형 AD 사진을 2023년형 CN7 사진과 별도로 연결했습니다. [Wikimedia Commons 원본](<https://commons.wikimedia.org/wiki/File:2016_Hyundai_Avante_AD_(Elantra)_1.6_GDi_(1).jpg>)은 작성자 **Avante2025**가 2016 아반떼 AD 1.6 GDi로 명시한 2025년 촬영 사진이며 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)으로 제공됩니다. 원본 JPEG를 변경 없이 포함했고 배경을 제거하지 않았습니다. 사진은 차종 참고용이며 실제 사용자 차량이나 Mock 데이터가 촬영된 차량임을 의미하지 않습니다. 출처·작성자·라이선스와 이 설명은 앱/서버 카탈로그에도 보존합니다.
+국내 2016년형 아반떼 AD에는 같은 세대인 호주형 2017 엘란트라 AD Elite의 전면 사선 사진을 연결했습니다. EurovisionNim이 2017년 12월 9일 퍼스에서 촬영했습니다. 원본을 960px 너비 JPEG로 축소했으며 제원은 국내 1.6 GDi 기준입니다. [사진 원본](https://commons.wikimedia.org/wiki/File:2017_Hyundai_Elantra_%28AD%29_Elite_sedan_%282017-12-09%29_01.jpg) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 ## 검증 범위
 

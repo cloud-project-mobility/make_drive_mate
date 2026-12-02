@@ -170,7 +170,7 @@ test('device sharing waits for explicit opt-in, receives peers, and stops withou
   // CI exports include the public map key; local key-free exports show its missing-key notice.
   if (hasMapKey) await expect(page.getByText('지도 미연결', { exact: true })).toHaveCount(0);
   else await expect(page.getByText('지도 미연결', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '카카오 지도 연결', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '지도 보기', exact: true })).toBeDisabled();
   await page.getByTestId('connect-live-location').click();
   await expect(page.getByText('기기 연결됨', { exact: true })).toBeVisible();
   expect(await gps(page, 'count')).toBe(0);
@@ -192,7 +192,7 @@ test('device sharing waits for explicit opt-in, receives peers, and stops withou
   await expect.poll(() => gps(page, 'count')).toBe(1);
   await gps(page, 'emit');
   await expect(page.getByTestId('own-live-location')).toContainText('37.54321, 127.12345');
-  const mapButton = page.getByRole('button', { name: '카카오 지도 연결', exact: true });
+  const mapButton = page.getByRole('button', { name: '지도 보기', exact: true });
   if (hasMapKey) await expect(mapButton).toBeEnabled();
   else await expect(mapButton).toBeDisabled();
   await expect

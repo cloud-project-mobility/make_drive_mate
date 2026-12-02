@@ -26,6 +26,11 @@
     const statusBox = document.getElementById('status');
     let maps, map, line, bounds, own, route, position, following = true, zoomed = false;
     let stops = [];
+    let displayed = [];
+    function overview() {
+      if (displayed.length > 1) map.setBounds(bounds);
+      else if (displayed.length === 1) { map.setLevel(4); map.setCenter(displayed[0]); }
+    }
     function point(value) { return new maps.LatLng(value.latitude, value.longitude); }
     function marker(location, label, current) {
       const node = document.createElement('span');
@@ -53,20 +58,30 @@
     function drawRoute() {
       if (!maps || !route) return;
       if (!map) {
-        map = new maps.Map(document.getElementById('map'), {center:point(route.origin), level:5});
+        const initial = route.origin || route.destination || route.devices?.[0];
+        map = new maps.Map(document.getElementById('map'), {
+          center: initial ? point(initial) : new maps.LatLng(37.5665, 126.9780),
+          level: initial ? 5 : 8
+        });
         maps.event.addListener(map, 'dragstart', () => { following = false; });
       }
       if (line) line.setMap(null);
       stops.forEach(item => item.setMap(null));
-      stops = [marker(route.origin, '출발', false), marker(route.destination, '도착', false)];
+      stops = [];
+      if (route.origin) stops.push(marker(route.origin, '출발', false));
+      if (route.destination) stops.push(marker(route.destination, '도착', false));
+      const devices = route.devices || [];
+      devices.forEach(device => stops.push(marker(device, device.label, false)));
       const path = route.geometry.map(point);
       bounds = new maps.LatLngBounds();
-      [point(route.origin), ...path, point(route.destination)].forEach(p => bounds.extend(p));
+      displayed = [...(route.origin ? [point(route.origin)] : []), ...path,
+                   ...(route.destination ? [point(route.destination)] : []), ...devices.map(point)];
+      displayed.forEach(p => bounds.extend(p));
       if (path.length >= 2) line = new maps.Polyline({map, path, strokeWeight:6, strokeColor:'#2452e5', strokeOpacity:0.88, strokeStyle:'solid'});
-      if (!position || !following) map.setBounds(bounds);
+      if (!position || !following) overview();
       drawPosition();
       statusBox.hidden = true;
-      document.getElementById('controls').hidden = false;
+      document.getElementById('controls').hidden = !path.length;
     }
     function receive(message) {
       if (message?.type === 'route') { route = message.data; drawRoute(); }
@@ -76,9 +91,9 @@
     window.addEventListener('message', event => {
       if (window.parent !== window && event.source === window.parent && event.origin === location.origin) receive(event.data);
     });
-    document.getElementById('overview').onclick = () => { following = false; zoomed = false; map.setBounds(bounds); };
+    document.getElementById('overview').onclick = () => { following = false; zoomed = false; overview(); };
     document.getElementById('follow').onclick = () => { following = true; zoomed = false; drawPosition(); };
-    window.addEventListener('resize', () => { if (map) { map.relayout(); if (!following || !position) map.setBounds(bounds); else drawPosition(); } });
+    window.addEventListener('resize', () => { if (map) { map.relayout(); if (!following || !position) overview(); else drawPosition(); } });
     function failed() { statusBox.textContent = '카카오 지도를 불러오지 못했어요. 네트워크와 지도 연결을 확인해 주세요.'; }
     const key = location.hash.slice(1);
     if (!key) failed();

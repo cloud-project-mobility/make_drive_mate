@@ -544,8 +544,10 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   const initial = await snapshot();
   for (const save of [false, true]) {
     await page.getByRole('tab', { name: '홈', exact: true }).click();
-    await page.getByRole('button', { name: '길안내', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '바로 길안내', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '길찾기', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '길찾기', exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe[title="DriveMate 경로 지도"]').locator('#map')).toBeVisible();
+    expect(page.context().pages()).toHaveLength(1);
     await expect(page.getByRole('textbox', { name: '출발지', exact: true })).toHaveValue(
       '현재 위치',
     );
@@ -581,6 +583,29 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   expect(setup.calls.calendarWeeks).toBe(0);
 });
 
+test('directions let the user browse a route with a manual origin when GPS is denied', async ({ page }) => {
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  await page.evaluate(() => Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+    configurable: true,
+    value: (_success: PositionCallback, error: PositionErrorCallback) =>
+      error({ code: 1, message: 'denied' } as GeolocationPositionError),
+  }));
+  await page.getByRole('button', { name: '길찾기', exact: true }).click();
+  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+  await expect(page.getByText(/출발지를 직접 검색할 수도 있어요/)).toBeVisible();
+  await page.getByRole('textbox', { name: '도착지', exact: true }).fill('서울시청');
+  await page.getByRole('button', { name: '도착지로 서울시청 선택', exact: true }).click();
+  await page.getByRole('textbox', { name: '출발지', exact: true }).fill('서울역');
+  await page.getByRole('button', { name: '출발지로 서울역 선택', exact: true }).click();
+  await expect(page.getByText(/^자동차 경로 ·/)).toBeVisible();
+  expect(setup.calls.routes).toHaveLength(1);
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  expect(setup.calls.calendarWeeks).toBe(0);
+  expect(page.context().pages()).toHaveLength(1);
+});
+
 for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
   test(`GPS stream follows the ${road} road and saves on confirmation`, async ({ page }) => {
     const calendar = road === 'seoulStationCityHall';
@@ -614,11 +639,14 @@ for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
       await page.getByRole('button', { name: '일정 장소로 길안내', exact: true }).click();
       await expect(page.getByRole('textbox', { name: '도착지', exact: true })).toHaveValue('서울시청');
     } else {
-      await page.getByRole('button', { name: '길안내', exact: true }).click();
+      await page.getByRole('button', { name: '길찾기', exact: true }).click();
       await page.getByRole('textbox', { name: '도착지', exact: true }).fill('강남역 인근');
     }
     const destination = calendar ? '서울시청' : '강남역 인근';
     await page.getByRole('button', { name: `도착지로 ${destination} 선택`, exact: true }).click();
+    await expect(page.getByText(/^자동차 경로 ·/)).toBeVisible();
+    await expect.poll(() => setup.calls.routes.length).toBe(1);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).activeTrip)).toBeNull();
     await page.getByRole('button', { name: '이 경로로 안내 시작', exact: true }).click();
     await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
     await expect.poll(() => setup.calls.routes.length).toBe(1);

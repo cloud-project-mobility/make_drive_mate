@@ -8,8 +8,14 @@ type Stops = { origin: Coordinates; destination: Coordinates };
 type Fix = (Coordinates & { timestamp: number }) | null;
 type Reading = { origin: Coordinates; route?: RouteEstimate; error?: string };
 
-export function useGuidanceRoute(client: BackendClient, stops: Stops, fix: Fix, visible: boolean) {
-  const [reading, setReading] = useState<Reading>({ origin: stops.origin });
+export function useGuidanceRoute(
+  client: BackendClient,
+  stops: Stops,
+  fix: Fix,
+  visible: boolean,
+  initialRoute?: RouteEstimate,
+) {
+  const [reading, setReading] = useState<Reading>({ origin: stops.origin, route: initialRoute });
   const latestFix = useRef(fix);
   const control = useRef<ReturnType<typeof createRoutePoller> | null>(null);
   useLayoutEffect(() => {
@@ -17,8 +23,18 @@ export function useGuidanceRoute(client: BackendClient, stops: Stops, fix: Fix, 
   }, [fix]);
   useLayoutEffect(() => {
     let last: Reading = { origin: stops.origin };
+    let preview = initialRoute;
     const poller = createRoutePoller(
       async (signal) => {
+        if (preview) {
+          const cached = preview;
+          preview = undefined;
+          if (Date.parse(cached.expires_at) > Date.now()) {
+            last = { origin: stops.origin, route: cached };
+            setReading(last);
+            return;
+          }
+        }
         const position = latestFix.current;
         const fresh =
           position && Math.abs(Date.now() - position.timestamp) < 30_000 ? position : null;
@@ -71,14 +87,14 @@ export function useGuidanceRoute(client: BackendClient, stops: Stops, fix: Fix, 
       poller.setVisible(false);
       control.current = null;
     };
-  }, [client, stops]);
+  }, [client, stops, initialRoute]);
   useLayoutEffect(() => {
     const poller = control.current;
     poller?.setVisible(visible);
     // Arm once on mount; resuming a hidden screen respects the existing due time.
     if (visible) poller?.start();
     return () => poller?.setVisible(false);
-  }, [visible, client, stops]);
+  }, [visible, client, stops, initialRoute]);
   const refresh = useCallback(
     (userInitiated: boolean) => control.current?.request(userInitiated, userInitiated),
     [],

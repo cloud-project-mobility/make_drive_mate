@@ -1,5 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Speech from 'expo-speech';
 import * as Location from 'expo-location';
@@ -8,6 +17,7 @@ import NavigationMap from '../components/NavigationMap';
 import { GPS_MAX_ACCURACY_METERS } from '../domain/gps';
 import { distanceLabel, locateOnRoute, navigationPath } from '../domain/navigation';
 import type { Coordinates, TripPlan } from '../domain/types';
+import { backendMessage, type RouteEstimate } from '../services/backend';
 import { useGuidanceRoute } from '../services/useGuidanceRoute';
 import { useTripRecorder } from '../services/useTripRecorder';
 import { useBackend } from '../state/BackendProvider';
@@ -46,6 +56,7 @@ export default function NavigationView({
 }: Props) {
   const insets = useSafeAreaInsets();
   const [emergency, setEmergency] = useState(false);
+  const [initialRoute, setInitialRoute] = useState<RouteEstimate>();
   const [name, setName] = useState(plan.destination);
   const [stops, setStops] = useState<Stops | null>(() =>
     plan.originPoint && plan.destinationPoint
@@ -63,6 +74,7 @@ export default function NavigationView({
           {stops ? (
             <Guidance
               stops={stops}
+              initialRoute={initialRoute}
               vehicleId={vehicleId}
               destination={name}
               suspended={emergency}
@@ -76,7 +88,8 @@ export default function NavigationView({
               plan={plan}
               direct={direct}
               onEnd={onEnd}
-              onConfirm={(next, names) => {
+              onConfirm={(next, names, route) => {
+                setInitialRoute(route);
                 setStops(next);
                 setName(names.destination);
                 onStartLocation(names);
@@ -112,14 +125,54 @@ function SelectStops({
   plan: NavigationStops;
   direct: boolean;
   onEnd: () => void;
-  onConfirm: (stops: Stops, names: NavigationStops) => void;
+  onConfirm: (stops: Stops, names: NavigationStops, route: RouteEstimate) => void;
 }) {
   const [names, setNames] = useState({ origin: plan.origin, destination: plan.destination });
   const [points, setPoints] = useState({
     origin: plan.originPoint,
     destination: plan.destinationPoint,
   });
-  const [active, setActive] = useState<'origin' | 'destination' | null>(direct && plan.destination ? 'destination' : null);
+  const { height } = useWindowDimensions();
+  const { client } = useBackend();
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    points: typeof points;
+    attempt: number;
+    route?: RouteEstimate;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!points.origin || !points.destination) return;
+    const controller = new AbortController();
+    void client
+      .route(points.origin, points.destination, new Date().toISOString(), 0, 0, controller.signal)
+      .then((route) => {
+        if (controller.signal.aborted) return;
+        if (!route.geometry || route.geometry.length < 2) {
+          setResult({ points, attempt, error: '도로 경로를 받지 못했어요.' });
+        } else {
+          setResult({ points, attempt, route });
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setResult({ points, attempt, error: backendMessage(error) });
+      });
+    return () => controller.abort();
+  }, [client, points, attempt]);
+  const current = result?.points === points && result.attempt === attempt ? result : undefined;
+  const route = current?.route;
+  const preview = useMemo(
+    () => ({
+      origin: points.origin,
+      destination: points.destination,
+      geometry: route?.geometry ?? emptyPath,
+    }),
+    [points, route],
+  );
+  const [active, setActive] = useState<'origin' | 'destination' | null>(
+    direct && plan.destination ? 'destination' : null,
+  );
   const locating = useRef<AbortController | null>(null);
   const [gpsMessage, setGpsMessage] = useState(
     direct && !plan.originPoint ? '출발 위치를 확인하고 있어요…' : '',
@@ -150,8 +203,43 @@ function SelectStops({
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.setup}>
       <Text accessibilityRole="header" style={shared.heading}>
-        {direct ? '바로 길안내' : '안내할 장소를 확인해 주세요'}
+        {direct ? '길찾기' : '안내할 장소를 확인해 주세요'}
       </Text>
+      <View style={[s.preview, { height: Math.max(220, Math.min(380, height * 0.35)) }]}>
+        <NavigationMap data={preview} position={null} />
+      </View>
+      {(direct ? (['destination', 'origin'] as const) : (['origin', 'destination'] as const)).map(
+        (kind) => (
+          <PlaceSearchField
+            key={kind}
+            kind={kind}
+            initialQuery={kind === 'destination' && direct ? plan.destination : undefined}
+            value={names[kind]}
+            active={active === kind}
+            onActivate={() => setActive(kind)}
+            onDismiss={() => setActive(null)}
+            onChange={(name) => {
+              if (kind === 'origin') {
+                locating.current?.abort();
+                setGpsMessage('');
+              }
+              setNames((old) => ({ ...old, [kind]: name }));
+              setPoints((old) => ({ ...old, [kind]: undefined }));
+            }}
+            onSelect={(place) => {
+              if (kind === 'origin') {
+                locating.current?.abort();
+                setGpsMessage('');
+              }
+              setNames((old) => ({ ...old, [kind]: place.name }));
+              setPoints((old) => ({
+                ...old,
+                [kind]: { longitude: place.longitude, latitude: place.latitude },
+              }));
+            }}
+          />
+        ),
+      )}
       {direct && (
         <Button
           title="현재 위치를 출발지로"
@@ -164,45 +252,34 @@ function SelectStops({
         />
       )}
       {!!gpsMessage && <Text style={shared.muted}>{gpsMessage}</Text>}
-      {(['origin', 'destination'] as const).map((kind) => (
-        <PlaceSearchField
-          key={kind}
-          kind={kind}
-          initialQuery={kind === 'destination' && direct ? plan.destination : undefined}
-          value={names[kind]}
-          active={active === kind}
-          onActivate={() => setActive(kind)}
-          onDismiss={() => setActive(null)}
-          onChange={(name) => {
-            if (kind === 'origin') {
-              locating.current?.abort();
-              setGpsMessage('');
-            }
-            setNames((old) => ({ ...old, [kind]: name }));
-            setPoints((old) => ({ ...old, [kind]: undefined }));
-          }}
-          onSelect={(place) => {
-            if (kind === 'origin') {
-              locating.current?.abort();
-              setGpsMessage('');
-            }
-            setNames((old) => ({ ...old, [kind]: place.name }));
-            setPoints((old) => ({
-              ...old,
-              [kind]: { longitude: place.longitude, latitude: place.latitude },
-            }));
-          }}
-        />
-      ))}
-      <Text style={shared.muted}>검색 후보에서 위치를 고르면 실제 도로 경로를 찾을 수 있어요.</Text>
+      {route && (
+        <Text accessibilityLiveRegion="polite" style={shared.text}>
+          {route.source === 'mock' ? '예시 경로' : '자동차 경로'} ·{' '}
+          {distanceLabel(route.distance_m)} · 약 {Math.ceil(route.duration_s / 60)}분
+        </Text>
+      )}
+      {points.origin && points.destination && !current && (
+        <Text style={shared.muted}>도로 경로를 찾고 있어요…</Text>
+      )}
+      {current?.error && (
+        <>
+          <Notice title={current.error} tone="error" />
+          <Button
+            title="경로 다시 찾기"
+            variant="secondary"
+            onPress={() => setAttempt((n) => n + 1)}
+          />
+        </>
+      )}
       <Button
         title="이 경로로 안내 시작"
-        disabled={!points.origin || !points.destination}
+        disabled={!route}
         onPress={() => {
-          if (points.origin && points.destination)
+          if (route && points.origin && points.destination)
             onConfirm(
               { origin: points.origin, destination: points.destination },
               { ...names, originPoint: points.origin, destinationPoint: points.destination },
+              route,
             );
         }}
       />
@@ -213,6 +290,7 @@ function SelectStops({
 
 function Guidance({
   stops,
+  initialRoute,
   vehicleId,
   destination,
   onEnd,
@@ -222,6 +300,7 @@ function Guidance({
   onEmergency,
 }: Omit<Props, 'plan'> & {
   stops: Stops;
+  initialRoute?: RouteEstimate;
   destination: string;
   suspended: boolean;
   onEmergency: () => void;
@@ -330,7 +409,13 @@ function Guidance({
         Math.abs(now - guestFix.timestamp) < 30_000
       ? guestFix
       : null;
-  const { reading, refresh } = useGuidanceRoute(client, stops, fix, visible && online);
+  const { reading, refresh } = useGuidanceRoute(
+    client,
+    stops,
+    fix,
+    visible && online,
+    initialRoute,
+  );
   const { route, error, origin } = reading;
   const loading = !route && !error;
   const routePath = useMemo(() => (route ? navigationPath(route) : null), [route]);
@@ -424,7 +509,10 @@ function Guidance({
           <Text style={s.secondary}>약 {distanceLabel(match.toTurn)} 앞</Text>
         )}
       </View>
-      <NavigationMap data={mapData} position={visible && fix ? (match && match.separation <= 20 ? match.projected : fix) : null} />
+      <NavigationMap
+        data={mapData}
+        position={visible && fix ? (match && match.separation <= 20 ? match.projected : fix) : null}
+      />
       <View style={s.bottom}>
         <View style={s.row}>
           <Icon name="map-pin" color={C.primary} />
@@ -495,6 +583,7 @@ function Guidance({
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.surface },
   setup: { padding: 20, gap: 15 },
+  preview: { overflow: 'hidden', borderRadius: 14, backgroundColor: '#eef2f8' },
   banner: { paddingHorizontal: 22, paddingVertical: 16, backgroundColor: '#102449', gap: 4 },
   eyebrow: { color: '#C5D9FF', fontSize: 13, fontWeight: '600' },
   headline: { color: 'white', fontSize: 23, fontWeight: '800' },

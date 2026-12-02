@@ -122,7 +122,7 @@ export const nativeTripCapture = {
           foregroundService: {
             notificationTitle: 'DriveMate 주행 기록 중',
             notificationBody:
-              '카카오맵 등 다른 앱을 사용하는 동안에도 위치를 기록합니다. DriveMate에서 저장하거나 취소하면 종료됩니다.',
+              '화면을 잠그거나 다른 앱을 사용하는 동안에도 위치를 기록합니다. DriveMate에서 저장하거나 취소하면 종료됩니다.',
             killServiceOnDestroy: true,
           },
         });

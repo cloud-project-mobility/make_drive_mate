@@ -1,9 +1,10 @@
-import { Tabs, Redirect, router, usePathname } from 'expo-router';
+import { Tabs, Redirect, router, usePathname, useGlobalSearchParams } from 'expo-router';
 import { Platform, Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, Icon } from '../../components/ui';
 import { useApp } from '../../state/AppProvider';
 import { useBackend } from '../../state/BackendProvider';
+import { useWorkspaceAccess } from '../../state/useWorkspaceAccess';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -13,8 +14,11 @@ export default function TabLayout() {
   const native = Platform.OS !== 'web';
   const wide = !native && width >= 820;
   const pathname = usePathname();
+  const { canOpenGarage } = useWorkspaceAccess();
+  const { onboarding } = useGlobalSearchParams<{ onboarding?: string }>();
   const showBrand = !native || pathname === '/';
-  if (!state.onboarded && pathname !== '/settings') return <Redirect href="/welcome" />;
+  if (!canOpenGarage && !(pathname === '/settings' && onboarding === '1'))
+    return <Redirect href="/welcome" />;
   const tabs = [
     { path: '/(tabs)', label: '홈', active: pathname === '/' },
     { path: '/(tabs)/ai', label: 'AI 상담', active: pathname === '/ai' },
@@ -23,7 +27,7 @@ export default function TabLayout() {
   ] as const;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {showBrand && (
+      {showBrand && canOpenGarage && (
         <View style={[s.nav, !wide && { paddingTop: insets.top }, native && s.nativeNav]}>
           <View style={[s.navInner, !wide && { height: native ? 56 : 62 }]}>
             <Pressable
@@ -79,7 +83,9 @@ export default function TabLayout() {
                 style={[s.account, pathname === '/settings' && s.active]}
               >
                 <Icon name="user" size={21} color={pathname === '/settings' ? C.primary : C.ink} />
-                {(wide || native) && !session && <Text style={s.accountText}>로그인</Text>}
+                <Text numberOfLines={1} style={s.accountText}>
+                  {session ? session.user.name || '내 계정' : '로그인'}
+                </Text>
               </Pressable>
             )}
           </View>
@@ -95,7 +101,7 @@ export default function TabLayout() {
           tabBarInactiveTintColor: C.muted,
           tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: 3 },
           tabBarStyle:
-            wide || !state.onboarded || (native && pathname === '/settings')
+            wide || !canOpenGarage || (native && pathname === '/settings')
               ? { display: 'none' }
               : {
                   backgroundColor: '#FFFFFF',
@@ -181,7 +187,7 @@ const s = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 10,
   },
-  accountText: { color: C.ink, fontSize: 14 },
+  accountText: { color: C.ink, fontSize: 14, maxWidth: 106 },
   authLinks: { flexDirection: 'row', alignItems: 'center' },
   loginButton: { backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 16 },
   loginText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },

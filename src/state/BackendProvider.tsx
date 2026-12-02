@@ -66,7 +66,7 @@ interface BackendContextValue {
   googleSigningIn: boolean;
   googleLoginNotice: string;
   cancelGoogleLogin: () => void;
-  logout: () => Promise<void>;
+  logout: (notice?: string) => Promise<void>;
 }
 const Context = createContext<BackendContextValue | null>(null);
 export function BackendProvider({ children }: { children: React.ReactNode }) {
@@ -348,13 +348,25 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     },
     [selectAccountGarage, dispatch, getCurrentState],
   );
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (notice = '') => {
     googlePending.current?.controller.abort();
     const current = sessionRef.current;
     generation.current += 1;
     sessionRef.current = null;
-    setSessionData({ value: null, notice: '' });
-    if (current) await new BackendClient(urlRef.current, current.access_token).logout();
+    setSessionData({ value: null, notice });
+    if (current) {
+      const signedOutGeneration = generation.current;
+      try {
+        await new BackendClient(urlRef.current, current.access_token).logout();
+      } catch (error) {
+        if (signedOutGeneration === generation.current)
+          setSessionData({
+            value: null,
+            notice: '기기에서는 로그아웃했지만 서버 세션 해제는 확인하지 못했어요.',
+          });
+        throw error;
+      }
+    }
   }, []);
   return (
     <Context.Provider

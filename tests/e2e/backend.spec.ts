@@ -347,9 +347,14 @@ async function openServiceAccount(page: Page, baseURL: string, successfulRegistr
     }
   });
   await page.goto(origin);
-  await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
-  await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
+  await page.getByRole('button', { name: '이메일로 로그인', exact: true }).click();
   return { calls, origin };
+}
+
+async function openNewAccountSettings(page: Page) {
+  await expect(page.getByRole('heading', { name: '내 차 등록' })).toBeVisible();
+  await page.getByRole('button', { name: '뒤로', exact: true }).click();
+  await page.getByRole('button', { name: '계정 및 설정', exact: true }).click();
 }
 
 test('HTTPS service account hides server settings and explains account-specific login errors', async ({
@@ -367,7 +372,7 @@ test('HTTPS service account hides server settings and explains account-specific 
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(page.getByTestId('google-sign-in')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Google로 시작하기', exact: true })).toBeDisabled();
   await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '서버 설정 펼치기', exact: true })).toHaveCount(0);
   expect(calls).toEqual([]);
@@ -408,9 +413,7 @@ test('HTTPS service account registration preserves session and logout behavior w
     .fill('synthetic-service-password');
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
-  await expect(
-    page.getByText('DriveMate 회원가입을 마치고 로그인했어요.', { exact: true }),
-  ).toBeVisible();
+  await openNewAccountSettings(page);
   await expect(page.getByText('service-user@example.test', { exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.stringify(localStorage));
@@ -425,7 +428,7 @@ test('HTTPS service account registration preserves session and logout behavior w
   ).toHaveCount(0);
   await expect(page.getByText('서버 설정 준비됨 · 계정 연결 전', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
-  await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
   expect(calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
 });
 
@@ -442,6 +445,7 @@ test('HTTPS service account password change validates confirmation and returns t
     .fill('synthetic-service-password');
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
+  await openNewAccountSettings(page);
   await page.getByRole('button', { name: /^계정 보안(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '비밀번호 변경', exact: true }).click();
   await page.getByLabel('현재 비밀번호', { exact: true }).fill('synthetic-wrong-password');
@@ -458,13 +462,14 @@ test('HTTPS service account password change validates confirmation and returns t
   await expect(page.getByRole('button', { name: '로그아웃', exact: true })).toBeVisible();
   await page.getByLabel('현재 비밀번호', { exact: true }).fill('synthetic-service-password');
   await page.getByRole('button', { name: '비밀번호 변경 확정', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
   await expect(
     page.getByText(
       '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
   await expect(page.getByLabel('현재 비밀번호', { exact: true })).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.stringify(localStorage));
   expect(saved).not.toContain('synthetic-new-password');

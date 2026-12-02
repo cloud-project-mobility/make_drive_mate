@@ -595,11 +595,10 @@ export default function BackendSettings({
               onChanged={async () => {
                 setPassword('');
                 setError('');
-                setMessage(
-                  '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',
-                );
+                const notice =
+                  '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.';
                 try {
-                  await backend.logout();
+                  await backend.logout(notice);
                 } finally {
                   onSignedOut?.();
                 }

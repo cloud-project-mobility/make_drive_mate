@@ -23,6 +23,10 @@ async function mockService(page: Page, baseURL: string, rejectFirstVehicle = fal
     const request = route.request();
     const url = new URL(request.url());
     expect(url.origin).toBe(origin);
+    if (url.pathname === '/api/v1/auth/google/status') {
+      await route.fulfill({ json: { configured: true } });
+      return;
+    }
     if (/\/auth\/(register|login)$/.test(url.pathname)) {
       accounts.push(url.pathname);
       expect(request.postDataJSON()).toEqual({ email, password });
@@ -63,7 +67,7 @@ async function mockService(page: Page, baseURL: string, rejectFirstVehicle = fal
 async function enterAccount(page: Page, mode: 'register' | 'login') {
   await page
     .getByRole('button', {
-      name: mode === 'register' ? '계정 만들기' : '이미 계정이 있어요',
+      name: mode === 'register' ? '계정 만들기' : '이메일로 로그인',
       exact: true,
     })
     .click();
@@ -79,8 +83,12 @@ async function enterAccount(page: Page, mode: 'register' | 'login') {
 test('account registration is followed by one vehicle step and only successful server saves enter device state', async ({
   page,
   baseURL,
-}) => {
+}, testInfo) => {
   const { accounts, vehicles } = await mockService(page, baseURL!, true);
+  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeEnabled();
+  await expect(page.getByTestId('start-demo')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('signed-out.png') });
   await enterAccount(page, 'register');
   await page.getByLabel('DriveMate 계정 비밀번호', { exact: true }).fill('short');
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
@@ -111,6 +119,9 @@ test('account registration is followed by one vehicle step and only successful s
   expect((await readState()).vehicles).toEqual([]);
   await page.getByRole('button', { name: '등록하고 시작하기', exact: true }).click();
   await expect(page).toHaveURL(origin + '/');
+  await expect(page.getByRole('button', { name: '온보딩 차량 · 차량 선택' })).toBeVisible();
+  await expect(page.getByTestId('google-sign-in')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('signed-in.png') });
   expect(vehicles).toHaveLength(2);
   expect(vehicles[0].id).toBe(vehicles[1].id);
   await expect.poll(async () => (await readState()).vehicles.length).toBe(1);
@@ -330,21 +341,23 @@ test('returning account login reaches registration but a reload cannot silently 
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page).toHaveURL(/\/vehicle\?onboarding=1$/);
   await page.reload();
-  await expect(
-    page.getByRole('button', { name: '로그인하고 차량 등록', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '등록하고 시작하기', exact: true })).toHaveCount(0);
   expect(accounts).toEqual(['/api/v1/auth/login']);
   expect(vehicles).toEqual([]);
-  await page.getByRole('button', { name: '로그인하고 차량 등록', exact: true }).click();
+  await page.goto(origin + '/garage');
+  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '내 차', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('start-demo')).toHaveCount(0);
+  await page.getByRole('button', { name: '이메일로 로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible();
 });
 
 test('signed-out local experience keeps device management behind explicit choices and reset still needs confirmation', async ({
   page,
-  baseURL,
 }) => {
-  await mockService(page, baseURL!);
+  await page.goto('/');
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
   await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible();

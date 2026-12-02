@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/AppProvider';
 import { BackendProvider } from '../state/BackendProvider';
+import { useWorkspaceAccess } from '../state/useWorkspaceAccess';
 import { VehicleCatalogProvider } from '../state/VehicleCatalogProvider';
 import { TripRecorderProvider, useTripRecorder } from '../services/useTripRecorder';
 import { exportRawBackup } from '../services/backup';
@@ -57,7 +58,8 @@ function RecordingBanner() {
   );
 }
 function AppShell() {
-  const { state, ready, error, recoveryData, retryStorage, discardCorruptData } = useApp();
+  const { ready, error, recoveryData, retryStorage, discardCorruptData } = useApp();
+  const { canOpenGarage } = useWorkspaceAccess();
   const [confirm, setConfirm] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
@@ -128,7 +130,7 @@ function AppShell() {
     );
   return (
     <TripRecorderProvider>
-      <RecordingBanner />
+      {canOpenGarage && <RecordingBanner />}
       <StatusBar style="dark" />
       {error?.kind === 'save' && (
         <View style={s.saveError}>
@@ -151,10 +153,10 @@ function AppShell() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Protected guard={!state.onboarded}>
+        <Stack.Protected guard={!canOpenGarage}>
           <Stack.Screen name="welcome" />
         </Stack.Protected>
-        <Stack.Protected guard={state.onboarded}>
+        <Stack.Protected guard={canOpenGarage}>
           <Stack.Screen name="vehicle" />
           <Stack.Screen name="analysis" />
           <Stack.Screen name="documents" />

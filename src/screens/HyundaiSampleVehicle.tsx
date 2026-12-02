@@ -48,7 +48,7 @@ export function SampleContent({
       <Text style={shared.text}>
         이 계정은 현대 개발자 API의 샘플 차량 정보를 불러와요. 내 실차 정보는 아니에요.
       </Text>
-      <Text style={shared.muted}>불러온 정보를 확인하고 차량 이름을 정한 뒤 등록할 수 있어요.</Text>
+      <Text style={shared.muted}>누적 주행거리와 차량 정보를 자동으로 채워요. 확인 후 등록해 주세요.</Text>
       <Button title="현대 API로 차량 정보 불러오기" onPress={load} disabled={busy} loading={busy} />
       {error ? <Notice title={error} tone="error" /> : null}
     </Card>

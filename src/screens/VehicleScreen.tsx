@@ -75,7 +75,15 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
     if (!session || !isMounted() || !isCurrentClient(client)) return;
     setSamplePreview(preview);
     setKm(String(preview.status.odometer_km));
-    if (!name.trim()) setName('나의 현대차');
+    const saved = preview.savedVehicle;
+    setName(saved?.name ?? '나의 아반떼');
+    setCatalogId(saved ? saved.catalogId : 'avante-ad-2016');
+    setModel(saved?.model ?? '현대 아반떼 · 2016');
+    setManufacturer(saved ? saved.manufacturer ?? '' : '현대');
+    setModelName(saved ? saved.modelName ?? '' : '아반떼');
+    setYear(saved ? String(saved.modelYear ?? '') : '2016');
+    setFuel(saved ? saved.fuel ?? '' : '휘발유');
+    setType(saved?.powertrain ?? 'ICE');
     setMethod('manual');
     setErrors({});
   }
@@ -331,8 +339,9 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
         <View style={shared.stack}>
           <Chip label="현대 개발자 API 샘플" />
           <Text style={shared.muted}>
-            누적 주행거리는 현대 API에서 불러왔어요. 제공되지 않는 차종·연식은 직접 확인해 입력해
-            주세요.
+            {samplePreview.savedVehicle
+              ? '누적 주행거리는 현대 Sample API에서, 차량 정보는 이 계정에 등록한 샘플 차량에서 불러왔어요.'
+              : '누적 주행거리는 현대 Sample API 값이에요. 차종·연식·연료는 DriveMate 예시인 2016년식 아반떼 AD 가솔린으로 채웠어요. 등록 전에 바꿀 수 있어요.'}
           </Text>
           <Text style={shared.muted}>
             API 수신 시각: {new Date(samplePreview.status.received_at).toLocaleString('ko-KR')}

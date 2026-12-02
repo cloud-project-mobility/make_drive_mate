@@ -79,7 +79,7 @@ export interface IntegrationStatus {
   providers: Record<
     'kakao' | 'google_calendar' | 'hyundai',
     {
-      mode: 'mock' | 'disconnected' | 'live';
+      mode: 'mock' | 'disconnected' | 'live' | 'sample';
       configured: boolean;
       connected: boolean;
       live_verified: boolean;
@@ -465,7 +465,8 @@ export class BackendClient {
           const provider = (value.providers as ObjectData)[name];
           return (
             object(provider) &&
-            ['mock', 'live', 'disconnected'].includes(String(provider.mode)) &&
+            (['mock', 'live', 'disconnected'].includes(String(provider.mode)) ||
+              (name === 'hyundai' && provider.mode === 'sample')) &&
             typeof provider.configured === 'boolean' &&
             typeof provider.connected === 'boolean' &&
             typeof provider.live_verified === 'boolean' &&

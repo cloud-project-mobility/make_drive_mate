@@ -17,6 +17,7 @@ export interface HyundaiSampleStatus {
   powertrain?: Powertrain;
 }
 export interface HyundaiSamplePreview {
+  savedVehicle?: Vehicle;
   status: HyundaiSampleStatus;
 }
 export interface HyundaiSample extends HyundaiSamplePreview {
@@ -97,7 +98,9 @@ export function parseHyundaiSamplePreview(value: unknown): HyundaiSamplePreview 
   const status = parseStatus(value.status);
   if (status.transport_verified !== true)
     throw new BackendError('현대 API에서 확인된 차량 정보가 아니에요.', 502, 'invalid_response');
-  return { status };
+  if (value.savedVehicle !== undefined && !isVehicle(value.savedVehicle))
+    throw new BackendError('저장된 샘플 차량 정보를 확인하지 못했어요.', 502, 'invalid_response');
+  return { status, ...(isVehicle(value.savedVehicle) ? { savedVehicle: copyVehicle(value.savedVehicle) } : {}) };
 }
 
 export async function previewHyundaiSample(

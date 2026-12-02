@@ -350,13 +350,11 @@ async function registerOfficialSample(
   expect(
     JSON.parse((await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')))!).vehicles,
   ).toEqual([]);
-  await page.getByRole('button', { name: '차종 목록에서 선택', exact: true }).click();
-  await page.getByRole('textbox', { name: '차종 검색', exact: true }).fill('아반떼');
-  await page.getByRole('button', { name: /^현대 아반떼 AD .* 선택$/ }).click();
-  await page.getByRole('textbox', { name: '차량 연식 (년)', exact: true }).fill('2016');
+  await expect(page.getByRole('textbox', { name: '차량 연식 (년)', exact: true })).toHaveValue('2016');
+  await expect(page.getByRole('textbox', { name: '차량 이름', exact: true })).toHaveValue('나의 아반떼');
   await page.getByRole('textbox', { name: '차량 이름', exact: true }).fill(vehicle.name);
   await page.getByRole('button', { name: /^분석에 사용할 차량 세부 정보/ }).click();
-  await page.getByRole('textbox', { name: '등록 연료 (선택)', exact: true }).fill('휘발유');
+  await expect(page.getByRole('textbox', { name: '등록 연료 (선택)', exact: true })).toHaveValue('휘발유');
   await page.getByRole('button', { name: '등록하고 시작하기', exact: true }).click();
   await expect(page.getByRole('tab', { name: '내 차', exact: true })).toBeVisible();
   expect(calls.sampleSave).toBe(1);
@@ -388,6 +386,7 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   expect(setup.calls.calendar).toBe(0);
   await expect.poll(() => setup.calls.googlePopup).toBe(1);
   await account(page);
+  await expect(page.getByRole('button', { name: '일정 불러오기', exact: true })).toBeVisible();
   const profileCard = page.getByText(profile.email, { exact: true }).locator('..');
   await expect(profileCard.getByText(profile.name, { exact: true })).toBeVisible();
   await expect(page.getByText('Google 계정으로 로그인됨', { exact: true })).toBeVisible();

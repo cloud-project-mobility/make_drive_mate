@@ -56,7 +56,7 @@ public class HyundaiSampleController {
         registration.requireSample((String) user.get("id"));
         if (body != null) throw ApiException.invalid();
         validateRequest(powertrain, null, request);
-        return Map.of("status", samples.preview(powertrain));
+        return samples.previewRegistration((String) user.get("id"), powertrain);
     }
 
     private static void validateRequest(String powertrain, JsonNode body, HttpServletRequest request) {

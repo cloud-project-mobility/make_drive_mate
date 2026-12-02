@@ -47,6 +47,12 @@ public class HyundaiSampleService {
         return sample;
     }
 
+    public Map<String, Object> previewRegistration(String userId, String powertrain) {
+        JsonNode latest = preview(powertrain);
+        StoredSample saved = findStored(userId);
+        return saved == null ? Map.of("status", latest) : Map.of("status", latest, "savedVehicle", saved.vehicle());
+    }
+
     public Map<String, Object> refresh(String userId, String powertrain) { return refresh(userId, powertrain, null); }
 
     public Map<String, Object> refresh(String userId, String powertrain, JsonNode details) {

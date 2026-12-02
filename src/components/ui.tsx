@@ -131,7 +131,9 @@ export function Screen({
         s.screen,
         { paddingTop: native ? (pathname === '/' ? 0 : insets.top) : tabHeader ? 0 : insets.top },
       ]}
-      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+      behavior={
+        Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined
+      }
     >
       {native && header}
       {scroll ? (
@@ -171,14 +173,14 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'white' | 'glass';
   disabled?: boolean;
   icon?: IconName;
   loading?: boolean;
   testID?: string;
   buttonRef?: React.Ref<View>;
 }) {
-  const dark = variant === 'primary' || variant === 'danger';
+  const dark = variant === 'primary' || variant === 'danger' || variant === 'glass';
   return (
     <Pressable
       ref={buttonRef}
@@ -194,6 +196,13 @@ export function Button({
         variant === 'secondary' && s.secondary,
         variant === 'ghost' && s.ghost,
         variant === 'danger' && { backgroundColor: C.red },
+        variant === 'white' && { backgroundColor: '#FFFFFF', minHeight: 56, borderRadius: 16 },
+        variant === 'glass' && {
+          backgroundColor: 'rgba(255,255,255,0.13)',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.24)',
+          borderRadius: 16,
+        },
         (disabled || loading) && { opacity: 0.45 },
         pressed && { opacity: 0.75 },
       ]}
@@ -203,7 +212,9 @@ export function Button({
       ) : (
         icon && <Icon name={icon} color={dark ? '#fff' : C.primary} size={18} />
       )}
-      <Text style={[s.buttonText, !dark && { color: C.primary }]}>{title}</Text>
+      <Text style={[s.buttonText, !dark && { color: variant === 'white' ? '#0B1220' : C.primary }]}>
+        {title}
+      </Text>
     </Pressable>
   );
 }

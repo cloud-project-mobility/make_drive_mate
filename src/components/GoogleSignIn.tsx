@@ -19,12 +19,14 @@ export default function GoogleSignIn({
   disabled = false,
   title,
   description,
+  onDark = false,
 }: {
   onAuthenticated?: (result: GoogleAuthenticationResult) => void;
   link?: boolean;
   disabled?: boolean;
   title?: string;
   description?: string;
+  onDark?: boolean;
 }) {
   const { client, authenticateGoogle, googleSigningIn, cancelGoogleLogin } = useBackend();
   const [availability, setAvailability] = useState<{
@@ -102,6 +104,8 @@ export default function GoogleSignIn({
   return (
     <View style={shared.stack}>
       <Button
+        variant={onDark ? 'white' : 'primary'}
+        icon={onDark ? 'calendar' : undefined}
         title={title ?? (link ? 'Google 계정 연결' : 'Google로 시작하기')}
         onPress={() => {
           void signIn();
@@ -122,7 +126,11 @@ export default function GoogleSignIn({
         <Notice title="Google 로그인 설정을 확인하고 있어요. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요." />
       ) : null}
       {googleSigningIn ? (
-        <Button title="Google 로그인 취소" variant="ghost" onPress={cancelGoogleLogin} />
+        <Button
+          title="Google 로그인 취소"
+          variant={onDark ? 'glass' : 'ghost'}
+          onPress={cancelGoogleLogin}
+        />
       ) : null}
       {error ? <Notice title={error} tone="error" /> : null}
     </View>

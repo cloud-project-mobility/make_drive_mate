@@ -509,9 +509,9 @@ test('a late synthetic Calendar response cannot reappear after the Google sessio
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(page.getByTestId('google-sign-in')).toBeVisible();
   setup.calendarGate.resolve();
-  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google로 계속하기', exact: true })).toBeVisible();
   await page.goto(`${api}/trips`);
-  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google로 계속하기', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '이동 계획', exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: `${setup.event.title} 일정 선택`, exact: true }),

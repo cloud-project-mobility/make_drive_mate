@@ -237,7 +237,7 @@ export default function SettingsScreen() {
                 <SectionTitle title="출발 알림" />
                 <Text style={shared.muted}>
                   {Platform.OS === 'web'
-                    ? '웹에서는 앱 안에서 계획을 확인해요. 기기 알림은 모바일 앱에서 설정해 주세요.'
+                    ? '웹은 탭을 열어 둔 동안, 모바일 앱은 기기 알림으로 출발 10분 전에 알려드려요.'
                     : '계획에서 알림을 켤 때 기기 권한을 요청해요.'}
                 </Text>
                 <Button

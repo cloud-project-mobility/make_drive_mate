@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, Field, Icon, shared } from '../components/ui';
 import { backendMessage, type Place, type ProviderSource } from '../services/backend';
@@ -10,6 +10,7 @@ type Matches = { source: ProviderSource; places: Place[] };
 export function PlaceSearchField({
   kind,
   initialQuery,
+  selectExact = false,
   value,
   error,
   active,
@@ -20,6 +21,7 @@ export function PlaceSearchField({
 }: {
   kind: 'origin' | 'destination';
   initialQuery?: string;
+  selectExact?: boolean;
   value: string;
   error?: string;
   active: boolean;
@@ -30,7 +32,9 @@ export function PlaceSearchField({
 }) {
   const label = kind === 'origin' ? '출발지' : '도착지';
   const { client, session } = useBackend();
-  const [search, setSearch] = useState<Search | null>(() => initialQuery?.trim() ? { query: initialQuery.trim(), immediate: true } : null);
+  const [search, setSearch] = useState<Search | null>(() =>
+    initialQuery?.trim() ? { query: initialQuery.trim(), immediate: true } : null,
+  );
   const [response, setResponse] = useState<{
     search: Search;
     matches?: Matches;
@@ -66,6 +70,23 @@ export function PlaceSearchField({
       controller.abort();
     };
   }, [client, current]);
+
+  const applied = useRef<Matches | null>(null);
+  useEffect(() => {
+    if (
+      !selectExact ||
+      !matches ||
+      matches === applied.current ||
+      matches.places.length !== 1 ||
+      current?.query !== initialQuery?.trim()
+    )
+      return;
+    const place = matches.places[0];
+    if (![place.name, place.address].some((label) => label?.trim() === current?.query)) return;
+    applied.current = matches;
+    onSelect(place, matches.source);
+    onDismiss();
+  }, [current, initialQuery, matches, onDismiss, onSelect, selectExact]);
 
   function start(text: string, immediate = false) {
     onActivate();

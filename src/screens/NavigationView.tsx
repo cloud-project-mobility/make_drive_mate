@@ -35,6 +35,10 @@ type Props = {
   plan: NavigationStops;
   vehicleId?: string;
   direct?: boolean;
+  driveFirst?: boolean;
+  startOnOpen?: boolean;
+  calendarNavigation?: boolean;
+  eventTitle?: string;
   onEnd: () => void;
   onStartLocation: (selected?: NavigationStops) => void;
   locationError: string | null;
@@ -50,11 +54,17 @@ export default function NavigationView({
   plan,
   vehicleId,
   direct = false,
+  driveFirst = false,
+  startOnOpen = false,
+  calendarNavigation = false,
+  eventTitle,
   onEnd,
   onStartLocation,
   locationError,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const [showDriveMap, setShowDriveMap] = useState(driveFirst && !plan.destinationPoint);
+  const [originFix, setOriginFix] = useState<Coordinates>();
   const [emergency, setEmergency] = useState(false);
   const [initialRoute, setInitialRoute] = useState<RouteEstimate>();
   const [name, setName] = useState(plan.destination);
@@ -63,6 +73,13 @@ export default function NavigationView({
       ? { origin: plan.originPoint, destination: plan.destinationPoint }
       : null,
   );
+  const startedOnOpen = useRef(false);
+  useEffect(() => {
+    if (startOnOpen && !startedOnOpen.current) {
+      startedOnOpen.current = true;
+      onStartLocation();
+    }
+  }, [onStartLocation, startOnOpen]);
   return (
     <Modal
       visible
@@ -75,6 +92,7 @@ export default function NavigationView({
             <Guidance
               stops={stops}
               initialRoute={initialRoute}
+              eventTitle={eventTitle}
               vehicleId={vehicleId}
               destination={name}
               suspended={emergency}
@@ -83,10 +101,19 @@ export default function NavigationView({
               onStartLocation={onStartLocation}
               locationError={locationError}
             />
+          ) : showDriveMap ? (
+            <DriveMapLanding
+              onEnd={onEnd}
+              onDestination={(fix) => {
+                setOriginFix(fix);
+                setShowDriveMap(false);
+              }}
+            />
           ) : (
             <SelectStops
-              plan={plan}
+              plan={originFix ? { ...plan, origin: '현재 위치', originPoint: originFix } : plan}
               direct={direct}
+              calendarNavigation={calendarNavigation}
               onEnd={onEnd}
               onConfirm={(next, names, route) => {
                 setInitialRoute(route);
@@ -118,12 +145,14 @@ export default function NavigationView({
 
 function SelectStops({
   plan,
+  calendarNavigation,
   direct,
   onEnd,
   onConfirm,
 }: {
   plan: NavigationStops;
   direct: boolean;
+  calendarNavigation: boolean;
   onEnd: () => void;
   onConfirm: (stops: Stops, names: NavigationStops, route: RouteEstimate) => void;
 }) {
@@ -162,6 +191,23 @@ function SelectStops({
   }, [client, points, attempt]);
   const current = result?.points === points && result.attempt === attempt ? result : undefined;
   const route = current?.route;
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (
+      !calendarNavigation ||
+      !route ||
+      !points.origin ||
+      !points.destination ||
+      autoStarted.current
+    )
+      return;
+    autoStarted.current = true;
+    onConfirm(
+      { origin: points.origin, destination: points.destination },
+      { ...names, originPoint: points.origin, destinationPoint: points.destination },
+      route,
+    );
+  }, [calendarNavigation, route, points, names, onConfirm]);
   const preview = useMemo(
     () => ({
       origin: points.origin,
@@ -213,6 +259,7 @@ function SelectStops({
           <PlaceSearchField
             key={kind}
             kind={kind}
+            selectExact={calendarNavigation && kind === 'destination'}
             initialQuery={kind === 'destination' && direct ? plan.destination : undefined}
             value={names[kind]}
             active={active === kind}
@@ -288,8 +335,119 @@ function SelectStops({
   );
 }
 
+function useNavigationFix(enabled: boolean, gpsAttempt: number) {
+  const [guestFix, setGuestFix] = useState<DeviceFix | null>(null);
+  const [guestError, setGuestError] = useState('');
+  useEffect(() => {
+    if (!enabled) return;
+    let closed = false;
+    let subscription: Location.LocationSubscription | undefined;
+    async function watch() {
+      if (Platform.OS !== 'web' && !(await Location.requestForegroundPermissionsAsync()).granted)
+        throw Error();
+      if (closed) return;
+      const sub = await watchForegroundPosition(
+        ({ coords, timestamp }) => {
+          if (!closed) {
+            setGuestError('');
+            setGuestFix({
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              accuracy: coords.accuracy,
+              timestamp,
+            });
+          }
+        },
+        () => {
+          if (!closed) {
+            setGuestFix(null);
+            setGuestError('위치 권한과 GPS 신호를 확인해 주세요.');
+          }
+        },
+      );
+      if (closed) sub.remove();
+      else subscription = sub;
+    }
+    void watch().catch(() => {
+      if (!closed) setGuestError('현재 위치를 확인할 수 없어요. 위치 권한을 허용해 주세요.');
+    });
+    return () => {
+      closed = true;
+      subscription?.remove();
+    };
+  }, [enabled, gpsAttempt]);
+  return { guestFix, guestError };
+}
+
+function DriveMapLanding({
+  onEnd,
+  onDestination,
+}: {
+  onEnd: () => void;
+  onDestination: (fix?: Coordinates) => void;
+}) {
+  const recorder = useTripRecorder();
+  const [visible, setVisible] = useState(true);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const sync = () =>
+      setVisible(
+        Platform.OS === 'web'
+          ? document.visibilityState !== 'hidden'
+          : AppState.currentState === 'active',
+      );
+    sync();
+    const sub = AppState.addEventListener('change', sync);
+    if (Platform.OS === 'web') document.addEventListener('visibilitychange', sync);
+    const timer = setInterval(() => setNow(Date.now()), 3000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+      if (Platform.OS === 'web') document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+  const { guestFix, guestError } = useNavigationFix(visible && !recorder.activeTrip, 0);
+  const reading = recorder.activeTrip ? recorder.position : guestFix;
+  const accuracy = recorder.activeTrip ? recorder.accuracy : guestFix?.accuracy;
+  const position =
+    visible &&
+    reading &&
+    accuracy != null &&
+    accuracy <= GPS_MAX_ACCURACY_METERS &&
+    Math.abs(now - reading.timestamp) < 30000
+      ? reading
+      : null;
+  const data = useMemo(() => ({ geometry: emptyPath }), []);
+  return (
+    <>
+      <View style={s.banner}>
+        <Text accessibilityRole="header" style={s.headline}>
+          DriveMate 내비
+        </Text>
+      </View>
+      <NavigationMap data={data} position={position} />
+      <View style={s.bottom}>
+        <Text style={shared.muted}>
+          {position ? '현재 위치에서 출발' : guestError || '현재 위치를 확인하고 있어요…'}
+        </Text>
+        <Button
+          title="목적지 입력"
+          icon="search"
+          onPress={() =>
+            onDestination(
+              position ? { latitude: position.latitude, longitude: position.longitude } : undefined,
+            )
+          }
+        />
+        <Button title="닫기" variant="ghost" onPress={onEnd} />
+      </View>
+    </>
+  );
+}
+
 function Guidance({
   stops,
+  eventTitle,
   initialRoute,
   vehicleId,
   destination,
@@ -352,47 +510,8 @@ function Guidance({
       stopVoice();
     };
   }, [stopVoice]);
-  const [guestFix, setGuestFix] = useState<DeviceFix | null>(null);
-  const [guestError, setGuestError] = useState('');
   const [gpsAttempt, setGpsAttempt] = useState(0);
-  useEffect(() => {
-    if (vehicleId || !visible) return;
-    let closed = false;
-    let subscription: Location.LocationSubscription | undefined;
-    async function watch() {
-      if (Platform.OS !== 'web' && !(await Location.requestForegroundPermissionsAsync()).granted)
-        throw Error();
-      if (closed) return;
-      const sub = await watchForegroundPosition(
-        ({ coords, timestamp }) => {
-          if (!closed) {
-            setGuestError('');
-            setGuestFix({
-              latitude: coords.latitude,
-              longitude: coords.longitude,
-              accuracy: coords.accuracy,
-              timestamp,
-            });
-          }
-        },
-        () => {
-          if (!closed) {
-            setGuestFix(null);
-            setGuestError('위치 권한과 GPS 신호를 확인해 주세요.');
-          }
-        },
-      );
-      if (closed) sub.remove();
-      else subscription = sub;
-    }
-    void watch().catch(() => {
-      if (!closed) setGuestError('현재 위치를 확인할 수 없어요. 위치 권한을 허용해 주세요.');
-    });
-    return () => {
-      closed = true;
-      subscription?.remove();
-    };
-  }, [vehicleId, visible, gpsAttempt]);
+  const { guestFix, guestError } = useNavigationFix(!vehicleId && visible, gpsAttempt);
   const recorderFix =
     recorder.status === 'recording' &&
     recorder.position &&
@@ -474,7 +593,9 @@ function Guidance({
     if (!announced.current) {
       announced.current = true;
       key = 'start';
-      phrase = '경로 안내를 시작하겠습니다.';
+      phrase = eventTitle
+        ? eventTitle + ' 일정의 경로 안내를 시작합니다.'
+        : '경로 안내를 시작하겠습니다.';
     } else if (arrived) {
       key = 'arrival';
       phrase = '목적지에 도착했습니다.';
@@ -492,13 +613,13 @@ function Guidance({
       lastSpoken.current = key;
       Speech.speak(phrase, { language: 'ko-KR' });
     }
-  }, [route, visible, sound, arrived, off, next, match]);
+  }, [route, visible, sound, arrived, off, next, match, eventTitle]);
   return (
     <>
       <View style={s.banner}>
         <View style={shared.between}>
           <Text style={s.eyebrow}>
-            {route?.source === 'mock' ? '예시 경로' : 'DriveMate 길안내'}
+            {route?.source === 'mock' ? '예시 경로' : eventTitle || 'DriveMate 길안내'}
           </Text>
           <Button title="긴급 도움" icon="phone" variant="danger" onPress={onEmergency} />
         </View>

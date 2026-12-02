@@ -202,7 +202,7 @@ test('DriveMate opens the in-app road map, follows GPS, and discards a trip on r
     ];
     await request.fulfill({ response, json: route });
   });
-  await page.getByRole('button', { name: '앱에서 길안내 시작', exact: true }).click();
+  await page.getByRole('button', { name: /출발하기$/ }).click();
   await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: '시청 방면으로 우회전', exact: true }),
@@ -303,7 +303,7 @@ test('saved route polling ignores GPS observations and stops after navigation', 
       ),
     );
   });
-  await page.getByRole('button', { name: /출발하기$/ }).click();
+  await page.getByRole('button', { name: '길안내 없이 기록', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   for (const accuracy of [5, 7, 9]) {
     await page.evaluate(

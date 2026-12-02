@@ -1,6 +1,6 @@
 import { rememberCalendarDestination } from '../services/calendarDestination';
 import { useCallback, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Card, C, shared } from '../components/ui';
 import { useBackend } from '../state/BackendProvider';
@@ -8,7 +8,19 @@ import { backendMessage, type CalendarEvent } from '../services/backend';
 import type { TripPlan } from '../domain/types';
 import { localDateValue, timeLabel } from './tripParts';
 
-export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
+import { calendarReminder, type DriveReminder } from '../domain/driveReminder';
+
+export default function WeekPlanner({
+  plans,
+  scheduledIds,
+  disabled,
+  onReminder,
+}: {
+  plans: TripPlan[];
+  scheduledIds: string[];
+  disabled: boolean;
+  onReminder: (r: DriveReminder) => Promise<void>;
+}) {
   const { session, client } = useBackend();
   const [start, setStart] = useState(() => {
     const d = new Date();
@@ -78,6 +90,7 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
               detail: '이동 계획',
               planId: p.id,
               location: null,
+              reminder: null,
             })),
           ...(current?.events ?? [])
             .filter((e) =>
@@ -105,6 +118,7 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
                 (e.location ? ' · ' + e.location : ''),
               planId: '',
               location: e.location?.trim() || null,
+              reminder: calendarReminder(session!.user.id, e),
             })),
         ].sort((a, b) => a.order.localeCompare(b.order));
         return (
@@ -141,6 +155,23 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
                       {row.label}
                     </Text>
                     <Text style={shared.muted}>{row.detail}</Text>
+                    {row.reminder &&
+                      (row.reminder.time > Date.now() ||
+                        scheduledIds.includes(row.reminder.id)) && (
+                        <Button
+                          title={
+                            scheduledIds.includes(row.reminder.id)
+                              ? '일정 알림 해제'
+                              : '일정 시작 10분 전 알림'
+                          }
+                          icon="bell"
+                          variant="ghost"
+                          disabled={disabled}
+                          onPress={() => {
+                            if (row.reminder) void onReminder(row.reminder);
+                          }}
+                        />
+                      )}
                     {row.location && session && (
                       <Button
                         title="일정 장소로 길안내"
@@ -165,6 +196,9 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
           </View>
         );
       })}
+      {google && Platform.OS === 'web' && (
+        <Text style={shared.muted}>웹 알림은 이 탭을 열어 둔 동안 표시돼요.</Text>
+      )}
       {google && !current && <Text style={shared.muted}>Google 일정을 확인하고 있어요…</Text>}
       {!!current?.error && (
         <>

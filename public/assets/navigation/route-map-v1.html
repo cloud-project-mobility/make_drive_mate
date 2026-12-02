@@ -40,6 +40,9 @@
     }
     function drawPosition() {
       if (!map) return;
+      const hasPath = (route?.geometry.length || 0) >= 2;
+      document.getElementById('overview').hidden = !hasPath;
+      document.getElementById('controls').hidden = !hasPath && !position;
       document.getElementById('follow').disabled = !position;
       if (!position) {
         if (own) own.setMap(null);
@@ -81,7 +84,6 @@
       if (!position || !following) overview();
       drawPosition();
       statusBox.hidden = true;
-      document.getElementById('controls').hidden = !path.length;
     }
     function receive(message) {
       if (message?.type === 'route') { route = message.data; drawRoute(); }

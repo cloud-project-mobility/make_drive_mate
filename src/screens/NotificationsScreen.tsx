@@ -12,9 +12,12 @@ import {
 } from '../services/notifications';
 import { dateLabel, timeLabel } from './tripParts';
 import { useNow } from './useNow';
+import { useBackend } from '../state/BackendProvider';
+import { drivePlanPath } from '../services/calendarDestination';
 
 export default function NotificationsScreen() {
   const { state } = useApp();
+  const { client, session } = useBackend();
   const now = useNow();
   const [scheduledIds, setScheduledIds] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export default function NotificationsScreen() {
   useFocusEffect(
     useCallback(() => {
       let mounted = true;
-      if (Platform.OS !== 'web')
+      if (session || Platform.OS !== 'web')
         listScheduledDepartures()
           .then((items) => {
             if (mounted) setScheduledIds(items.map((item) => item.planId));
@@ -37,7 +40,7 @@ export default function NotificationsScreen() {
       return () => {
         mounted = false;
       };
-    }, []),
+    }, [session]),
   );
   async function toggle(plan: TripPlan) {
     setBusy(plan.id);
@@ -49,13 +52,13 @@ export default function NotificationsScreen() {
         setScheduledIds((ids) => ids.filter((id) => id !== plan.id));
         setMessage('이 계획의 기기 출발 알림을 해제했어요.');
       } else {
-        const result = await scheduleDeparture(plan);
+        const result = await scheduleDeparture(plan, session?.user.id);
         if (!result.ok) {
           setError(result.error);
           return;
         }
         setScheduledIds((ids) => [...ids, plan.id]);
-        setMessage('권장 출발 시간에 기기 알림을 보내도록 예약했어요.');
+        setMessage('출발 10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
       }
     } catch {
       setError('알림을 변경하지 못했어요. 기기 알림 권한을 확인하고 다시 시도해 주세요.');
@@ -80,8 +83,8 @@ export default function NotificationsScreen() {
           </Text>
           <Text style={shared.muted}>
             {Platform.OS === 'web'
-              ? '웹에서는 기기 알림을 예약할 수 없어요. 모바일 앱에서 알림을 설정해 주세요.'
-              : '알림 켜기를 누를 때 기기 권한을 요청해요. 알림을 허용하면 권장 출발 시간에 한 번 알려드려요.'}
+              ? '이 탭을 열어 두면 출발 10분 전에 알려드려요. 브라우저 알림도 허용하면 화면 밖에서도 알림을 볼 수 있어요.'
+              : '알림 켜기를 누를 때 기기 권한을 요청해요. 허용하면 출발 10분 전에 일정 이름과 주행 버튼을 표시해요.'}
           </Text>
         </View>
       </Card>
@@ -133,16 +136,22 @@ export default function NotificationsScreen() {
               <View style={s.actions}>
                 <View style={s.action}>
                   <Button
-                    title="이동 계획 열기"
+                    title={session && !past ? '주행' : '이동 계획 열기'}
                     variant="secondary"
                     icon="arrow-up-right"
-                    onPress={() => router.push({ pathname: '/route', params: { id: plan.id } })}
+                    onPress={() =>
+                      router.push(
+                        session && !past
+                          ? drivePlanPath(client, plan.id)
+                          : { pathname: '/route', params: { id: plan.id } },
+                      )
+                    }
                   />
                 </View>
-                {Platform.OS !== 'web' && (
+                {(session || Platform.OS !== 'web') && (
                   <View style={s.action}>
                     <Button
-                      title={scheduled ? '알림 해제' : '알림 켜기'}
+                      title={scheduled ? '알림 해제' : '출발 10분 전 알림'}
                       icon={scheduled ? 'bell-off' : 'bell'}
                       variant="ghost"
                       loading={busy === plan.id}

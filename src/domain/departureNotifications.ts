@@ -2,14 +2,16 @@ import type { ActionResult, TripPlan } from './types';
 
 export type DepartureNotificationResult = ActionResult & { identifier?: string };
 
-interface DepartureNotificationAdapter {
-  schedule: (plan: TripPlan) => Promise<DepartureNotificationResult>;
+interface DepartureNotificationAdapter<T extends { id: string }> {
+  schedule: (plan: T) => Promise<DepartureNotificationResult>;
   cancel: (planId: string) => Promise<void>;
   cancelAll: () => Promise<void>;
 }
 
 /** Keep native writes ordered even when a screen closes before its request finishes. */
-export function createDepartureNotificationCoordinator(adapter: DepartureNotificationAdapter) {
+export function createDepartureNotificationCoordinator<T extends { id: string } = TripPlan>(
+  adapter: DepartureNotificationAdapter<T>,
+) {
   let pending: Promise<void> = Promise.resolve();
   let generation = 0;
   let cancellingAll = 0;
@@ -30,7 +32,7 @@ export function createDepartureNotificationCoordinator(adapter: DepartureNotific
     return { ok: false, error: '계획 삭제 또는 데이터 변경으로 출발 알림 예약을 취소했어요.' };
   }
 
-  function schedule(plan: TripPlan): Promise<DepartureNotificationResult> {
+  function schedule(plan: T): Promise<DepartureNotificationResult> {
     if (cancellingAll || cancellingPlans.has(plan.id)) return Promise.resolve(cancelled());
     const startedGeneration = generation;
     const startedPlanGeneration = planGenerations.get(plan.id) ?? 0;

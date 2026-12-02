@@ -1,4 +1,8 @@
-import { calendarDestination } from '../services/calendarDestination';
+import {
+  calendarDestination,
+  calendarDrive,
+  hasDriveIntent,
+} from '../services/calendarDestination';
 import React, { useRef, useState } from 'react';
 import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -26,10 +30,11 @@ import LiveLocationCard from '../components/LiveLocationCard';
 import NavigationView, { type NavigationStops } from './NavigationView';
 
 export default function RouteScreen() {
-  const { id, mode, event } = useLocalSearchParams<{
+  const { id, mode, event, drive } = useLocalSearchParams<{
     id?: string;
     mode?: string;
     event?: string;
+    drive?: string;
   }>();
   const { state, getCurrentState } = useApp();
   const { session, client } = useBackend();
@@ -40,8 +45,16 @@ export default function RouteScreen() {
   const [confirm, setConfirm] = useState<'finish' | 'navigation' | 'cancel' | null>(null);
   const [completed, setCompleted] = useState(false);
   const [navigationId, setNavigationId] = useState<string | null>(() =>
-    mode === 'direct' && !recorder.activeTrip ? 'direct' : null,
+    id &&
+    hasDriveIntent(client, id, drive) &&
+    (!recorder.activeTrip || recorder.activeTrip.planId === id)
+      ? id
+      : (mode === 'direct' && !recorder.activeTrip) ||
+          (mode === 'drive' && !recorder.activeTrip?.planId)
+        ? 'direct'
+        : null,
   );
+  const [driveFirst, setDriveFirst] = useState(mode === 'drive');
   const [directRoute, setDirectRoute] = useState<NavigationStops | null>(null);
   const [savedTrip, setSavedTrip] = useState<ActiveTrip | null>(null);
   const [settling, setSettling] = useState(false);
@@ -179,6 +192,16 @@ export default function RouteScreen() {
     if (active) void resume();
     else void start(plan ? undefined : selected);
   }
+  function openNavigation() {
+    if (plan) setNavigationId(plan.id);
+    else {
+      setDriveFirst(true);
+      setDirectRoute(null);
+      setCompleted(false);
+      setSavedTrip(null);
+      setNavigationId('direct');
+    }
+  }
   function endNavigation() {
     setNavigationId(null);
     if (active) {
@@ -222,9 +245,11 @@ export default function RouteScreen() {
     </View>
   ) : (
     <Button
-      title={vehicle ? `${vehicle.name} · 출발하기` : '차량 등록하고 시작'}
+      title={vehicle ? `${vehicle.name} · 출발하기` : session ? '주행 시작' : '차량 등록하고 시작'}
       icon="play"
-      onPress={vehicle ? () => void start() : () => router.push('/vehicle')}
+      onPress={
+        session ? openNavigation : vehicle ? () => void start() : () => router.push('/vehicle')
+      }
       loading={requesting}
       disabled={settling}
       testID="start-trip"
@@ -250,16 +275,21 @@ export default function RouteScreen() {
     >
       {session &&
         ((plan && navigationId === plan.id) ||
-          (navigationId === 'direct' && !plan && (!active || !!directRoute))) && (
+          (navigationId === 'direct' && !plan && (!active || !!directRoute || driveFirst))) && (
           <NavigationView
             key={`${session.user.id}:${navigationId}`}
             direct={!plan}
+            driveFirst={driveFirst}
+            calendarNavigation={!!calendarDrive(client, session.user.id, event)}
+            eventTitle={plan?.eventTitle || calendarDrive(client, session.user.id, event)?.title}
+            startOnOpen={!!(plan?.originPoint && plan.destinationPoint)}
             vehicleId={vehicle?.id}
             plan={
               plan ??
               directRoute ?? {
                 origin: '',
-                destination: calendarDestination(client, session.user.id, event),
+                destination:
+                  active?.destination || calendarDestination(client, session.user.id, event),
               }
             }
             onEnd={endNavigation}
@@ -278,6 +308,7 @@ export default function RouteScreen() {
           title="길찾기"
           icon="navigation"
           onPress={() => {
+            setDriveFirst(false);
             setDirectRoute(null);
             setCompleted(false);
             setSavedTrip(null);
@@ -423,10 +454,7 @@ export default function RouteScreen() {
                     <Button
                       title="앱에서 길안내 시작"
                       icon="navigation"
-                      onPress={() => {
-                        setNavigationId(plan.id);
-                        if (plan.originPoint && plan.destinationPoint) startNavigationLocation();
-                      }}
+                      onPress={openNavigation}
                       disabled={requesting || settling}
                     />
                     <Text style={shared.muted}>
@@ -446,7 +474,7 @@ export default function RouteScreen() {
               <Text style={[shared.muted, { textAlign: 'center' }]}>
                 {Platform.OS === 'web'
                   ? '위치 권한을 허용하고 시작하면\n앱을 보고 있는 동안 실제 이동 거리를 기록해요.'
-                  : '출발하기를 누르고 위치 권한을 허용하면\nGPS로 실제 이동 거리를 기록해요.'}
+                  : '출발하기를 누르면 DriveMate 내비가 열려요.'}
               </Text>
               <Button
                 title="도착 시간과 경로도 계획하기"
@@ -549,6 +577,14 @@ export default function RouteScreen() {
               <Text style={s.distanceUnit}> km</Text>
             </Text>
             <Text style={shared.muted}>이번 주행에서 측정한 거리</Text>
+            {session && vehicle && !active && !completed && (
+              <Button
+                title="길안내 없이 기록"
+                variant="secondary"
+                onPress={() => void start()}
+                disabled={requesting || settling}
+              />
+            )}
             <View style={s.divider} />
             <View style={shared.between}>
               <Text style={shared.muted}>기록 시간</Text>

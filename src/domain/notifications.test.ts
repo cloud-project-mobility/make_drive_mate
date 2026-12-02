@@ -5,6 +5,13 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { createDepartureNotificationCoordinator } from './departureNotifications';
+import {
+  calendarReminder,
+  planReminder,
+  reminderTiming,
+  driveAction,
+  driveCategory,
+} from './driveReminder';
 import type { TripPlan } from './types';
 
 /** Execute the actual native service with only its platform and SDK boundaries replaced. */
@@ -256,6 +263,7 @@ for (const all of [false, true]) {
         return { granted: true };
       },
       setNotificationHandler() {},
+      async setNotificationCategoryAsync() {},
       async getAllScheduledNotificationsAsync() {
         return [...alarms.values()];
       },
@@ -317,6 +325,7 @@ test('native permission delay cannot schedule a departure that has already passe
       return { granted: true };
     },
     setNotificationHandler() {},
+    async setNotificationCategoryAsync() {},
     async scheduleNotificationAsync() {
       nativeSchedules += 1;
       return 'too-late';
@@ -329,4 +338,72 @@ test('native permission delay cannot schedule a departure that has already passe
   const result = await pending;
   assert.equal(result.ok, false);
   assert.equal(nativeSchedules, 0);
+});
+
+test('plan reminders count back from departure and calendar reminders count back from the event', () => {
+  const p = plan('morning');
+  p.eventTitle = '시청 미팅';
+  const start = Date.parse(p.eventAt!);
+  const r = planReminder(p, 'me');
+  assert.equal(r.time, start - 28 * 60000);
+  assert.equal(reminderTiming(r, start - 3600000)?.at, start - 38 * 60000);
+  const event = {
+    id: 'a',
+    title: '시청 미팅',
+    location: '서울시청',
+    start_at: p.eventAt,
+    all_day: false,
+  };
+  const c = calendarReminder('me', event)!;
+  assert.equal(reminderTiming(c, start - 3600000)?.title, '시청 미팅 · 일정 시작 10분 전');
+  assert.equal(reminderTiming(c, start - 120000)?.title, '시청 미팅 · 일정 시작 2분 전');
+  assert.equal(reminderTiming(c, start), null);
+  assert.equal(calendarReminder('me', { ...event, all_day: true }), null);
+  assert.equal(calendarReminder('me', { ...event, location: '' }), null);
+});
+test('native permission schedules a single actionable notification and handles a cold-start drive tap', async () => {
+  type Scheduled = {
+    identifier: string;
+    content: { title: string; categoryIdentifier: string; data: Record<string, unknown> };
+    trigger: { date: Date };
+  };
+  const scheduled: Scheduled[] = [];
+  const categories: [string, { buttonTitle: string }[]][] = [];
+  let last: unknown = null;
+  const service = nativeService({
+    AndroidImportance: { DEFAULT: 3 },
+    SchedulableTriggerInputTypes: { DATE: 'date' },
+    DEFAULT_ACTION_IDENTIFIER: 'default',
+    setNotificationHandler() {},
+    async setNotificationChannelAsync() {},
+    async setNotificationCategoryAsync(id: string, actions: { buttonTitle: string }[]) {
+      categories.push([id, actions]);
+    },
+    async getPermissionsAsync() {
+      return { granted: true };
+    },
+    async scheduleNotificationAsync(request: Scheduled) {
+      scheduled.push(request);
+      return request.identifier;
+    },
+    addNotificationResponseReceivedListener() {
+      return { remove() {} };
+    },
+    getLastNotificationResponse() {
+      return last;
+    },
+  });
+  const p = plan('morning');
+  p.eventTitle = '시청 미팅';
+  assert.equal((await service.scheduleDeparture(p, 'me')).ok, true);
+  const req = scheduled[0];
+  assert.equal(req.content.title, '시청 미팅 · 출발 10분 전');
+  assert.equal(req.content.categoryIdentifier, driveCategory);
+  assert.equal(categories[0][1][0].buttonTitle, '주행');
+  assert.equal(req.trigger.date.getTime(), planReminder(p).time - 600000);
+  last = { actionIdentifier: driveAction, notification: { request: req, date: 1234 } };
+  const actions: string[] = [];
+  const stop = await service.listenForDriveAction((a) => actions.push(a.account + '/' + a.id));
+  stop();
+  assert.deepEqual(actions, ['me/morning']);
 });

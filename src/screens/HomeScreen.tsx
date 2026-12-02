@@ -9,6 +9,7 @@ import { useAuctionValuation } from '../services/useAuctionValuation';
 import { getVehicleMaintenance } from '../domain/maintenance';
 import { departureAt } from '../domain/helpers';
 import { dateLabel, timeLabel } from './tripParts';
+import { drivePlanPath } from '../services/calendarDestination';
 import { useNow } from './useNow';
 
 const money = (won: number) => Math.round(won / 10_000).toLocaleString('ko-KR');
@@ -16,7 +17,7 @@ const money = (won: number) => Math.round(won / 10_000).toLocaleString('ko-KR');
 export default function HomeScreen() {
   const native = Platform.OS !== 'web';
   const { state } = useApp();
-  const { session } = useBackend();
+  const { session, client } = useBackend();
   const [question, setQuestion] = useState('');
   const now = useNow();
   const vehicle =
@@ -82,6 +83,21 @@ export default function HomeScreen() {
           <View style={native && s.nativeVehicle}>
             <VehiclePicker featured={native} />
           </View>
+          {session && (
+            <Button
+              title="주행 시작"
+              icon="navigation"
+              onPress={() =>
+                router.push(
+                  state.activeTrip?.planId
+                    ? drivePlanPath(client, state.activeTrip.planId)
+                    : nextPlan && !state.activeTrip
+                      ? drivePlanPath(client, nextPlan.id)
+                      : { pathname: '/route', params: { mode: 'drive' } },
+                )
+              }
+            />
+          )}
           <View style={s.shortcuts}>
             {(
               [

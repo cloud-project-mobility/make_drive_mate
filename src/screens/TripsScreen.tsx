@@ -32,11 +32,12 @@ import { useTripRecorder } from '../services/useTripRecorder';
 import {
   cancelDeparture,
   listScheduledDepartures,
-  scheduleDeparture,
+  scheduleDriveReminder,
 } from '../services/notifications';
 import { dateLabel, durationLabel, localDateValue, timeLabel } from './tripParts';
 import { useNow } from './useNow';
 import WeekPlanner from './WeekPlanner';
+import { planReminder, type DriveReminder } from '../domain/driveReminder';
 
 export default function TripsScreen() {
   const { state, dispatch } = useApp();
@@ -59,7 +60,7 @@ export default function TripsScreen() {
     useCallback(() => {
       if (view === 'history' || view === 'plans') setTab(view);
       let active = true;
-      if (Platform.OS !== 'web') {
+      if (session || Platform.OS !== 'web') {
         setNotificationsReady(false);
         listScheduledDepartures()
           .then((items) => {
@@ -76,7 +77,7 @@ export default function TripsScreen() {
       return () => {
         active = false;
       };
-    }, [view]),
+    }, [view, session]),
   );
   const plans = [...state.plans].sort((a, b) =>
     (a.eventAt || a.createdAt).localeCompare(b.eventAt || b.createdAt),
@@ -108,7 +109,7 @@ export default function TripsScreen() {
     }
   }
 
-  async function toggleNotification(plan: TripPlan) {
+  async function toggleNotification(plan: DriveReminder) {
     if (busy !== null || !notificationsReady) return;
     setBusy(plan.id);
     setError(null);
@@ -119,13 +120,13 @@ export default function TripsScreen() {
         setScheduledIds((ids) => ids.filter((id) => id !== plan.id));
         setMessage('이 계획의 출발 알림을 해제했어요.');
       } else {
-        const result = await scheduleDeparture(plan);
+        const result = await scheduleDriveReminder(plan);
         if (!result.ok) {
           setError(result.error);
           return;
         }
         setScheduledIds((ids) => [...ids, plan.id]);
-        setMessage('권장 출발 시간에 기기 알림을 보내도록 예약했어요.');
+        setMessage('10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
       }
     } catch {
       setError('알림을 변경하지 못했어요. 기기 알림 권한을 확인하고 다시 시도해 주세요.');
@@ -165,7 +166,7 @@ export default function TripsScreen() {
                 </Text>
               </View>
               <View style={s.row}>
-                {Platform.OS === 'web' ? (
+                {Platform.OS === 'web' && !session ? (
                   <Text style={s.small}>출발 알림 · 앱에서 설정</Text>
                 ) : (
                   <View style={s.notification}>
@@ -178,7 +179,9 @@ export default function TripsScreen() {
                         busy !== null ||
                         (!scheduled && (!departure || departure.getTime() <= now))
                       }
-                      onValueChange={() => void toggleNotification(plan)}
+                      onValueChange={() =>
+                        void toggleNotification(planReminder(plan, session?.user.id))
+                      }
                       trackColor={{ false: C.line, true: C.primary }}
                       style={s.switch}
                     />
@@ -345,7 +348,12 @@ export default function TripsScreen() {
       {message && <Notice title="알림 설정" body={message} />}
       {tab === 'plans' ? (
         <View style={s.list}>
-          <WeekPlanner plans={plans} />
+          <WeekPlanner
+            plans={plans}
+            scheduledIds={scheduledIds}
+            disabled={!!busy || !notificationsReady}
+            onReminder={toggleNotification}
+          />
           {upcoming.length ? (
             renderPlans(upcoming)
           ) : (

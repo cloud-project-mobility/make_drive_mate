@@ -1,16 +1,77 @@
 import '../services/backgroundLocationTask';
-import React, { Component, ReactNode, useEffect, useState } from 'react';
+import React, { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '../state/AppProvider';
-import { BackendProvider } from '../state/BackendProvider';
+import { BackendProvider, useBackend } from '../state/BackendProvider';
 import { useWorkspaceAccess } from '../state/useWorkspaceAccess';
 import { VehicleCatalogProvider } from '../state/VehicleCatalogProvider';
 import { TripRecorderProvider, useTripRecorder } from '../services/useTripRecorder';
 import { exportRawBackup } from '../services/backup';
 import { Button, C, Notice } from '../components/ui';
+import {
+  listenForDriveAction,
+  clearDriveAction,
+  cancelAllDepartures,
+} from '../services/notifications';
+import { drivePlanPath, rememberCalendarDestination } from '../services/calendarDestination';
+import DepartureBanner from '../components/DepartureBanner';
+
+function DepartureEvents() {
+  const { session, client } = useBackend();
+  const { getCurrentState } = useApp();
+  const handled = useRef('');
+  const account = session?.user.id;
+  useEffect(
+    () => () => {
+      if (Platform.OS === 'web' && account) void cancelAllDepartures().catch(() => {});
+    },
+    [account],
+  );
+  useEffect(() => {
+    if (!account) return;
+    let active = true;
+    let unsub: (() => void) | undefined;
+    void listenForDriveAction((action) => {
+      if (!active || handled.current === action.token) return;
+      handled.current = action.token;
+      void clearDriveAction(action.token).catch(() => {});
+      if (action.account && action.account !== account) return;
+      const state = getCurrentState();
+      if (state.activeTrip && state.activeTrip.planId !== action.id) {
+        router.push('/route');
+        return;
+      }
+      if (action.location && action.id.startsWith('calendar/' + account + '/')) {
+        const event = rememberCalendarDestination(
+          client,
+          account,
+          action.location,
+          true,
+          action.title,
+        );
+        router.push({ pathname: '/route', params: { mode: 'direct', event } });
+      } else if (
+        state.plans.some((p) => p.id === action.id) &&
+        !state.trips.some((t) => t.planId === action.id)
+      ) {
+        router.push(drivePlanPath(client, action.id));
+      }
+    })
+      .then((remove) => {
+        if (active) unsub = remove;
+        else remove();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, [account, client, getCurrentState]);
+  return <DepartureBanner account={account} />;
+}
 class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -130,6 +191,7 @@ function AppShell() {
     );
   return (
     <TripRecorderProvider>
+      {canOpenGarage && <DepartureEvents />}
       {canOpenGarage && <RecordingBanner />}
       <StatusBar style="dark" />
       {error?.kind === 'save' && (

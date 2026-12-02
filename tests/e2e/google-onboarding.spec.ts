@@ -50,7 +50,7 @@ function deferred() {
 
 async function fixture(
   page: Page,
-  options: { delayedCompletion?: boolean; delayedCalendar?: boolean; road?: keyof typeof paths } = {},
+  options: { delayedCompletion?: boolean; delayedCalendar?: boolean; road?: keyof typeof paths; eventAt?: Date } = {},
 ) {
   const completeGate = deferred();
   const calendarGate = deferred();
@@ -79,8 +79,8 @@ async function fixture(
   const event = {
     id: 'synthetic-calendar-event',
     title: '[합성 검증] 시청 미팅',
-    start_at: arrival.toISOString(),
-    end_at: new Date(arrival.getTime() + 3600000).toISOString(),
+    start_at: (options.eventAt ?? arrival).toISOString(),
+    end_at: new Date((options.eventAt ?? arrival).getTime() + 3600000).toISOString(),
     start_date: null,
     end_date: null,
     all_day: false,
@@ -241,7 +241,7 @@ async function fixture(
       if (options.delayedCalendar) await calendarGate.promise;
       return fulfill(route, {
         source: 'live',
-        events: week
+        events: week && !options.eventAt
           ? [
               {
                 ...event,
@@ -581,6 +581,46 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   }
   expect(setup.calls.calendar).toBe(0);
   expect(setup.calls.calendarWeeks).toBe(0);
+});
+
+test('a named calendar alert opens in-app driving only when the user presses drive', async ({page}) => {
+  test.setTimeout(90000);
+  const setup = await fixture(page, {eventAt:new Date(Date.now()+11*60000)});
+  await page.clock.install();
+  await page.evaluate(()=>{
+    Object.defineProperty(window,'Notification',{configurable:true,value:class {static permission='denied';}});
+    Object.defineProperty(navigator.geolocation,'getCurrentPosition',{
+      configurable:true,value:(accept:PositionCallback)=>accept({
+        coords:{latitude:37.5547,longitude:126.9706,accuracy:4},timestamp:Date.now()
+      } as GeolocationPosition)
+    });
+  });
+  await signIn(page); await registerOfficialSample(page,setup.calls);
+  await page.getByRole('tab',{name:'이동 계획',exact:true}).click();
+  await page.getByRole('button',{name:'일정 시작 10분 전 알림',exact:true}).click();
+  await expect(page.getByRole('button',{name:'일정 알림 해제',exact:true})).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(page.getByText(setup.event.title+' · 일정 시작 10분 전',{exact:true})).toBeVisible();
+  expect(setup.calls.routes).toHaveLength(0);
+  await page.getByRole('button',{name:'주행',exact:true}).click();
+  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+  await expect(page.getByRole('button',{name:'안내 종료',exact:true})).toBeVisible();
+  await expect(page.getByText(setup.event.title,{exact:true})).toBeVisible();
+  expect(setup.calls.routes).toHaveLength(1);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('@drivemate/state:v1')!).plans)).toEqual([]);
+  expect(page.context().pages()).toHaveLength(1);
+});
+
+test('home drive immediately opens the full-screen in-app navigator before asking for a destination', async ({page}) => {
+  const setup = await fixture(page);
+  await signIn(page); await registerOfficialSample(page,setup.calls);
+  await page.getByRole('button',{name:'주행 시작',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'DriveMate 내비'})).toBeVisible();
+  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+  expect(setup.calls.routes).toHaveLength(0);
+  await page.getByRole('button',{name:'목적지 입력'}).click();
+  await expect(page.getByRole('textbox',{name:'도착지',exact:true})).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
 });
 
 test('directions let the user browse a route with a manual origin when GPS is denied', async ({ page }) => {

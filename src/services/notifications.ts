@@ -1,11 +1,20 @@
 import { Platform } from 'react-native';
-import { departureAt } from '../domain/helpers';
+import {
+  driveAction,
+  driveCategory,
+  planReminder,
+  reminderTiming,
+  type DriveReminder,
+} from '../domain/driveReminder';
 import type { ActionResult, TripPlan } from '../domain/types';
 import { createDepartureNotificationCoordinator } from '../domain/departureNotifications';
 
 export async function initializeDepartureNotifications(): Promise<void> {
   if (Platform.OS === 'web') return;
   const Notifications = await import('expo-notifications');
+  await Notifications.setNotificationCategoryAsync(driveCategory, [
+    { identifier: driveAction, buttonTitle: '주행', options: { opensAppToForeground: true } },
+  ]);
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -56,15 +65,16 @@ async function performCancelAll(): Promise<void> {
 }
 
 /** Called only after an explicit tap; requesting a plan never requests permissions by itself. */
-async function performSchedule(plan: TripPlan): Promise<ActionResult & { identifier?: string }> {
+async function performSchedule(
+  reminder: DriveReminder,
+): Promise<ActionResult & { identifier?: string }> {
   if (Platform.OS === 'web')
     return {
       ok: false,
       error:
         '출발 알림은 iOS·Android 앱에서 사용할 수 있어요. 웹에서는 권장 출발 시간을 확인해 주세요.',
     };
-  const at = departureAt(plan);
-  if (!at || at.getTime() <= Date.now())
+  if (!reminderTiming(reminder, Date.now()))
     return {
       ok: false,
       error:
@@ -86,23 +96,32 @@ async function performSchedule(plan: TripPlan): Promise<ActionResult & { identif
       };
     await initializeDepartureNotifications();
     // Permission dialogs and native setup may outlast the planned departure.
-    if (at.getTime() <= Date.now())
+    const alert = reminderTiming(reminder, Date.now());
+    if (!alert)
       return {
         ok: false,
         error: '알림을 준비하는 동안 출발 시간이 지났어요. 이동 계획을 확인해 주세요.',
       };
     // A deterministic identifier replaces this plan's prior request without deleting a working alarm first.
     const identifier = await Notifications.scheduleNotificationAsync({
-      identifier: `departure-${plan.id}`,
+      identifier: `departure-${reminder.id}`,
       content: {
-        title: `${plan.eventTitle ?? plan.destination}에 맞춰 출발하세요`,
-        body: `${plan.destination} 도착 · 차량 ${plan.driveMinutes}분 · 주차 후 도보 ${plan.walkMinutes}분 · 여유 ${plan.bufferMinutes}분`,
-        data: { planId: plan.id },
+        title: alert.title,
+        body: alert.body,
+        categoryIdentifier: driveCategory,
+        data: {
+          planId: reminder.id,
+          account: reminder.account,
+          kind: reminder.kind,
+          ...(reminder.kind === 'calendar'
+            ? { location: reminder.location, title: reminder.title }
+            : {}),
+        },
         sound: 'default',
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: at,
+        date: new Date(alert.at),
         channelId: 'departures',
       },
     });
@@ -115,7 +134,7 @@ async function performSchedule(plan: TripPlan): Promise<ActionResult & { identif
   }
 }
 
-const coordinator = createDepartureNotificationCoordinator({
+const coordinator = createDepartureNotificationCoordinator<DriveReminder>({
   schedule: performSchedule,
   cancel: performCancel,
   cancelAll: performCancelAll,
@@ -128,4 +147,47 @@ export const cancelDeparture = coordinator.cancel;
 export const cancelAllDepartures = coordinator.cancelAll;
 
 /** Called only after an explicit tap; no startup permission request. */
-export const scheduleDeparture = coordinator.schedule;
+export const scheduleDriveReminder = coordinator.schedule;
+export const scheduleDeparture = (plan: TripPlan, account?: string) =>
+  scheduleDriveReminder(planReminder(plan, account));
+
+export type ReminderAction = {
+  id: string;
+  account: string;
+  location?: string;
+  title?: string;
+  token: string;
+};
+export async function listenForDriveAction(open: (action: ReminderAction) => void) {
+  const n = await import('expo-notifications');
+  const receive = (response: import('expo-notifications').NotificationResponse) => {
+    const request = response.notification.request;
+    const data = request.content.data;
+    if (
+      !(
+        response.actionIdentifier === driveAction ||
+        response.actionIdentifier === n.DEFAULT_ACTION_IDENTIFIER
+      ) ||
+      typeof data?.planId !== 'string' ||
+      request.identifier !== 'departure-' + data.planId
+    )
+      return;
+    open({
+      id: data.planId,
+      account: typeof data.account === 'string' ? data.account : '',
+      location:
+        data.kind === 'calendar' && typeof data.location === 'string' ? data.location : undefined,
+      title: typeof data.title === 'string' ? data.title : undefined,
+      token: request.identifier + '/' + response.notification.date,
+    });
+  };
+  const subscription = n.addNotificationResponseReceivedListener(receive);
+  const last = n.getLastNotificationResponse();
+  if (last) receive(last);
+  return () => subscription.remove();
+}
+export async function clearDriveAction(token: string) {
+  const n = await import('expo-notifications');
+  const latest = n.getLastNotificationResponse()?.notification;
+  if (latest && latest.request.identifier + '/' + latest.date === token) n.clearLastNotificationResponse();
+}

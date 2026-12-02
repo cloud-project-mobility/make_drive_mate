@@ -147,7 +147,7 @@ test('same-name selected places retain coordinates, route provenance, backup com
   await expect(
     page.getByRole('heading', { name: '동명 장소으로 이동', exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
+  await page.getByRole('button', { name: '길안내 없이 기록', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   await page.getByRole('button', { name: '진행 중인 주행 확인', exact: true }).click();

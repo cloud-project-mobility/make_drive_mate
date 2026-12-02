@@ -18,6 +18,7 @@ module.exports = defineConfig([
       'dist/**',
       'playwright-report/**',
       'test-results/**',
+      'private/**',
       'backend/**',
       '.tools/**',
       'backend-spring/**',

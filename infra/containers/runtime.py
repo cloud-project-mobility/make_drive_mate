@@ -98,7 +98,7 @@ def download_archive(client, bucket, key, expected, destination):
         raise ValueError("Release checksum mismatch")
 
 
-def extract_data(archive, target, mode):
+def extract_data(archive, target, mode, analytics_required=True):
     if mode not in {"api", "cycle"}:
         raise ValueError("Unsupported artifact mode")
     target.mkdir(parents=True, exist_ok=False)
@@ -132,9 +132,11 @@ def extract_data(archive, target, mode):
                     output.write(content)
             destination.chmod(0o600)
             hashes[name] = calculated.hexdigest()
-    if not API_MEMBERS.issubset(hashes):
+    required = API_MEMBERS if analytics_required else API_MEMBERS - {"backend/data/onbid/pipeline/latest.json"}
+    if not required.issubset(hashes):
         raise ValueError("Private release is missing model or analytics data")
-    validate_report((target / "backend/data/onbid/pipeline/latest.json").read_bytes())
+    if "backend/data/onbid/pipeline/latest.json" in hashes:
+        validate_report((target / "backend/data/onbid/pipeline/latest.json").read_bytes())
     return hashes
 
 
@@ -236,13 +238,15 @@ def prepare_artifacts(client, environment, runtime, mode):
         archive = Path(temporary) / "release.zip"
         download_archive(client, bucket, release_key, release_sha, archive)
         artifact_root = Path(tempfile.mkdtemp(prefix="artifacts-", dir=runtime)) / "data"
-        hashes = extract_data(archive, artifact_root, mode)
+        hashes = extract_data(archive, artifact_root, mode,
+            analytics_required=environment.get("DRIVEMATE_ANALYTICS_ENABLED", "true").lower() != "false")
     if mode == "api":
-        pointer = object_bytes(client, bucket, environment.get("DRIVEMATE_RAG_POINTER_KEY"), 32 * 1024)
-        if hashlib.sha256(pointer).hexdigest() != digest(environment.get("DRIVEMATE_RAG_POINTER_SHA256")):
-            raise ValueError("RAG pointer checksum mismatch")
-        validate_pointer(pointer)
-        write_atomic(artifact_root / "backend/data/rag/active_collection.json", pointer)
+        if environment.get("DRIVEMATE_KNOWLEDGE_ENABLED", "true").lower() != "false":
+            pointer = object_bytes(client, bucket, environment.get("DRIVEMATE_RAG_POINTER_KEY"), 32 * 1024)
+            if hashlib.sha256(pointer).hexdigest() != digest(environment.get("DRIVEMATE_RAG_POINTER_SHA256")):
+                raise ValueError("RAG pointer checksum mismatch")
+            validate_pointer(pointer)
+            write_atomic(artifact_root / "backend/data/rag/active_collection.json", pointer)
         vehicle_digest = environment.get("DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256")
         if vehicle_digest:
             key = f"data/rag/pointers/{digest(vehicle_digest)}.json"
@@ -292,7 +296,9 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
     result.pop("ONBID_SERVICE_KEY", None)
     certificate = "/etc/drivemate/rds-global-bundle.pem"
     report_path = runtime / "analytics/latest.json"
-    write_atomic(report_path, (artifacts / "backend/data/onbid/pipeline/latest.json").read_bytes())
+    source_report = artifacts / "backend/data/onbid/pipeline/latest.json"
+    if source_report.is_file():
+        write_atomic(report_path, source_report.read_bytes())
     result.update({
         "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": "18085", "SERVER_FORWARD_HEADERS_STRATEGY": "framework",
         "SERVER_SHUTDOWN": "graceful", "SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE": "25s",
@@ -306,7 +312,7 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
         "DRIVEMATE_ANALYTICS_REPORT": str(report_path),
         "DRIVEMATE_ANALYTICS_FRESHNESS": str(report_path.with_name("freshness.json")),
         "DRIVEMATE_RAG_WORKER": str(app_root / "backend/scripts/document_rag.py"),
-        "DRIVEMATE_RAG_COLLECTION": str(artifacts / "backend/data/rag/active_collection.json"),
+        "DRIVEMATE_RAG_COLLECTION": "" if environment.get("DRIVEMATE_KNOWLEDGE_ENABLED", "true").lower() == "false" else str(artifacts / "backend/data/rag/active_collection.json"),
         "DRIVEMATE_RAG_BACKEND": "pgvector", "DRIVEMATE_PG_HOST": host, "DRIVEMATE_PG_DATABASE": "drivemate",
         "DRIVEMATE_PG_USER": "drivemate_app", "DRIVEMATE_PG_PASSWORD": password, "DRIVEMATE_PG_SSLROOTCERT": certificate,
         "DRIVEMATE_PREDICTION_TIMEOUT_SECONDS": "115", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",

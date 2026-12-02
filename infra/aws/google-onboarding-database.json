@@ -1,0 +1,134 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "New DriveMate PostgreSQL database; isolated storage and credentials preserve the prior service.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Resources": {
+    "DbSubnets": {
+      "Type": "AWS::RDS::DBSubnetGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "RDS subnet placement without public network exposure",
+          "must": []
+        }
+      },
+      "Properties": {
+        "DBSubnetGroupDescription": "Isolated private database in two AZs",
+        "SubnetIds": {
+          "Ref": "PrivateSubnetIds"
+        }
+      }
+    },
+    "DbParameters": {
+      "Type": "AWS::RDS::DBParameterGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Require TLS; runtime verifies the RDS certificate",
+          "must": []
+        }
+      },
+      "Properties": {
+        "Family": "postgres18",
+        "Description": "Require PostgreSQL TLS",
+        "Parameters": {
+          "rds.force_ssl": "1"
+        }
+      }
+    },
+    "Database": {
+      "Type": "AWS::RDS::DBInstance",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Separate accounts and OAuth tokens; small single-AZ deployment follows the existing project budget",
+          "must": [
+            "never restore over the old database",
+            "encrypted and private",
+            "one-day backups; no standby failover",
+            "master secret restricted to one-off initialization, not API tasks"
+          ]
+        }
+      },
+      "Properties": {
+        "Engine": "postgres",
+        "EngineVersion": {
+          "Ref": "EngineVersion"
+        },
+        "DBInstanceClass": "db.t4g.micro",
+        "DBName": "drivemate",
+        "MasterUsername": "drivemate_admin",
+        "ManageMasterUserPassword": true,
+        "AllocatedStorage": "20",
+        "MaxAllocatedStorage": 30,
+        "StorageType": "gp3",
+        "StorageEncrypted": true,
+        "MultiAZ": false,
+        "PubliclyAccessible": false,
+        "BackupRetentionPeriod": 1,
+        "DeletionProtection": true,
+        "AutoMinorVersionUpgrade": true,
+        "DBSubnetGroupName": {
+          "Ref": "DbSubnets"
+        },
+        "DBParameterGroupName": {
+          "Ref": "DbParameters"
+        },
+        "VPCSecurityGroups": [
+          {
+            "Ref": "DbSecurityGroupId"
+          }
+        ],
+        "CopyTagsToSnapshot": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "DriveMate-Google"
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    }
+  },
+  "Parameters": {
+    "PrivateSubnetIds": {
+      "Type": "List<AWS::EC2::Subnet::Id>"
+    },
+    "DbSecurityGroupId": {
+      "Type": "AWS::EC2::SecurityGroup::Id"
+    },
+    "EngineVersion": {
+      "Type": "String",
+      "Default": "18.6",
+      "AllowedPattern": "18\\.[0-9]+"
+    }
+  },
+  "Outputs": {
+    "DatabaseHost": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Database",
+          "Endpoint.Address"
+        ]
+      },
+      "Description": "New private PostgreSQL endpoint"
+    },
+    "DatabaseSecretArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Database",
+          "MasterUserSecret.SecretArn"
+        ]
+      },
+      "Description": "One-off initializer only; do not inject into API"
+    },
+    "DatabaseId": {
+      "Value": {
+        "Ref": "Database"
+      },
+      "Description": "New retained database identifier"
+    }
+  }
+}

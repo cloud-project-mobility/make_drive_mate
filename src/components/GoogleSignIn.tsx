@@ -5,6 +5,14 @@ import { BackendError } from '../services/backend';
 import { readGoogleLoginStatus } from '../services/googleLogin';
 import { Button, Notice, shared } from './ui';
 
+function closePopup(popup: Window | null) {
+  try {
+    if (popup && !popup.closed) popup.close();
+  } catch {
+    // Google may isolate the popup with COOP. Authentication still completes by our bound API.
+  }
+}
+
 export default function GoogleSignIn({
   onAuthenticated,
   link = false,
@@ -30,7 +38,7 @@ export default function GoogleSignIn({
       // Native callback navigation keeps the provider's transaction alive until its one-time return proof arrives.
       if (Platform.OS === 'web') {
         request.current?.abort();
-        popup.current?.close();
+        closePopup(popup.current);
       }
     };
   }, []);
@@ -57,7 +65,8 @@ export default function GoogleSignIn({
         setError('Google 로그인 창을 열 수 없어요. 팝업을 허용한 뒤 다시 눌러 주세요.');
         return;
       }
-      opened.opener = null;
+      // Keep the browser's auxiliary-window relationship so the app can close this
+      // strictly allowlisted Google flow; no credential is communicated through opener.
       popup.current = opened;
     }
     const controller = new AbortController();
@@ -79,7 +88,7 @@ export default function GoogleSignIn({
       if (mounted.current)
         setError(cause instanceof Error ? cause.message : 'Google 로그인에 실패했어요.');
     } finally {
-      popup.current?.close();
+      closePopup(popup.current);
       popup.current = null;
       if (request.current === controller) request.current = null;
     }

@@ -72,6 +72,11 @@ class HyundaiMockApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.eligible").value(false));
         String googleToken = (String) store.newGoogleSession(id).get("access_token");
         importVehicle(googleToken);
+        http.perform(get("/api/v1/integrations").header("Authorization", "Bearer " + googleToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.providers.hyundai.mode").value("mock"))
+                .andExpect(jsonPath("$.providers.hyundai.connected").value(true))
+                .andExpect(jsonPath("$.providers.hyundai.live_verified").value(false))
+                .andExpect(jsonPath("$.providers.hyundai.reason").value("synthetic_vehicle_available"));
         http.perform(get(PATH).header("Authorization", "Bearer " + passwordToken)).andExpect(status().isForbidden());
         String other = google("other@example.test");
         http.perform(post(PATH).header("Authorization", "Bearer " + other)).andExpect(status().isForbidden());

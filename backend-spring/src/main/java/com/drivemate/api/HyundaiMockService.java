@@ -36,7 +36,7 @@ public class HyundaiMockService {
         return Map.of("eligible", eligible, "connected", eligible && storedId((String) user.get("id")) != null,
                 "source", SOURCE, "is_mock", true, "is_sample", false, "live_supported", false,
                 "reason", eligible ? "synthetic_vehicle_available" : "not_eligible",
-                "notice", eligible ? NOTICE : "현대 실차 연결은 아직 제공하지 않습니다. 차량 정보는 직접 등록할 수 있어요.");
+                "notice", eligible ? NOTICE : "이 계정은 Mock 대상이 아니에요. 내 차 등록에서 현대 계정 연결 또는 수기 등록을 선택할 수 있어요.");
     }
 
     /** Idempotent onboarding: never reset a stored vehicle, user edits, or accumulated distance. */

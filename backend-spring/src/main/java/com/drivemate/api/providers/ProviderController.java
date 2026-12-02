@@ -30,10 +30,18 @@ public class ProviderController {
         this.auth = auth; this.settings = settings; this.kakao = kakao; this.calendar = calendar; this.google = google; this.hyundai = hyundai;
     }
     @GetMapping("/integrations") public Map<String, Object> integrations(HttpServletRequest request) {
-        String uid = (String) auth.require(request).get("id"), mode = settings.mode();
+        Map<String, Object> user = auth.require(request);
+        String uid = (String) user.get("id"), mode = settings.mode();
         Map<String, Object> googleStatus = map("mode", mode); googleStatus.putAll(google.status(uid));
+        Map<String, Object> hyundaiStatus = hyundai.status();
+        if (hyundaiMockPolicy.eligible(user)) {
+            Map<String, Object> mock = hyundaiMock.status(user);
+            hyundaiStatus = map("mode", "mock", "configured", true, "connected", mock.get("connected"),
+                    "live_verified", false, "auth_type", "google", "requires_user_consent", false,
+                    "reason", "synthetic_vehicle_available");
+        }
         return map("provider_mode", mode, "providers", map(
-            "kakao", kakao.status(), "google_calendar", googleStatus, "hyundai", hyundai.status()),
+            "kakao", kakao.status(), "google_calendar", googleStatus, "hyundai", hyundaiStatus),
             "notice", mode.equals("mock") ? "예시 모드는 외부 API 연결이나 실제 계정 인증을 뜻하지 않습니다."
                 : "서버 설정, Google 로그인, 캘린더 동의와 실제 조회 성공은 각각 확인합니다.");
     }

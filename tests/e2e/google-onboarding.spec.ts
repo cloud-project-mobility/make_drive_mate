@@ -3,6 +3,7 @@ import catalog from '../../assets/vehicles/catalog.json';
 import { readLocalSnapshot } from '../../src/services/deviceGarage';
 
 // Every Google, Calendar, Hyundai and ML boundary below is a synthetic fixture.
+// Kakao place/route responses also use synthetic values; source labels exercise the production response contract.
 // These tests exercise the app's UI/state flow, not a real OAuth consent or inference call.
 test.use({ timezoneId: 'Asia/Seoul' });
 const api = 'https://google-onboarding-fixture.example.test';
@@ -53,8 +54,15 @@ async function fixture(
     calendar: 0,
     logout: 0,
     googlePopup: 0,
+    browserWarnings: [] as string[],
+    places: [] as string[],
+    routes: [] as Record<string, unknown>[],
     valuation: [] as Record<string, unknown>[],
   };
+  page.on('console', (message) => {
+    if (/Unsafe attempt to initiate navigation|Unexpected text node/.test(message.text()))
+      calls.browserWarnings.push(message.text());
+  });
   const arrival = new Date(Date.now() + 2 * 86400000);
   arrival.setUTCHours(1, 30, 0, 0);
   const event = {
@@ -181,6 +189,39 @@ async function fixture(
       if (options.delayedCalendar) await calendarGate.promise;
       return fulfill(route, { source: 'live', events: [event] });
     }
+    if (path.endsWith('/vehicles/hyundai-registration')) return fulfill(route, { mode: 'mock' });
+    if (path.endsWith('/places')) {
+      const query = new URL(route.request().url()).searchParams.get('q')!;
+      calls.places.push(query);
+      const station = query === '서울역';
+      return fulfill(route, {
+        source: 'live',
+        places: [
+          {
+            id: station ? 'synthetic-seoul-station' : 'synthetic-city-hall',
+            name: query,
+            address: station ? '합성 주소: 서울역' : '합성 주소: 서울시청',
+            longitude: station ? 126.9706 : 126.978,
+            latitude: station ? 37.5547 : 37.5665,
+          },
+        ],
+      });
+    }
+    if (path.endsWith('/routes')) {
+      const body = route.request().postDataJSON();
+      calls.routes.push(body);
+      return fulfill(route, {
+        source: 'live',
+        distance_m: 2200,
+        duration_s: 1620,
+        arrival_at: body.arrival_at,
+        departure_at: new Date(
+          Date.parse(body.arrival_at) - (27 + body.walk_minutes + body.buffer_minutes) * 60000,
+        ).toISOString(),
+        computed_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 600000).toISOString(),
+      });
+    }
     if (path.endsWith('/valuation/simulations')) {
       calls.valuation.push(route.request().postDataJSON());
       return fulfill(
@@ -230,7 +271,8 @@ async function account(page: Page) {
 
 test('synthetic Google onboarding shows profile and accurate AD mock, preserves ML inputs and imports Calendar time/place', async ({
   page,
-}) => {
+}, testInfo) => {
+  test.setTimeout(90000);
   const setup = await fixture(page);
   await signIn(page);
   expect(setup.calls.mockImport).toBe(1);
@@ -240,6 +282,7 @@ test('synthetic Google onboarding shows profile and accurate AD mock, preserves 
   await expect(page.getByText(profile.name, { exact: true })).toBeVisible();
   await expect(page.getByText('성: 김 · 이름: 테스트', { exact: true })).toBeVisible();
   await expect(page.getByText('Google 계정으로 로그인됨', { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('google-profile.png') });
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
   await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText('아반떼 Mock');
   const selectedCar = page.getByRole('button', { name: / · 차량 선택$/ });
@@ -251,6 +294,7 @@ test('synthetic Google onboarding shows profile and accurate AD mock, preserves 
     .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
   await expect(photo).not.toHaveAttribute('src', /cn7/);
+  await page.screenshot({ path: testInfo.outputPath('google-mock-avante-ad.png') });
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
   await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
   for (const [label, value] of [
@@ -293,7 +337,25 @@ test('synthetic Google onboarding shows profile and accurate AD mock, preserves 
     '10:30',
   );
   await page.getByRole('textbox', { name: '출발지', exact: true }).fill('서울역');
-  await page.getByRole('textbox', { name: '예상 운전 시간 (분)', exact: true }).fill('30');
+  for (const [label, place] of [
+    ['출발지', '서울역'],
+    ['도착지', '서울시청'],
+  ]) {
+    await page.getByRole('button', { name: `${label} 검색`, exact: true }).click();
+    await page.getByRole('button', { name: `${label}로 ${place} 선택`, exact: true }).click();
+  }
+  expect(setup.calls.places).toEqual(['서울역', '서울시청']);
+  await page.getByRole('button', { name: '서버 경로 시간 적용', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '예상 운전 시간 (분)', exact: true })).toHaveValue(
+    '27',
+  );
+  expect(setup.calls.routes[0]).toEqual({
+    origin: { longitude: 126.9706, latitude: 37.5547 },
+    destination: { longitude: 126.978, latitude: 37.5665 },
+    arrival_at: setup.event.start_at,
+    walk_minutes: 10,
+    buffer_minutes: 10,
+  });
   await page.getByRole('button', { name: '계획 저장하고 확인', exact: true }).click();
   await expect(page.getByRole('button', { name: '출발 알림 관리', exact: true })).toBeVisible();
   const saved = readLocalSnapshot(
@@ -307,13 +369,17 @@ test('synthetic Google onboarding shows profile and accurate AD mock, preserves 
       eventAt: setup.event.start_at,
       destination: '서울시청',
       origin: '서울역',
-      driveMinutes: 30,
+      driveMinutes: 27,
+      distanceKm: 2.2,
+      destinationPoint: { longitude: 126.978, latitude: 37.5665 },
     });
     expect(saved.parsed.state.vehicles).toHaveLength(1);
   }
+  await page.screenshot({ path: testInfo.outputPath('google-calendar-kakao-plan.png') });
   const storage = await page.evaluate(() => JSON.stringify(localStorage));
   expect(storage).not.toContain(token);
   expect(storage).not.toContain(ticket);
+  expect(setup.calls.browserWarnings).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
     true,
   );
@@ -333,6 +399,7 @@ test('cancelling synthetic Google completion cannot install a late session or mo
   await expect(page.getByTestId('google-sign-in')).toBeVisible();
   expect(setup.calls.mockImport).toBe(0);
   expect(setup.calls.calendar).toBe(0);
+  expect(setup.calls.browserWarnings).toEqual([]);
   await expect(page.getByText(profile.email, { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(token);
 });
@@ -360,4 +427,5 @@ test('a late synthetic Calendar response cannot reappear after the Google sessio
   ).toHaveCount(0);
   expect(setup.calls.logout).toBe(1);
   expect(setup.calls.calendar).toBe(1);
+  expect(setup.calls.browserWarnings).toEqual([]);
 });

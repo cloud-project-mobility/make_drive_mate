@@ -1,0 +1,514 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Isolated DriveMate Google-onboarding network and retained artifacts; no account creation, database, or running compute.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Resources": {
+    "Repository": {
+      "Type": "AWS::ECR::Repository",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Retain immutable tagged releases for deployment rollback",
+          "must": [
+            "no public repository policy",
+            "tagged images never expire automatically"
+          ]
+        }
+      },
+      "Properties": {
+        "ImageTagMutability": "IMMUTABLE",
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true
+        },
+        "EncryptionConfiguration": {
+          "EncryptionType": "AES256"
+        },
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"Remove only untagged images after 14 days\",\"selection\":{\"tagStatus\":\"untagged\",\"countType\":\"sinceImagePushed\",\"countUnit\":\"days\",\"countNumber\":14},\"action\":{\"type\":\"expire\"}}]}"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "DriveMate"
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "Cluster": {
+      "Type": "AWS::ECS::Cluster",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Run containers without a persistent EC2 application host",
+          "must": [
+            "on-demand Fargate",
+            "no tasks until service deployment"
+          ]
+        }
+      },
+      "Properties": {
+        "CapacityProviders": [
+          "FARGATE"
+        ],
+        "DefaultCapacityProviderStrategy": [
+          {
+            "CapacityProvider": "FARGATE",
+            "Weight": 1
+          }
+        ],
+        "ClusterSettings": [
+          {
+            "Name": "containerInsights",
+            "Value": "disabled"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "DriveMate"
+          }
+        ]
+      }
+    },
+    "Logs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Retain bounded API, proxy and cycle operational logs",
+          "must": [
+            "no credentials, payloads or location coordinates"
+          ]
+        }
+      },
+      "Properties": {
+        "RetentionInDays": 14
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "Data": {
+      "Type": "AWS::S3::Bucket",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Original data and immutable releases survive compute replacement",
+          "must": [
+            "private",
+            "encrypted",
+            "retain"
+          ]
+        }
+      },
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicPolicy": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "IncompleteUploads",
+              "Status": "Enabled",
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 3
+              }
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "DriveMate"
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "DataPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Reject plaintext object access",
+          "must": [
+            "TLS required"
+          ]
+        }
+      },
+      "Properties": {
+        "Bucket": {
+          "Ref": "Data"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "Data",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${Data.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AppSecret": {
+      "Type": "AWS::SecretsManager::Secret",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Credentials never enter templates or release artifacts",
+          "must": [
+            "retain on replacement"
+          ]
+        }
+      },
+      "Properties": {
+        "Description": "DriveMate API credentials; populated out of band",
+        "SecretString": "{}"
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Keep new account data and application networking independent of the previous environment",
+          "must": [
+            "no peering",
+            "never import or replace the previous VPC"
+          ]
+        }
+      },
+      "Properties": {
+        "CidrBlock": {
+          "Fn::Sub": "${NetworkPrefix}.0.0/16"
+        },
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true
+      }
+    },
+    "InternetGateway": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Outbound HTTPS for explicit public-IP Fargate tasks",
+          "must": []
+        }
+      },
+      "Properties": {}
+    },
+    "GatewayAttachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Allow external Google, Kakao and model-provider API calls",
+          "must": []
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "InternetGatewayId": {
+          "Ref": "InternetGateway"
+        }
+      }
+    },
+    "PublicRoutes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Task egress without an hourly NAT gateway",
+          "must": []
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        }
+      }
+    },
+    "InternetRoute": {
+      "Type": "AWS::EC2::Route",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Task outbound traffic only; task security group has no public ingress",
+          "must": []
+        }
+      },
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "PublicRoutes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "InternetGateway"
+        }
+      },
+      "DependsOn": "GatewayAttachment"
+    },
+    "PrivateSubnetA": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private ALB and PostgreSQL placement",
+          "must": [
+            "no internet route",
+            "reserve addresses for CloudFront origin ENIs"
+          ]
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": {
+          "Fn::Sub": "${NetworkPrefix}.10.0/24"
+        },
+        "AvailabilityZone": {
+          "Fn::Select": [
+            0,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        },
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "PrivateSubnetB": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private ALB and PostgreSQL placement",
+          "must": [
+            "no internet route",
+            "reserve addresses for CloudFront origin ENIs"
+          ]
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": {
+          "Fn::Sub": "${NetworkPrefix}.20.0/24"
+        },
+        "AvailabilityZone": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        },
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "DbSecurity": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Start with no ingress; service adds its exact task security-group source",
+          "must": [
+            "no public ingress",
+            "do not attach existing databases"
+          ]
+        }
+      },
+      "Properties": {
+        "GroupDescription": "Only the new application may access PostgreSQL",
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 1,
+            "ToPort": 1,
+            "CidrIp": "127.0.0.1/32"
+          }
+        ]
+      }
+    },
+    "GoogleSecret": {
+      "Type": "AWS::SecretsManager::Secret",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Keep OAuth credentials, encryption key and account allowlist outside source",
+          "must": [
+            "do not print values",
+            "retain encryption key after tokens are stored"
+          ]
+        }
+      },
+      "Properties": {
+        "Description": "Google OAuth and verified-account Mock allowlist; populate securely before service startup",
+        "SecretString": "{}"
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    }
+  },
+  "Outputs": {
+    "RepositoryName": {
+      "Value": {
+        "Ref": "Repository"
+      },
+      "Description": "Immutable ECR repository name"
+    },
+    "RepositoryUri": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Repository",
+          "RepositoryUri"
+        ]
+      },
+      "Description": "ECR image prefix; deploy by digest"
+    },
+    "RepositoryArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Repository",
+          "Arn"
+        ]
+      },
+      "Description": "Scoped ECR pull and push policy resource"
+    },
+    "ClusterName": {
+      "Value": {
+        "Ref": "Cluster"
+      },
+      "Description": "ECS cluster name"
+    },
+    "ClusterArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Cluster",
+          "Arn"
+        ]
+      },
+      "Description": "ECS cluster ARN"
+    },
+    "LogGroupName": {
+      "Value": {
+        "Ref": "Logs"
+      },
+      "Description": "Fourteen-day operational log group"
+    },
+    "LogGroupArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Logs",
+          "Arn"
+        ]
+      },
+      "Description": "Operational log group ARN"
+    },
+    "DataBucket": {
+      "Value": {
+        "Ref": "Data"
+      },
+      "Description": "Private artifact bucket"
+    },
+    "AppSecretArn": {
+      "Value": {
+        "Ref": "AppSecret"
+      },
+      "Description": "API secret ARN; never the value"
+    },
+    "VpcId": {
+      "Value": {
+        "Ref": "Vpc"
+      },
+      "Description": "Dedicated new-environment VPC"
+    },
+    "PublicRouteTableId": {
+      "Value": {
+        "Ref": "PublicRoutes"
+      },
+      "Description": "Outbound task route table"
+    },
+    "PrivateSubnetIds": {
+      "Value": {
+        "Fn::Join": [
+          ",",
+          [
+            {
+              "Ref": "PrivateSubnetA"
+            },
+            {
+              "Ref": "PrivateSubnetB"
+            }
+          ]
+        ]
+      },
+      "Description": "Private ALB and DB subnets"
+    },
+    "DbSecurityGroupId": {
+      "Value": {
+        "Ref": "DbSecurity"
+      },
+      "Description": "Dedicated database security group"
+    },
+    "TaskSubnetACidr": {
+      "Value": {
+        "Fn::Sub": "${NetworkPrefix}.30.0/24"
+      },
+      "Description": "Task subnet A created by the service stack"
+    },
+    "TaskSubnetBCidr": {
+      "Value": {
+        "Fn::Sub": "${NetworkPrefix}.31.0/24"
+      },
+      "Description": "Task subnet B created by the service stack"
+    },
+    "GoogleSecretArn": {
+      "Value": {
+        "Ref": "GoogleSecret"
+      },
+      "Description": "OAuth runtime secret ARN, never its contents"
+    }
+  },
+  "Parameters": {
+    "NetworkPrefix": {
+      "Type": "String",
+      "Default": "10.61",
+      "AllowedPattern": "10\\.(?:[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])",
+      "Description": "First two octets of a dedicated /16 VPC; no peering to the old environment."
+    }
+  }
+}

@@ -142,6 +142,41 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual((artifacts / "backend/data/rag/active_collection.json").read_bytes(), meta)
             self.assertEqual(len(hashes), 3)
 
+    def test_fresh_environment_accepts_model_only_but_preserves_report_validation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / "model.zip"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr("model/model_bundle.joblib", "verified-by-release-checksum")
+                bundle.writestr("model/metrics.json", "{}")
+            with self.assertRaises(ValueError):
+                runtime.extract_data(archive, root / "required", "api")
+            hashes = runtime.extract_data(archive, root / "optional", "api", analytics_required=False)
+            env = runtime.api_environment({"DRIVEMATE_DB_HOST": "db.example.test", "DRIVEMATE_DB_PASSWORD": "test-only",
+                "DRIVEMATE_ANALYTICS_ENABLED": "false", "DRIVEMATE_KNOWLEDGE_ENABLED": "false"}, root, root / "optional", hashes, root / "runtime")
+            self.assertFalse(Path(env["DRIVEMATE_ANALYTICS_REPORT"]).exists())
+            self.assertEqual(env["DRIVEMATE_RAG_COLLECTION"], "")
+            with zipfile.ZipFile(archive, "a") as bundle:
+                bundle.writestr("backend/data/onbid/pipeline/latest.json", "{}")
+            with self.assertRaises(ValueError):
+                runtime.extract_data(archive, root / "invalid", "api", analytics_required=False)
+
+    def test_explicitly_disabled_knowledge_still_loads_verified_valuation_model(self):
+        raw = archive_bytes()
+        client = FakeS3({"releases/data.zip": raw})
+        environment = {"DRIVEMATE_RELEASE_BUCKET": "private-test-bucket", "DRIVEMATE_RELEASE_KEY": "releases/data.zip",
+                       "DRIVEMATE_RELEASE_SHA256": hashlib.sha256(raw).hexdigest(), "DRIVEMATE_KNOWLEDGE_ENABLED": "false"}
+        with tempfile.TemporaryDirectory() as folder:
+            artifacts, hashes = runtime.prepare_artifacts(client, environment, Path(folder), "api")
+            self.assertEqual(client.keys, ["releases/data.zip"])
+            self.assertEqual(set(hashes), runtime.API_MEMBERS)
+            self.assertFalse((artifacts / "backend/data/rag/active_collection.json").exists())
+            env = runtime.api_environment({**environment, "DRIVEMATE_DB_HOST": "db.example.test",
+                "DRIVEMATE_DB_PASSWORD": "test-only", "OPENAI_API_KEY": "test-only"}, Path(folder), artifacts, hashes, Path(folder))
+            self.assertEqual(env["DRIVEMATE_KNOWLEDGE_ENABLED"], "false")
+            self.assertEqual(env["DRIVEMATE_ALLOW_LLM"], "true")
+            self.assertEqual(env["DRIVEMATE_MODEL_SHA256"], hashes["model/model_bundle.joblib"])
+
     def test_public_vehicle_pointer_cannot_select_private_project_documents(self):
         archive = archive_bytes()
         private = json.dumps(pointer()).encode()

@@ -279,35 +279,13 @@ export default function PlanScreen() {
           </Card>
           <Card style={shared.stack}>
             <SectionTitle title="02  어디로 갈까요?" />
-            <Field
-              label="출발지"
-              placeholder="예: 서울역, 서울 중구 한강대로 405"
-              value={origin}
-              onChangeText={changeOrigin}
-              maxLength={160}
-              error={errors.origin}
-              testID="plan-origin"
-              autoComplete="street-address"
-            />
-            <View style={s.stopDivider}>
-              <View style={s.dashed} />
-              <Icon name="arrow-down" size={16} color={C.primary} />
-            </View>
-            <Field
-              label="도착지"
-              placeholder="예: 강남역 2번 출구"
-              value={destination}
-              onChangeText={changeDestination}
-              maxLength={160}
-              error={errors.destination}
-              testID="plan-destination"
-            />
-            <Text style={shared.muted}>
-              주소를 저장한 뒤 실제 경로와 교통 상황은 지도 앱에서 확인할 수 있어요.
-            </Text>
             <BackendRouteSearch
               origin={origin}
               destination={destination}
+              originError={errors.origin}
+              destinationError={errors.destination}
+              originLocated={!!originPoint}
+              destinationLocated={!!destinationPoint}
               arrivalAt={eventDate?.toISOString() ?? null}
               walkMinutes={walkValue.ok ? walkValue.value : null}
               bufferMinutes={bufferValue.ok ? bufferValue.value : null}
@@ -495,14 +473,6 @@ const s = StyleSheet.create({
   dateField: { flex: 1.2, minWidth: 135 },
   timeField: { flex: 1, minWidth: 120 },
   smallField: { flex: 1, minWidth: 110 },
-  stopDivider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 15,
-    marginVertical: -8,
-  },
-  dashed: { width: 1, height: 15, backgroundColor: C.line },
   error: { fontSize: 12, color: C.red, lineHeight: 20 },
   preview: { backgroundColor: '#EEF7F3', borderColor: '#D1E6DC', gap: 15 },
   previewLabel: { color: C.primary, fontSize: 13, fontWeight: '600' },

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Button, Chip, Notice, shared } from '../components/ui';
 import { useBackend } from '../state/BackendProvider';
 import { useRoutePolling } from '../services/useRoutePolling';
+import { PlaceSearchField } from './PlaceSearchField';
 import { useMounted } from '../services/useMounted';
 import {
   backendMessage,
@@ -122,6 +123,10 @@ function CalendarImportContent({
 function BackendRouteSearchContent({
   origin,
   destination,
+  originError,
+  destinationError,
+  originLocated,
+  destinationLocated,
   arrivalAt,
   walkMinutes,
   bufferMinutes,
@@ -133,6 +138,10 @@ function BackendRouteSearchContent({
 }: {
   origin: string;
   destination: string;
+  originError?: string;
+  destinationError?: string;
+  originLocated: boolean;
+  destinationLocated: boolean;
   arrivalAt: string | null;
   walkMinutes: number | null;
   bufferMinutes: number | null;
@@ -149,13 +158,7 @@ function BackendRouteSearchContent({
   const { session, client } = useBackend();
   const [originPlace, setOriginPlace] = useState<Place | null>(null);
   const [destinationPlace, setDestinationPlace] = useState<Place | null>(null);
-  const [results, setResults] = useState<{
-    kind: 'origin' | 'destination';
-    query: string;
-    source: ProviderSource;
-    places: Place[];
-  } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null);
   const [error, setError] = useState('');
   const previouslyCalculated = useRef(false);
   const recalculateSelection = useRef(false);
@@ -173,8 +176,9 @@ function BackendRouteSearchContent({
       destinationPlace.latitude,
     ],
   ]);
-  const selectedOrigin = originPlace?.name === origin ? originPlace : null;
-  const selectedDestination = destinationPlace?.name === destination ? destinationPlace : null;
+  const selectedOrigin = originLocated && originPlace?.name === origin ? originPlace : null;
+  const selectedDestination =
+    destinationLocated && destinationPlace?.name === destination ? destinationPlace : null;
   const polling = useRoutePolling(client, inputKey, {
     request(signal) {
       if (
@@ -221,23 +225,20 @@ function BackendRouteSearchContent({
     bufferMinutes,
     request,
   ]);
-  async function search(kind: 'origin' | 'destination') {
-    const query = kind === 'origin' ? origin : destination;
-    if (query.trim().length < 2) {
-      setError('검색할 장소를 2자 이상 입력해 주세요.');
-      return;
+  function select(kind: 'origin' | 'destination', place: Place, source: ProviderSource) {
+    if (kind === 'origin') {
+      setOriginPlace(place);
+      onOrigin(place.name);
+    } else {
+      recalculateSelection.current =
+        previouslyCalculated.current &&
+        (destinationPlace?.id !== place.id ||
+          destinationPlace.longitude !== place.longitude ||
+          destinationPlace.latitude !== place.latitude);
+      setDestinationPlace(place);
+      onDestination(place.name);
     }
-    setBusy(true);
-    setError('');
-    setResults(null);
-    try {
-      const found = await client.places(query);
-      setResults({ kind, query, ...found });
-    } catch (cause) {
-      setError(backendMessage(cause));
-    } finally {
-      setBusy(false);
-    }
+    onSelectionChanged(kind, place, source);
   }
   function calculate() {
     if (
@@ -256,10 +257,23 @@ function BackendRouteSearchContent({
   }
   return (
     <View style={shared.stack}>
-      <Text style={shared.text}>서버 장소 검색 · 경로 계산</Text>
+      {(['origin', 'destination'] as const).map((kind) => (
+        <PlaceSearchField
+          key={kind}
+          kind={kind}
+          value={kind === 'origin' ? origin : destination}
+          error={kind === 'origin' ? originError : destinationError}
+          active={activeField === kind}
+          onActivate={() => setActiveField(kind)}
+          onDismiss={() => setActiveField(null)}
+          onChange={kind === 'origin' ? onOrigin : onDestination}
+          onSelect={(place, source) => select(kind, place, source)}
+        />
+      ))}
       <Text style={shared.muted}>
-        예시 모드에서는 서울역·서울시청·강남역의 준비된 구간을 사용해요. 실제 교통은 반영하지
-        않아요.
+        {session
+          ? '주소나 장소명을 두 글자 이상 입력하면 후보가 표시돼요. 직접 입력해서 저장할 수도 있어요.'
+          : '출발지와 도착지를 직접 입력해 주세요. 서버에 연결하면 장소를 검색할 수 있어요.'}
       </Text>
       {!session ? (
         <Button
@@ -269,52 +283,6 @@ function BackendRouteSearchContent({
         />
       ) : (
         <>
-          <Button
-            title="출발지 검색"
-            onPress={() => search('origin')}
-            disabled={busy}
-            variant="secondary"
-          />
-          <Button
-            title="도착지 검색"
-            onPress={() => search('destination')}
-            disabled={busy}
-            variant="secondary"
-          />
-          {results && results.query === (results.kind === 'origin' ? origin : destination) && (
-            <>
-              <Chip label={results.source === 'mock' ? '예시 장소 검색 결과' : '장소 검색 결과'} />
-              {!results.places.length && (
-                <Text style={shared.muted}>검색 결과가 없어요. 장소 이름을 확인해 주세요.</Text>
-              )}
-              {results.places.map((place) => (
-                <View key={place.id} style={shared.stack}>
-                  <Text style={shared.muted}>{place.address}</Text>
-                  <Button
-                    title={`${results.kind === 'origin' ? '출발지' : '도착지'}로 ${place.name} 선택`}
-                    onPress={() => {
-                      if (results.kind === 'origin') {
-                        setOriginPlace(place);
-                        onOrigin(place.name);
-                      } else {
-                        setDestinationPlace(place);
-                        onDestination(place.name);
-                      }
-                      onSelectionChanged(results.kind, place, results.source);
-                      setResults(null);
-                      recalculateSelection.current =
-                        previouslyCalculated.current &&
-                        results.kind === 'destination' &&
-                        (destinationPlace?.id !== place.id ||
-                          destinationPlace.longitude !== place.longitude ||
-                          destinationPlace.latitude !== place.latitude);
-                    }}
-                    variant="secondary"
-                  />
-                </View>
-              ))}
-            </>
-          )}
           {selectedOrigin && <Text style={shared.muted}>선택한 출발지: {selectedOrigin.name}</Text>}
           {selectedDestination && (
             <Text style={shared.muted}>선택한 도착지: {selectedDestination.name}</Text>
@@ -323,7 +291,7 @@ function BackendRouteSearchContent({
             title="서버 경로 시간 적용"
             onPress={calculate}
             loading={polling.loading}
-            disabled={!selectedOrigin || !selectedDestination || busy || polling.loading}
+            disabled={!selectedOrigin || !selectedDestination || polling.loading}
             icon="map"
             variant="secondary"
           />

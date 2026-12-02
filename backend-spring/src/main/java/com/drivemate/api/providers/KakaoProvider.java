@@ -6,10 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 @Service
 public class KakaoProvider {
+    private static final Pattern ADDRESS_END = Pattern.compile("[가-힣0-9]+(?:로|길|동|읍|면|리|가)(?:\\s*(?:산\\s*)?\\d+(?:-\\d*)?)?$");
     private final ProviderSettings settings;
     private final ProviderHttp http;
     private volatile String placesVerifiedAt;
@@ -35,7 +37,14 @@ public class KakaoProvider {
                 "routes", map("configured", routes, "live_verified", routes && routesVerifiedAt != null, "last_verified_at", routesVerifiedAt)),
             "notice", "카카오는 서버 API 키로 검색·길찾기를 호출하며 개인 계정 연결은 필요하지 않습니다. 검증 시각은 현재 서버 실행 중 마지막 성공을 뜻합니다.");
     }
-    public Map<String, Object> search(String query) { return local(query, 1, 15, false); }
+    public Map<String, Object> search(String query) {
+        boolean addressFirst = query != null && ADDRESS_END.matcher(query.strip()).find();
+        Map<String, Object> found = local(query, 1, 15, addressFirst);
+        if (settings.mode().equals("live") && ((List<?>) found.get("places")).isEmpty()) {
+            return local(query, 1, 15, !addressFirst);
+        }
+        return found;
+    }
     public Map<String, Object> local(String query, int page, int size, boolean geocode) {
         try {
             Map<String, Object> result = localResponse(query, page, size, geocode);
@@ -62,9 +71,13 @@ public class KakaoProvider {
             if (!meta.path("is_end").isBoolean() || documents == null || !documents.isArray()) throw new IllegalArgumentException();
             List<Map<String, Object>> places = new ArrayList<>();
             for (JsonNode item : documents) {
-                String address = text(item.get("address_name"), 1000, true);
+                String address = text(item.get("address_name"), 1000, !geocode);
+                JsonNode road = geocode ? item.path("road_address").path("address_name") : item.path("road_address_name");
+                String displayAddress = road.isTextual() && !road.asText().isBlank() ? text(road, 1000, false) : address;
                 Map<String, Object> point = providerPoint(item);
-                places.add(map("id", geocode ? "address:" + point.get("longitude") + "," + point.get("latitude") : text(item.get("id"), 200, false), "name", geocode ? address : text(item.get("place_name"), 1000, false), "address", address, "longitude", point.get("longitude"), "latitude", point.get("latitude")));
+                places.add(map("id", geocode ? "address:" + point.get("longitude") + "," + point.get("latitude") : text(item.get("id"), 200, false),
+                    "name", geocode ? address : text(item.get("place_name"), 1000, false), "address", displayAddress,
+                    "longitude", point.get("longitude"), "latitude", point.get("latitude")));
             }
             Map<String, Object> result = meta(); result.putAll(map("places", places, "total_count", total, "pageable_count", pageable, "is_end", meta.get("is_end").asBoolean(), "page", page)); return result;
         } catch (IllegalArgumentException | NullPointerException error) { throw malformed(); }

@@ -354,7 +354,7 @@ export class BackendClient {
       body: { state, expected_revision: revision },
     });
   }
-  places(query: string) {
+  places(query: string, signal?: AbortSignal) {
     return this.validated(
       `/places?q=${encodeURIComponent(query.trim())}`,
       (value): value is { source: ProviderSource; places: Place[] } =>
@@ -363,6 +363,7 @@ export class BackendClient {
         Array.isArray(value.places) &&
         value.places.length <= 100 &&
         value.places.every(validPlace),
+      { signal },
     );
   }
   route(

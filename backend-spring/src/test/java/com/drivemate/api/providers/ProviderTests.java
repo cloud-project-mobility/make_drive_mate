@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -19,7 +20,7 @@ class ProviderTests {
         return new ProviderSettings(new AppSettings(mode, 12, "http://localhost:8081"),
             new MockEnvironment().withProperty("DRIVEMATE_KAKAO_REST_KEY", "synthetic-provider-key"));
     }
-    private ProviderHttp.Reply reply(Object value) throws Exception {
+    private ProviderHttp.Reply reply(Object value) throws java.io.IOException {
         return new ProviderHttp.Reply(200, mapper.writeValueAsBytes(value), null);
     }
     private ProviderHttp fixture(Object value) {
@@ -67,9 +68,9 @@ class ProviderTests {
         KakaoProvider fixtureProvider = new KakaoProvider(settings("live"), fixture(response));
         fixtureProvider.search("서울");
         assertEquals(false, fixtureProvider.status().get("live_verified"));
-        AtomicInteger calls = new AtomicInteger();
+        AtomicBoolean permitted = new AtomicBoolean(true);
         // Exercise production metadata handling with synthetic bytes, without an external API call.
-        ProviderHttp productionShape = new ProviderHttp(mapper, request -> calls.incrementAndGet() == 1
+        ProviderHttp productionShape = new ProviderHttp(mapper, request -> permitted.get()
             ? new ProviderHttp.Reply(200, mapper.writeValueAsBytes(response), null)
             : new ProviderHttp.Reply(403, new byte[0], null)) {
             @Override public boolean isTestTransport() { return false; }
@@ -80,6 +81,7 @@ class ProviderTests {
         Map<?, ?> capabilities = (Map<?, ?>) provider.status().get("capabilities");
         assertNotNull(((Map<?, ?>) capabilities.get("places")).get("last_verified_at"));
         assertEquals(false, ((Map<?, ?>) capabilities.get("routes")).get("live_verified"));
+        permitted.set(false);
         assertThrows(ProviderException.class, () -> provider.search("서울"));
         assertEquals(false, provider.status().get("live_verified"));
     }
@@ -89,6 +91,27 @@ class ProviderTests {
         ProviderHttp forbidden = new ProviderHttp(mapper, request -> { throw new AssertionError("Status opened network"); });
         assertEquals(false, new KakaoProvider(invalid, forbidden).status().get("configured"));
         assertEquals("not_configured", new KakaoProvider(invalid, forbidden).status().get("reason"));
+    }
+    @Test void placeSuggestionsChooseAddressOrKeywordAndFallbackOnlyForEmptyResults() {
+        List<String> paths = new ArrayList<>();
+        Map<String, Object> address = map("address_name", "서울 중구 한강대로 405", "road_address",
+            map("address_name", "서울 중구 한강대로 405"), "x", "126.9726", "y", "37.5547");
+        ProviderHttp http = new ProviderHttp(mapper, request -> {
+            String path = request.uri().getPath();
+            paths.add(path);
+            boolean geocode = path.endsWith("/address.json");
+            return reply(map("meta", map("total_count", geocode ? 1 : 0, "pageable_count", geocode ? 1 : 0, "is_end", true),
+                "documents", geocode ? List.of(address) : List.of()));
+        });
+        KakaoProvider kakao = new KakaoProvider(settings("live"), http);
+        var results = (List<?>) kakao.search("한강대로 405").get("places");
+        var place = (Map<?, ?>) results.get(0);
+        assertEquals("서울 중구 한강대로 405", place.get("name"));
+        assertEquals(126.9726, place.get("longitude"));
+        assertEquals(List.of("/v2/local/search/address.json"), paths);
+        paths.clear();
+        kakao.search("서울역");
+        assertEquals(List.of("/v2/local/search/keyword.json", "/v2/local/search/address.json"), paths);
     }
     @Test void fixedKakaoEndpointAndMetricValidation() {
         Object response = map("routes", List.of(map("result_code", 0, "summary", map("distance", 1234, "duration", 567, "priority", "RECOMMEND", "origin", map("x", 126.9726, "y", 37.5547), "destination", map("x", 126.9784, "y", 37.5666)),

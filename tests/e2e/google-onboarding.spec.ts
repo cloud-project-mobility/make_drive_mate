@@ -425,14 +425,12 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   await expect(page.getByRole('textbox', { name: '도착 시간 · 24시간', exact: true })).toHaveValue(
     '10:30',
   );
-  await page.getByRole('textbox', { name: '출발지', exact: true }).fill('서울역');
-  for (const [label, place] of [
-    ['출발지', '서울역'],
-    ['도착지', '서울시청'],
-  ]) {
-    await page.getByRole('button', { name: `${label} 검색`, exact: true }).click();
-    await page.getByRole('button', { name: `${label}로 ${place} 선택`, exact: true }).click();
-  }
+  const origin = page.getByRole('textbox', { name: '출발지', exact: true });
+  await origin.fill('서');
+  await origin.fill('서울역');
+  await page.getByRole('button', { name: '출발지로 서울역 선택', exact: true }).click();
+  await page.getByRole('textbox', { name: '도착지', exact: true }).focus();
+  await page.getByRole('button', { name: '도착지로 서울시청 선택', exact: true }).click();
   expect(setup.calls.places).toEqual(['서울역', '서울시청']);
   await page.getByRole('button', { name: '서버 경로 시간 적용', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '예상 운전 시간 (분)', exact: true })).toHaveValue(

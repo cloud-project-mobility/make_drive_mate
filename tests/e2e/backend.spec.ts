@@ -43,13 +43,19 @@ async function openSelectedRoute(page: Page) {
   await register(page);
   await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
   await page.getByRole('button', { name: '일정으로 계획', exact: true }).click();
-  for (const [label, place] of [
-    ['출발지', '서울역'],
-    ['도착지', '서울시청'],
+  for (const [label, query, place] of [
+    ['출발지', '한강대로 40', '서울역'],
+    ['도착지', '서울시', '서울시청'],
   ]) {
-    await page.getByRole('textbox', { name: label, exact: true }).fill(place);
-    await page.getByRole('button', { name: label + ' 검색', exact: true }).click();
-    await page.getByRole('button', { name: label + '로 ' + place + ' 선택', exact: true }).click();
+    const input = page.getByRole('textbox', { name: label, exact: true });
+    await input.fill(query);
+    const suggestion = page.getByRole('button', {
+      name: label + '로 ' + place + ' 선택',
+      exact: true,
+    });
+    await suggestion.click();
+    await expect(input).toHaveValue(place);
+    await expect(suggestion).toHaveCount(0);
   }
 }
 
@@ -596,6 +602,10 @@ test('real mock providers import timed and all-day events, calculate selected co
       .first(),
   ).toBeVisible();
   await page.getByRole('textbox', { name: '출발지', exact: true }).fill('서울역');
+  await expect(
+    page.getByRole('button', { name: '서버 경로 시간 적용', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('button', { name: '출발지로 서울역 선택', exact: true }).click();
   await page.getByRole('button', { name: '서버 경로 시간 적용', exact: true }).click();
   await expect(page.getByText(/예시 경로 · .* km · .*분/)).toBeVisible();
   // Only this place response is controlled: same label, different identity and coordinates.

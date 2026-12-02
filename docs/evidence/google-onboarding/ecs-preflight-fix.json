@@ -1,0 +1,26 @@
+{
+  "observed_date": "2026-12-02",
+  "failed_workflow_run": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46863081351",
+  "oidc_and_image_push_succeeded": true,
+  "service_mutation_attempted": false,
+  "observed_service": {
+    "status": "ACTIVE",
+    "desired": 1,
+    "running": 1,
+    "pending": 0,
+    "rollout": "COMPLETED",
+    "minimumHealthyPercent": 100,
+    "maximumPercent": 200,
+    "deploymentCircuitBreaker": {
+      "enable": true,
+      "rollback": true,
+      "resetOnHealthyTask": true,
+      "thresholdConfiguration": {"type": "BOUNDED_PERCENT", "value": 50}
+    }
+  },
+  "cause": "Whole-dictionary equality rejected the optional circuit breaker fields returned by AWS.",
+  "fix": "Require enable and rollback to each be boolean true while preserving the service's optional settings and existing stable-revision checks.",
+  "focused_tests_passed": 22,
+  "negative_cases": "Missing, false, string and integer safety flags cannot register or update a task.",
+  "official_reference": "https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_DeploymentCircuitBreaker.html"
+}

@@ -4,7 +4,7 @@
   "preserved_cloudfront_id": "E3JRLPFJORCDT7",
   "preserved_https_origin": "https://d3p5p0ti3es5d7.cloudfront.net",
   "source_region": "ap-southeast-2",
-  "stage": "seoul_serving_cleanup_pending",
+  "stage": "seoul_serving_cleanup_complete_oidc_cd_pending",
   "database_migration": {
     "phase": "restore",
     "verified": true,
@@ -38,8 +38,8 @@
     "deployment_role": "arn:aws:iam::229251310712:role/drivemate-seoul-cicd-20261202-DeployRole-b9p7zdD1tNpm"
   },
   "unrelated_board_study_preserved": true,
-  "sydney_cleanup_complete": false,
-  "temporary_migration_roles_removed": false,
+  "sydney_cleanup_complete": true,
+  "temporary_migration_roles_removed": true,
   "actual_oidc_workflow_verified": false,
   "cloudfront_status": "Deployed",
   "seoul_api_health_http": 200,
@@ -57,5 +57,25 @@
     ],
     "server_secret_leaks_detected": 0
   },
-  "sydney_compute_cleanup_started": true
+  "sydney_compute_cleanup_started": true,
+  "migration_task_definitions_deregistered": 3,
+  "temporary_ecr_auth_file_removed": true,
+  "rehearsal_database_retained": false,
+  "sydney_db_retirement_status": "deleted_after_explicit_user_approval_and_encrypted_final_snapshots",
+  "sydney_app_compute_cleanup_complete": true,
+  "sydney_edge_stack_status": "UPDATE_COMPLETE",
+  "sydney_edge_remaining_resources": [
+    "Distribution"
+  ],
+  "sydney_original_database_retained": false,
+  "rehearsal_database_deleted": true,
+  "temporary_cleanup_roles_removed": true,
+  "retirement_evidence": "seoul-retirement.json",
+  "sydney_foundation_cleanup_complete": true,
+  "source_secret_deletion_recovery_days": 7,
+  "sydney_retained_resources": [
+    "two_encrypted_manual_rds_snapshots",
+    "audit_logs_with_14_day_retention",
+    "existing_global_cloudfront_distribution"
+  ]
 }

@@ -4,7 +4,7 @@
 
 ## 현재 이전 단계
 
-2026-12-02: 서울 foundation·database·service·cicd 스택 생성 완료. 원본 DB를 동일 snapshot으로 내보내 별도 서울 rehearsal DB에 복원했고 **14개 테이블·27행 전체 SHA 일치**를 검증했다. 최종 실제 DB도 동일하게 전체 SHA 일치를 확인했고, 최종 코드 이미지로 서울 API·Nginx·ALB health를 통과했다. 같은 CloudFront ID/주소의 origin을 서울로 전환해 Deployed 및 공개 health HTTP200을 확인했다. 공개 smoke5개(health·비인증 차단·카탈로그 이미지·Google cookie/PKCE·잘못된 callback)와 최신 웹 번들·비밀 미노출 검증도 통과했다. 서울 OIDC 역할 변수를 활성화했고 현재 Sydney 잔여 리소스 정리와 실제 main 자동 배포 검증을 마무리 중이다.
+2026-12-02: 서울 foundation·database·service·cicd 스택 생성 완료. 원본 DB를 동일 snapshot으로 내보내 별도 서울 rehearsal DB에 복원했고 **14개 테이블·27행 전체 SHA 일치**를 검증했다. 최종 실제 DB도 동일하게 전체 SHA 일치를 확인했고, 최종 코드 이미지로 서울 API·Nginx·ALB health를 통과했다. 같은 CloudFront ID/주소의 origin을 서울로 전환해 Deployed 및 공개 health HTTP200을 확인했다. 공개 smoke5개(health·비인증 차단·카탈로그 이미지·Google cookie/PKCE·잘못된 callback)와 최신 웹 번들·비밀 미노출 검증도 통과했다. 서울 OIDC 역할 변수를 활성화했고 사용자 승인 후 Sydney 이전 DB·검증 DB·중복 저장소·빈 네트워크 정리를 완료했다. 실제 main 자동 배포 검증은 별도 CI/CD 결과로 기록한다.
 
 - 서울 네트워크: 별도 `10.62.0.0/16` VPC, 사설 ALB/RDS 서브넷 두 개.
 - ECS: Fargate Linux/x86, 1 vCPU/3GiB, 평상시 task 한 개. 배포는100/200 롤링으로 잠시 두 개를 허용한다. 메모리 기반 WebSocket 중계 세션은 교체 시 재연결한다.
@@ -47,7 +47,7 @@ Google callback 등록 허용과 잘못된 URI 대조군 거부를 확인했고 
 
 ## CI/CD와 검증
 
-`google-seoul-cicd.json`의 OIDC role은 `cloud-project-mobility/make_drive_mate`의 **main 브랜치**와 `sts.amazonaws.com` audience만 허용한다. 특정 서울 ECR push/read/scan, 특정 ECS service·task family 갱신, 정확한 task/execution role 두 개의 PassRole만 허용한다. Secrets/S3/DB/CloudFront 읽기나 변경, IAM 변경은 허용하지 않는다. 장기 AWS access key를 저장하지 않는다.
+`google-seoul-cicd.json`의 OIDC role은 `cloud-project-mobility/make_drive_mate`의 **main 브랜치**와 `sts.amazonaws.com` audience만 허용한다. 이 저장소의 GitHub immutable subject 설정에 맞춰 `repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main`을 exact `StringEquals`로 사용한다. 최초 Actions 인증 거절의 실제 CloudTrail subject와 저장소 API 설정을 대조해 수정했으며 권한을 넓히지 않았다. 근거는 `seoul-oidc-subject-fix.json`에 기록한다. 특정 서울 ECR push/read/scan, 특정 ECS service·task family 갱신, 정확한 task/execution role 두 개의 PassRole만 허용한다. Secrets/S3/DB/CloudFront 읽기나 변경, IAM 변경은 허용하지 않는다. 장기 AWS access key를 저장하지 않는다.
 
 기존 GitHub Actions CI가 테스트된 code-only release artifact를 만들고 deploy workflow가 같은 revision의 immutable 이미지를 빌드·ECR push·ECS rollout한다. bootstrap 완료 전 `AWS_ROLE_ARN`은 비워 자동 배포를 막는다. 서울 URL health와 DB 이전 검증 뒤 역할 변수를 설정하고 main에서 실제 OIDC 배포까지 확인한다.
 
@@ -60,3 +60,18 @@ cfn-lint --regions ap-southeast-2 --template infra/aws/google-seoul-edge-switch.
 서울 서비스·OIDC·edge 두 템플릿 cfn-lint 검사와10개 템플릿 경계 테스트가 통과했다. 격리·토큰 주입·네트워크 검사는 실제 CloudFormation 완료와 기능 smoke를 대신하지 않는다. AWS Price List API의2026-11-01 유효 서울 단가와730시간 기준으로 Fargate $45.18, RDS compute $18.25+20GB gp3 $2.62, ALB 기본 $16.43, task public IPv4 $3.65, 합계 **기본 약 $86.12/월**이다. LCU·CloudFront·S3/ECR·Secrets·로그·전송·외부 API·세금·RDS 초과 CPU credit·보존 백업 저장 비용은 별도다. 계산 근거는 `docs/evidence/google-onboarding/seoul-cost-estimate.json`에 기록한다. 리전 이전 중에는 양쪽 환경 비용이 잠시 겹친다.
 
 최초 Sydney 배포 이력과 모델/JAR/image hash는 `docs/evidence/google-onboarding/aws-deployment.json`, 외부 공급자 결과는 `provider-preflight.json`, 공식 Sample 결과는 `hyundai-sample-preflight.json`에 기록한다. 최종 서울 배포·이전·정리 증거는 별도 파일로 남겨 최초 이력을 덮어쓰지 않는다.
+
+## 승인 후 정리 완료
+
+사용자가 최종 암호화 snapshot 보관 후 Sydney 이전 DB 및 서울 `drivemate_rehearsal` 정리를 명시적으로 승인했다. 해당 범위로 재검토해 실행했고, 앞선 자동 승인 검토의 보류 사유는 해결됐다. 실제 서울 운영 DB `drivemate`는 유지했으며 `available`, 암호화, 비공개, 삭제 보호 활성 상태를 확인했다. 같은 공개 URL의 health HTTP200도 다시 확인했다.
+
+Sydney의 이전 database·foundation 스택은 삭제 완료했다. 이전 ECS service·ALB·VPC Origin·task subnet/보안 그룹·빈 VPC가 제거됐고, 삭제된 cluster는 `INACTIVE`이며 running/pending task와 active service 모두0이다. 기존 service 스택에는 전역 CloudFront Distribution 하나만 남아 URL을 보존한다. `board-study`와 `board-study-cicd`는 `UPDATE_COMPLETE` 상태를 유지했다.
+
+다음 암호화 manual snapshot 두 개는 `available` 상태로 보관한다.
+
+- `drivemate-sydney-pre-retirement-20261202`
+- `drivemate-google-database-20261202-snapshot-database-nx8qg1vvb9ci`
+
+복원 archive·manifest·행 SHA 검증 기록은 서울 비공개 S3의 `migration/20261202/final/`에 보존한다. rehearsal의 동일 백업 기록도 보존하며 실제 검증 DB만 삭제했다. 기존 모델 ZIP의 서울 사본 SHA와 롤백 이미지 digest, App/Google Secret 동일성을 확인한 뒤 Sydney 중복 모델 S3와 ECR을 제거했다. 이전 Secret 두 개는7일 복구 대기로 삭제 예약했다. 이 조치는 외부 Google/Kakao/OpenAI 공급자 key를 폐기하거나 변경하지 않는다.
+
+migration 전용 IAM 역할3개와 cleanup 전용 역할2개, 일회성 task definition3개를 제거했고 임시 ECR 인증 파일도 삭제했다. 남은 DriveMate IAM 역할은 서울 API·execution·CI/CD 역할뿐이다. Sydney에는 보존 snapshot 저장 비용과14일 보존 감사 로그 저장 비용이 남는다. CloudFront는 계속 사용 중인 전역 서비스이며 중복 배포가 아니다. Sydney의 RDS·Fargate·ALB·task public IPv4 상시 비용은 종료됐다. 실제 조회 근거와 삭제/보존 목록은 `docs/evidence/google-onboarding/seoul-retirement.json`에 기록한다.

@@ -202,6 +202,34 @@ class EcsDeployTests(unittest.TestCase):
         client.register_task_definition.assert_not_called()
         client.update_service.assert_not_called()
 
+    def test_aws_additional_circuit_breaker_fields_preserve_rollback_requirement(self):
+        client = self.client()
+        states = [service(arn) for arn in [OLD, OLD, NEW]]
+        for state in states:
+            state["deploymentConfiguration"].update(minimumHealthyPercent=100, maximumPercent=200)
+            state["deploymentConfiguration"]["deploymentCircuitBreaker"].update(
+                resetOnHealthyTask=True,
+                thresholdConfiguration={"type": "BOUNDED_PERCENT", "value": 50})
+        client.describe_services.side_effect = [{"services": [state]} for state in states]
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.deploy(client, Path(directory) / "report.json")["status"], "healthy")
+        client.update_service.assert_called_once_with(cluster="drivemate", service="api", taskDefinition=NEW)
+
+    def test_missing_or_disabled_circuit_breaker_safety_flags_prevent_mutation(self):
+        for flag in ("enable", "rollback"):
+            for value in (False, None, "true", 1):
+                with self.subTest(flag=flag, value=value):
+                    client = self.client()
+                    breaker = client.describe_services.return_value["services"][0]["deploymentConfiguration"]["deploymentCircuitBreaker"]
+                    if value is None:
+                        breaker.pop(flag)
+                    else:
+                        breaker[flag] = value
+                    with self.assertRaises(ValueError):
+                        self.deploy(client, "unused.json")
+                    client.register_task_definition.assert_not_called()
+                    client.update_service.assert_not_called()
+
     def test_circuit_breaker_returning_old_revision_is_not_success(self):
         client = self.client()
         with tempfile.TemporaryDirectory() as directory:

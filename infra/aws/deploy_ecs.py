@@ -219,10 +219,12 @@ def deploy_service(ecs, cluster, service, family, image, revision, report_path, 
     previous = service_state(ecs, cluster, service)
     old_arn = previous.get("taskDefinition")
     config = previous.get("deploymentConfiguration", {})
+    circuit_breaker = config.get("deploymentCircuitBreaker", {})
     if (not stable_revision(previous, old_arn)
             or previous.get("deploymentController", {}).get("type", "ECS") != "ECS"
             or (config.get("minimumHealthyPercent"), config.get("maximumPercent")) not in {(0, 100), (100, 200)}
-            or config.get("deploymentCircuitBreaker") != {"enable": True, "rollback": True}):
+            or circuit_breaker.get("enable") is not True
+            or circuit_breaker.get("rollback") is not True):
         raise ValueError("Require a stable single-task service, approved 0/100 or 100/200 rollout and circuit-breaker rollback.")
     task = ecs.describe_task_definition(taskDefinition=old_arn)["taskDefinition"]
     registration = clone_task(task, image, family, hyundai_sample, google_secret_arn, hyundai_owner)

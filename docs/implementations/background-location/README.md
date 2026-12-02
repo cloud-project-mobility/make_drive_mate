@@ -30,6 +30,8 @@
 
 [Android 1.1.0 APK 감사](../../evidence/google-onboarding/android-apk-1.1.0.json)는 다운로드 해시, 버전 코드 7, 위치·알림 권한, 위치 전경 서비스, 작업 이름, Google 복귀 경로와 배포 API 주소를 확인했다. 워크플로의 서명·ABI 검사도 통과했다. [Android·iOS 번들 감사](../../evidence/google-onboarding/native-bundle-export.json)는 서버 비밀 값과 소스맵이 포함되지 않았음을 확인한다. 내부 테스트용 APK이며 기기 주행 검증 결과와 구분한다.
 
+최종 제공 파일은 병합된 `main`의 [Android 1.1.0 APK](../../evidence/google-onboarding/android-apk-main-1.1.0.json)다. 버전·권한·API 주소 감사를 통과했고 실제 JavaScript 바이트가 에뮬레이터로 검증한 이전 APK와 완전히 일치한다. APK 전체 파일 해시는 빌드별로 다르며, main APK를 별도로 설치·주행한 결과로 표기하지 않는다.
+
 [Android API 37 에뮬레이터 검증](../../evidence/google-onboarding/native-emulator.json)에서는 APK 1.1.0으로 실제 권한·알림 흐름을 거쳐 HOME 백그라운드 상태에서 합성 GPS 0.18km를 기록했다. 저장 후 위치 서비스가 종료됐고 앱 재시작 뒤에도 기록 1개와 차량 누적 거리가 유지됐다. 실제 카카오맵 실행이나 물리 기기의 주행·배터리 정책 검증은 포함하지 않는다.
 
 실기기에서는 다음 항목을 별도로 확인한다.

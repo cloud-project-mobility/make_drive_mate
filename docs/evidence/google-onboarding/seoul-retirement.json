@@ -1,0 +1,93 @@
+{
+  "observed_at": "2026-12-02T10:31:52.014782+00:00",
+  "explicit_user_cleanup_approved": true,
+  "source_region": "ap-southeast-2",
+  "production_region": "ap-northeast-2",
+  "deleted_source_stacks": [
+    "drivemate-google-database-20261202",
+    "drivemate-google-foundation-20261202"
+  ],
+  "preserved_edge_stack_resources": [
+    "Distribution"
+  ],
+  "board_study_stack_status": {
+    "board-study": "UPDATE_COMPLETE",
+    "board-study-cicd": "UPDATE_COMPLETE"
+  },
+  "retained_source_snapshots": [
+    {
+      "id": "drivemate-google-database-20261202-snapshot-database-nx8qg1vvb9ci",
+      "type": "manual",
+      "status": "available",
+      "encrypted": true,
+      "allocated_storage_gib": 20
+    },
+    {
+      "id": "drivemate-sydney-pre-retirement-20261202",
+      "type": "manual",
+      "status": "available",
+      "encrypted": true,
+      "allocated_storage_gib": 20
+    }
+  ],
+  "source_vpc_absent": true,
+  "production_database": {
+    "status": "available",
+    "encrypted": true,
+    "deletion_protection": true,
+    "publicly_accessible": false
+  },
+  "rehearsal_cleanup": {
+    "database": "drivemate_rehearsal",
+    "removed": true,
+    "production_database_preserved": true,
+    "cleanup_task_exit": 0,
+    "temporary_roles_removed": true,
+    "cleanup_task_definition_deregistered": true
+  },
+  "source_retained_duplicates": {
+    "foundation_deleted": true,
+    "duplicate_model_bucket_deleted": true,
+    "duplicate_ecr_deleted": true,
+    "source_secrets_deletion_scheduled": [
+      {
+        "arn": "arn:aws:secretsmanager:ap-southeast-2:229251310712:secret:AppSecret-6nC8EqLsKxOe-uXmMtu",
+        "scheduled": "2026-12-09T19:31:00.843000+09:00"
+      },
+      {
+        "arn": "arn:aws:secretsmanager:ap-southeast-2:229251310712:secret:GoogleSecret-a5aW1fwPgQNz-FVi02t",
+        "scheduled": "2026-12-09T19:31:01.211000+09:00"
+      }
+    ],
+    "source_log_group_retained": "drivemate-google-foundation-20261202-Logs-bKNiMLY2XBTV",
+    "logs_retention_days": 14
+  },
+  "copy_verification": {
+    "model_sha256_equal": true,
+    "model_sha256": "3374269c49678131c1fe178ba66675076079dc0477f08fbd19d913aacc3857fb",
+    "source_latest_image_preserved_in_seoul": true,
+    "AppSecretArn_equal": true,
+    "GoogleSecretArn_equal": true,
+    "seoul_migration_backup_objects": [
+      "migration/20261202/final/database.dump",
+      "migration/20261202/final/manifest.json",
+      "migration/20261202/final/verified.json",
+      "migration/20261202/rehearsal/database.dump",
+      "migration/20261202/rehearsal/manifest.json",
+      "migration/20261202/rehearsal/verified.json"
+    ]
+  },
+  "public_health": {
+    "http_status": 200,
+    "status": "ok"
+  },
+  "source_cluster": [
+    {
+      "status": "INACTIVE",
+      "runningTasksCount": 0,
+      "pendingTasksCount": 0,
+      "activeServicesCount": 0
+    }
+  ],
+  "source_cluster_retired": true
+}

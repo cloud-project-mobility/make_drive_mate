@@ -58,7 +58,9 @@ export default function NotificationsScreen() {
           return;
         }
         setScheduledIds((ids) => [...ids, plan.id]);
-        setMessage('출발 10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
+        setMessage(result.delivery === 'tab'
+          ? '이 탭에서만 알려드려요. 탭을 닫아도 받으려면 브라우저 알림을 허용해 주세요.'
+          : '10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
       }
     } catch {
       setError('알림을 변경하지 못했어요. 기기 알림 권한을 확인하고 다시 시도해 주세요.');
@@ -83,7 +85,7 @@ export default function NotificationsScreen() {
           </Text>
           <Text style={shared.muted}>
             {Platform.OS === 'web'
-              ? '이 탭을 열어 두면 출발 10분 전에 알려드려요. 브라우저 알림도 허용하면 화면 밖에서도 알림을 볼 수 있어요.'
+              ? '브라우저 알림을 허용하면 탭을 닫아도 출발 10분 전에 알려드려요. iPhone은 홈 화면에 추가한 뒤 알림을 켜 주세요.'
               : '알림 켜기를 누를 때 기기 권한을 요청해요. 허용하면 출발 10분 전에 일정 이름과 주행 버튼을 표시해요.'}
           </Text>
         </View>

@@ -1,4 +1,5 @@
 import { useApp } from './AppProvider';
+import { logoutWebReminders, resumeWebPushSession } from '../services/notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState as NativeAppState, Linking, Platform } from 'react-native';
 import React, {
@@ -70,7 +71,7 @@ interface BackendContextValue {
 }
 const Context = createContext<BackendContextValue | null>(null);
 export function BackendProvider({ children }: { children: React.ReactNode }) {
-  const { selectAccountGarage, getCurrentState, dispatch } = useApp();
+  const { ready, selectAccountGarage, getCurrentState, dispatch } = useApp();
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [googleLoginNotice, setGoogleLoginNotice] = useState('');
   const googlePending = useRef<{ controller: AbortController; returnCode: string | null } | null>(
@@ -133,6 +134,26 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     );
     return () => clearTimeout(timer);
   }, [session]);
+  useEffect(() => {
+    if (!ready || Platform.OS !== 'web' || !secureWeb || sessionRef.current) return;
+    const version = generation.current;
+    let active = true;
+    const current = () => active && generation.current === version && !sessionRef.current;
+    const resume = async () => {
+      const previous = await resumeWebPushSession(new BackendClient(url));
+      if (!previous || !current()) return;
+      await selectAccountGarage(url, previous.user.id, current);
+      if (!current()) return;
+      sessionRef.current = previous;
+      setSessionData({value:previous,notice:''});
+    };
+    const receive = (event: MessageEvent) => {
+      if (event.data?.type === 'drivemate-drive-action') void resume().catch(() => {});
+    };
+    void resume().catch(() => {});
+    navigator.serviceWorker?.addEventListener('message',receive);
+    return () => { active = false; navigator.serviceWorker?.removeEventListener('message',receive); };
+  }, [ready, url, selectAccountGarage]);
   const onUnauthorized = useCallback(() => {
     if (!session || sessionRef.current?.access_token !== session.access_token) return;
     generation.current += 1;
@@ -357,6 +378,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     if (current) {
       const signedOutGeneration = generation.current;
       try {
+        await logoutWebReminders(current.user.id).catch(() => {});
         await new BackendClient(urlRef.current, current.access_token).logout();
       } catch (error) {
         if (signedOutGeneration === generation.current)

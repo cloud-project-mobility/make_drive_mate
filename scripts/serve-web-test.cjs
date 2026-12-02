@@ -14,6 +14,7 @@ const api = target ? new URL(target) : null;
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
   '.json': 'application/json',
   '.css': 'text/css',
   '.png': 'image/png',

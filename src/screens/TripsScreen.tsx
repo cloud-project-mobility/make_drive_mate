@@ -126,7 +126,9 @@ export default function TripsScreen() {
           return;
         }
         setScheduledIds((ids) => [...ids, plan.id]);
-        setMessage('10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
+        setMessage(result.delivery === 'tab'
+          ? '이 탭에서만 알려드려요. 탭을 닫아도 받으려면 브라우저 알림을 허용해 주세요.'
+          : '10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
       }
     } catch {
       setError('알림을 변경하지 못했어요. 기기 알림 권한을 확인하고 다시 시도해 주세요.');

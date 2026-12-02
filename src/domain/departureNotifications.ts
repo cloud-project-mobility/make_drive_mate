@@ -1,6 +1,6 @@
 import type { ActionResult, TripPlan } from './types';
 
-export type DepartureNotificationResult = ActionResult & { identifier?: string };
+export type DepartureNotificationResult = ActionResult & { identifier?: string; delivery?: 'push' | 'tab' };
 
 interface DepartureNotificationAdapter<T extends { id: string }> {
   schedule: (plan: T) => Promise<DepartureNotificationResult>;

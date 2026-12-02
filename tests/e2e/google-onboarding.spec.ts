@@ -121,6 +121,10 @@ async function fixture(
   await page.route('**/api/v1/**', async (route) => {
     if (route.request().method() === 'OPTIONS') return fulfill(route, {});
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/web-push/resume')) {
+      expect(route.request().postDataJSON()).toEqual({token: 'synthetic-drive-click', account:profile.id});
+      return fulfill(route, {access_token:token,token_type:'bearer',user:profile,expires_at:new Date(Date.now()+3600000).toISOString()});
+    }
     if (path.includes('/hyundai')) calls.hyundaiRequests.push(path);
     if (path.endsWith('/vehicle-catalog'))
       return fulfill(route, {
@@ -580,6 +584,27 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   }
   expect(setup.calls.calendar).toBe(0);
   expect(setup.calls.calendarWeeks).toBe(0);
+});
+
+test('a cold web app restores the valid account and opens the clicked calendar destination', async ({page}) => {
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page,setup.calls);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.geolocation,'getCurrentPosition',{configurable:true,value:(cb:PositionCallback)=>
+      cb({coords:{latitude:37.5547,longitude:126.9706,accuracy:4},timestamp:Date.now()} as GeolocationPosition)});
+  });
+  // The service worker writes this receipt only from the notificationclick event.
+  await page.evaluate(async ({account,event}) => {
+    const data = {token:'synthetic-drive-click',kind:'calendar',account,id:'calendar/'+account+'/'+event.id,
+      time:Date.now()+600000,title:event.title,location:event.location,clickedAt:Date.now()};
+    await (await caches.open('drivemate-drive-reminders-v1')).put('/__drive_push/action/'+account,new Response(JSON.stringify(data)));
+  },{account:profile.id,event:setup.event});
+  await page.goto(api);
+  await expect(page.getByRole('button',{name:'안내 종료',exact:true})).toBeVisible({timeout:20000});
+  await expect(page.getByText(setup.event.title,{exact:true})).toBeVisible();
+  expect(setup.calls.routes).toHaveLength(1);
+  expect(setup.calls.start).toBe(1);
 });
 
 test('a named calendar alert opens in-app driving only when the user presses drive', async ({page}) => {

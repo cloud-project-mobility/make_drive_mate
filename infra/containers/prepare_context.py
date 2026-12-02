@@ -50,7 +50,7 @@ def collect(repo):
             raise ValueError("Web build symlinks are not accepted")
         if source.is_file():
             relative = source.relative_to(repo)
-            if source.suffix.lower() not in {".html", ".js", ".json", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".ttf", ".woff", ".woff2", ".txt"}:
+            if source.suffix.lower() not in {".webmanifest", ".html", ".js", ".json", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".ttf", ".woff", ".woff2", ".txt"}:
                 raise ValueError("Unexpected web build artifact")
             add(relative, "app/" + relative.as_posix())
     for name in CONTAINER_FILES:

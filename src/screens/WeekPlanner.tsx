@@ -197,7 +197,7 @@ export default function WeekPlanner({
         );
       })}
       {google && Platform.OS === 'web' && (
-        <Text style={shared.muted}>웹 알림은 이 탭을 열어 둔 동안 표시돼요.</Text>
+        <Text style={shared.muted}>브라우저 알림을 허용하면 탭을 닫아도 알려드려요. iPhone은 홈 화면에 추가한 뒤 알림을 켜 주세요.</Text>
       )}
       {google && !current && <Text style={shared.muted}>Google 일정을 확인하고 있어요…</Text>}
       {!!current?.error && (

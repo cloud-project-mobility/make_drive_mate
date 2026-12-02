@@ -151,6 +151,7 @@ function providerHarness(
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };
     if (name === '../services/backend')
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
+    if (name === '../services/notifications') return { logoutWebReminders: async () => {}, resumeWebPushSession: async () => null };
     if (name === '../services/googleLogin') return googleLogin;
     if (name === '../services/hyundaiMock') return hyundaiMock;
     throw new Error(`Unexpected provider dependency: ${name}`);

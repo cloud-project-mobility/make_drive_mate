@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { BackendSession, BackendClient } from './backend';
 import {
   driveAction,
   driveCategory,
@@ -8,6 +9,11 @@ import {
 } from '../domain/driveReminder';
 import type { ActionResult, TripPlan } from '../domain/types';
 import { createDepartureNotificationCoordinator } from '../domain/departureNotifications';
+
+export const bindWebReminders = (_client: BackendClient, _account: string) => {};
+export const logoutWebReminders = async (_account: string) => {};
+export const clearTabReminders = () => {};
+export const resumeWebPushSession = async (_client: BackendClient): Promise<BackendSession | null> => null;
 
 export async function initializeDepartureNotifications(): Promise<void> {
   if (Platform.OS === 'web') return;

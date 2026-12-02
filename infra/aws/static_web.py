@@ -25,7 +25,7 @@ def stage(archive, revision, sha256, bucket=None, region=None, s3=None):
         for entry in entries:
             name = entry.removeprefix("dist/")
             # Serve only the Expo web artifact. Debug maps and internal manifests are excluded.
-            if not (name.startswith(("_expo/static/", "assets/")) or name in {"index.html", "favicon.ico", "favicon.png"}):
+            if not (name.startswith(("_expo/static/", "assets/")) or name in {"index.html", "favicon.ico", "favicon.png", "drive-push.js", "drive-manifest.webmanifest", "drive-icon.png"}):
                 continue
             if name.endswith((".map", ".json")):
                 continue
@@ -75,7 +75,7 @@ def add_origin(template):
         "FunctionCode": {"Fn::Sub": """function handler(event) {
     var r = event.request;
     if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) r.uri = '/web/shared' + r.uri;
-    else if (r.uri === '/favicon.ico' || r.uri === '/favicon.png') r.uri = '/web/releases/${StaticWebRevision}' + r.uri;
+    else if (['/favicon.ico','/favicon.png','/drive-push.js','/drive-manifest.webmanifest','/drive-icon.png'].includes(r.uri)) r.uri = '/web/releases/${StaticWebRevision}' + r.uri;
     else r.uri = '/web/releases/${StaticWebRevision}/index.html';
     return r;
 }"""}})
@@ -104,7 +104,7 @@ async function handler(event) {
     }
     const revision = await store.exists('revision') ? await store.get('revision') : '${StaticWebRevision}';
     if (!/^[0-9a-f]{40}$/.test(revision)) return {statusCode: 503, statusDescription: 'Invalid web revision'};
-    const page = r.uri === '/favicon.ico' || r.uri === '/favicon.png' ? r.uri : '/index.html';
+    const page = ['/favicon.ico','/favicon.png','/drive-push.js','/drive-manifest.webmanifest','/drive-icon.png'].includes(r.uri) ? r.uri : '/index.html';
     r.uri = '/web/releases/' + revision + page;
     return r;
 }"""

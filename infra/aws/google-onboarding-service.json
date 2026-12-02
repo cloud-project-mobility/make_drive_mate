@@ -1309,10 +1309,10 @@
           "Fn::If": [
             "UseWebCd",
             {
-              "Fn::Sub": "import cf from 'cloudfront';\nconst store = cf.kvs();\nasync function handler(event) {\n    const r = event.request;\n    if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) {\n        r.uri = '/web/shared' + r.uri;\n        return r;\n    }\n    const revision = await store.exists('revision') ? await store.get('revision') : '${StaticWebRevision}';\n    if (!/^[0-9a-f]{40}$/.test(revision)) return {statusCode: 503, statusDescription: 'Invalid web revision'};\n    const page = r.uri === '/favicon.ico' || r.uri === '/favicon.png' ? r.uri : '/index.html';\n    r.uri = '/web/releases/' + revision + page;\n    return r;\n}"
+              "Fn::Sub": "import cf from 'cloudfront';\nconst store = cf.kvs();\nasync function handler(event) {\n    const r = event.request;\n    if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) {\n        r.uri = '/web/shared' + r.uri;\n        return r;\n    }\n    const revision = await store.exists('revision') ? await store.get('revision') : '${StaticWebRevision}';\n    if (!/^[0-9a-f]{40}$/.test(revision)) return {statusCode: 503, statusDescription: 'Invalid web revision'};\n    const page = ['/favicon.ico','/favicon.png','/drive-push.js','/drive-manifest.webmanifest','/drive-icon.png'].includes(r.uri) ? r.uri : '/index.html';\n    r.uri = '/web/releases/' + revision + page;\n    return r;\n}"
             },
             {
-              "Fn::Sub": "function handler(event) {\n    var r = event.request;\n    if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) r.uri = '/web/shared' + r.uri;\n    else if (r.uri === '/favicon.ico' || r.uri === '/favicon.png') r.uri = '/web/releases/${StaticWebRevision}' + r.uri;\n    else r.uri = '/web/releases/${StaticWebRevision}/index.html';\n    return r;\n}"
+              "Fn::Sub": "function handler(event) {\n    var r = event.request;\n    if (r.uri.startsWith('/assets/') || r.uri.startsWith('/_expo/static/')) r.uri = '/web/shared' + r.uri;\n    else if (['/favicon.ico','/favicon.png','/drive-push.js','/drive-manifest.webmanifest','/drive-icon.png'].includes(r.uri)) r.uri = '/web/releases/${StaticWebRevision}' + r.uri;\n    else r.uri = '/web/releases/${StaticWebRevision}/index.html';\n    return r;\n}"
             }
           ]
         }

@@ -14,7 +14,8 @@ import { Button, C, Notice } from '../components/ui';
 import {
   listenForDriveAction,
   clearDriveAction,
-  cancelAllDepartures,
+  bindWebReminders,
+  clearTabReminders,
 } from '../services/notifications';
 import { drivePlanPath, rememberCalendarDestination } from '../services/calendarDestination';
 import DepartureBanner from '../components/DepartureBanner';
@@ -24,12 +25,10 @@ function DepartureEvents() {
   const { getCurrentState } = useApp();
   const handled = useRef('');
   const account = session?.user.id;
-  useEffect(
-    () => () => {
-      if (Platform.OS === 'web' && account) void cancelAllDepartures().catch(() => {});
-    },
-    [account],
-  );
+  useEffect(() => {
+    if (account) bindWebReminders(client, account);
+    return clearTabReminders;
+  }, [account, client]);
   useEffect(() => {
     if (!account) return;
     let active = true;
@@ -126,6 +125,12 @@ function AppShell() {
   const [recoveryMessage, setRecoveryMessage] = useState('');
   useEffect(() => {
     if (Platform.OS === 'web') {
+      if (!document.querySelector('link[rel="manifest"]')) {
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = '/drive-manifest.webmanifest';
+        document.head.appendChild(link);
+      }
       document.documentElement.lang = 'ko';
       document.title = 'DriveMate · 나의 드라이브 메이트';
     }

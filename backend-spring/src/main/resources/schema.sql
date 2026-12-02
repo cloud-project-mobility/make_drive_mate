@@ -128,3 +128,17 @@ CREATE TABLE IF NOT EXISTS paid_api_calls (
 );
 CREATE INDEX IF NOT EXISTS paid_api_calls_utc_idx ON paid_api_calls(utc_day);
 CREATE INDEX IF NOT EXISTS paid_api_calls_lease_idx ON paid_api_calls(lease_until);
+
+CREATE TABLE IF NOT EXISTS web_push_identity (
+  id INTEGER PRIMARY KEY, public_key VARCHAR(100) NOT NULL, private_key VARCHAR(64) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS web_drive_reminders (
+  token VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  device VARCHAR(36) NOT NULL, reminder_id VARCHAR(400) NOT NULL,
+  kind VARCHAR(12) NOT NULL, title VARCHAR(200) NOT NULL, destination VARCHAR(160) NOT NULL,
+  event_at BIGINT NOT NULL, due_at BIGINT NOT NULL,
+  endpoint VARCHAR(2048) NOT NULL, public_key VARCHAR(100) NOT NULL, auth_key VARCHAR(32) NOT NULL,
+  UNIQUE (user_id,device,reminder_id)
+);
+CREATE INDEX IF NOT EXISTS web_drive_due_idx ON web_drive_reminders(due_at);

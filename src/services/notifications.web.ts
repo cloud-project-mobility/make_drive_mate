@@ -3,6 +3,17 @@ import { planReminder, reminderTiming, type DriveReminder } from '../domain/driv
 import type { TripPlan } from '../domain/types';
 import type { ReminderAction } from './notifications';
 
+import {
+  supportsPush,
+  reservePush,
+  cancelPush,
+  scheduledPush,
+  readPushAction,
+  clearPushAction,
+  forgetWebReminders,
+} from './browserPush.web';
+export { bindWebReminders, resumeWebPushSession } from './browserPush.web';
+
 type Due = { reminder: DriveReminder; title: string };
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const visible = new Map<string, Notification>();
@@ -34,7 +45,7 @@ export function driveFromReminder(r: DriveReminder) {
       token: r.id + '/' + r.time,
     });
 }
-async function cancel(id: string) {
+function cancelTimer(id: string) {
   clearTimeout(timers.get(id));
   timers.delete(id);
   visible.get(id)?.close();
@@ -54,7 +65,12 @@ async function schedule(reminder: DriveReminder) {
   }
   const alert = reminderTiming(reminder, Date.now());
   if (!alert) return { ok: false as const, error: '일정 시간이 지났어요.' };
-  await cancel(reminder.id);
+  if (supportsPush() && Notification.permission === 'granted' && reminder.account) {
+    await reservePush(reminder);
+    cancelTimer(reminder.id);
+    return { ok: true as const, identifier: reminder.id, delivery: 'push' as const };
+  }
+  cancelTimer(reminder.id);
   function arm() {
     const wait = alert!.at - Date.now();
     if (wait > 0) {
@@ -79,20 +95,27 @@ async function schedule(reminder: DriveReminder) {
     }
   }
   arm();
-  return { ok: true as const, identifier: reminder.id };
+  return { ok: true as const, identifier: reminder.id, delivery: 'tab' as const };
 }
 
 const coordinator = createDepartureNotificationCoordinator<DriveReminder>({
   schedule,
-  cancel,
+  async cancel(id) {
+    cancelTimer(id);
+    await cancelPush(id);
+  },
   async cancelAll() {
-    for (const id of new Set([...timers.keys(), ...visible.keys()])) await cancel(id);
+    for (const id of new Set([...timers.keys(), ...visible.keys()])) cancelTimer(id);
+    await cancelPush();
     dismissDue();
   },
 });
 export const initializeDepartureNotifications = async () => {};
 export const listScheduledDepartures = async () =>
-  [...timers.keys()].map((planId) => ({ planId, identifier: planId }));
+  [...new Set([...timers.keys(), ...(await scheduledPush()).map((r) => r.id)])].map((planId) => ({
+    planId,
+    identifier: planId,
+  }));
 export const scheduleDriveReminder = coordinator.schedule;
 export const scheduleDeparture = (plan: TripPlan, account?: string) =>
   scheduleDriveReminder(planReminder(plan, account));
@@ -100,8 +123,31 @@ export const cancelDeparture = coordinator.cancel;
 export const cancelAllDepartures = coordinator.cancelAll;
 export async function listenForDriveAction(open: (action: ReminderAction) => void) {
   listeners.add(open);
+  let active = true;
+  const read = async () => {
+    const action = await readPushAction();
+    if (action && active) open(action);
+  };
+  const receive = (message: MessageEvent) => {
+    if (message.data?.type === 'drivemate-drive-action') void read().catch(() => {});
+  };
+  navigator.serviceWorker?.addEventListener('message', receive);
+  await read().catch(() => {});
   return () => {
+    active = false;
     listeners.delete(open);
+    navigator.serviceWorker?.removeEventListener('message', receive);
   };
 }
-export const clearDriveAction = async (_token: string) => {};
+export const clearDriveAction = clearPushAction;
+export async function logoutWebReminders(account: string) {
+  try {
+    await coordinator.cancelAll();
+  } finally {
+    await forgetWebReminders(account);
+  }
+}
+export function clearTabReminders() {
+  for (const id of new Set([...timers.keys(), ...visible.keys()])) cancelTimer(id);
+  dismissDue();
+}

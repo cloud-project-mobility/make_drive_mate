@@ -283,7 +283,7 @@ test('settings validate time limits, persist, and prefill the next plan with hon
   await expect(page.getByRole('textbox', { name: /API.?키|API.?Key/i })).toHaveCount(0);
   await page.getByRole('button', { name: '내 출발 알림 관리', exact: true }).click();
   await expect(page.getByRole('heading', { name: '출발 알림', exact: true })).toBeVisible();
-  await expect(page.getByText(/이 탭을 열어 두면 출발 10분 전에 알려드려요/)).toBeVisible();
+  await expect(page.getByText(/브라우저 알림을 허용하면 탭을 닫아도 출발 10분 전에 알려드려요/)).toBeVisible();
   await page.getByRole('button', { name: '이동 계획 만들기', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '주차 후 도보 (분)', exact: true })).toHaveValue(
     '15',

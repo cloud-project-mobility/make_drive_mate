@@ -16,7 +16,6 @@ import { cancelAllDepartures } from '../services/notifications';
 import { replaceAfterPreparation } from '../services/stateReplacement';
 import { useMounted } from '../services/useMounted';
 import { useTripRecorder } from '../services/useTripRecorder';
-import BackendIntegrations from './BackendIntegrations';
 import { SettingsDisclosure } from '../components/SettingsDisclosure';
 import GoogleSignIn from '../components/GoogleSignIn';
 
@@ -114,7 +113,7 @@ function AccountPasswordChange({ onChanged }: { onChanged: () => Promise<void> }
   );
 }
 
-function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void }) {
+export function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void }) {
   const { client, isCurrentClient } = useBackend();
   const { state, dispatch } = useApp();
   const recorder = useTripRecorder();
@@ -189,8 +188,7 @@ function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void
   return (
     <View style={shared.stack}>
       <Text style={shared.muted}>
-        자동 동기화는 하지 않아요. 계정을 바꿔도 기기 기록은 유지되므로 업로드 전에 내용을 확인해
-        주세요. 현재 기기의 차량·일정·주행·점검 기록을 이 서버에 함께 보관합니다.
+        차량과 이동 기록을 계정에 백업하거나 복원해요. 자동 저장은 하지 않아요.
       </Text>
       {error ? <Notice title={error} tone="error" /> : null}
       {message ? <Notice title={message} /> : null}
@@ -272,12 +270,10 @@ function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void
 }
 
 export default function BackendSettings({
-  onRestored,
   initialMode = 'login',
   onAuthenticated,
   onSignedOut,
 }: {
-  onRestored: (settings: Settings) => void;
   initialMode?: 'register' | 'login';
   onAuthenticated?: (mode: 'register' | 'login' | 'google') => void;
   onSignedOut?: () => void;
@@ -435,16 +431,10 @@ export default function BackendSettings({
             {backend.session.user.name ? (
               <Text style={shared.heading}>{backend.session.user.name}</Text>
             ) : null}
-            <Text style={shared.heading}>{backend.session.user.email}</Text>
+            <Text style={shared.muted}>{backend.session.user.email}</Text>
             {backend.session.user.auth_provider === 'google' ? (
               <>
                 <Chip label="Google 계정으로 로그인됨" />
-                {backend.session.user.family_name || backend.session.user.given_name ? (
-                  <Text style={shared.muted}>
-                    성: {backend.session.user.family_name || '제공되지 않음'} · 이름:{' '}
-                    {backend.session.user.given_name || '제공되지 않음'}
-                  </Text>
-                ) : null}
               </>
             ) : (
               <GoogleSignIn
@@ -453,9 +443,6 @@ export default function BackendSettings({
                 onAuthenticated={() => onAuthenticated?.('google')}
               />
             )}
-            <Text style={shared.muted}>
-              로그인되어 있어요. 앱을 다시 열면 다시 로그인해 주세요.
-            </Text>
             <Button
               title={serviceWebsite ? '로그아웃' : '로컬 서버 로그아웃'}
               onPress={logout}
@@ -601,47 +588,23 @@ export default function BackendSettings({
           </View>
         )}
       </Card>
-      {backend.session && (
+      {backend.session && backend.session.user.auth_provider !== 'google' && (
         <View key={backend.url + ':' + backend.session.user.id} style={shared.stack}>
-          <SettingsDisclosure
-            title="계정 보안"
-            description={
-              backend.session.user.auth_provider === 'google'
-                ? '계정 ID 확인 · Google 로그인'
-                : '계정 ID 확인 · 비밀번호 변경'
-            }
-          >
-            <Text style={shared.muted}>DriveMate 계정 ID</Text>
-            <Text selectable style={shared.text}>
-              {backend.session.user.id}
-            </Text>
-            {backend.session.user.auth_provider !== 'google' ? (
-              <AccountPasswordChange
-                onChanged={async () => {
-                  setPassword('');
-                  setError('');
-                  setMessage(
-                    '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',
-                  );
-                  try {
-                    await backend.logout();
-                  } finally {
-                    onSignedOut?.();
-                  }
-                }}
-              />
-            ) : (
-              <Text style={shared.muted}>로그인 정보는 Google 계정에서 관리해요.</Text>
-            )}
-          </SettingsDisclosure>
-          <SettingsDisclosure title="외부 서비스 연결" description="지도·일정·차량 연동 상태">
-            <BackendIntegrations />
-          </SettingsDisclosure>
-          <SettingsDisclosure
-            title="계정별 서버 백업"
-            description="기기 기록을 직접 저장하거나 복원"
-          >
-            <ServerBackup onRestored={onRestored} />
+          <SettingsDisclosure title="계정 보안" description="비밀번호 변경">
+            <AccountPasswordChange
+              onChanged={async () => {
+                setPassword('');
+                setError('');
+                setMessage(
+                  '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',
+                );
+                try {
+                  await backend.logout();
+                } finally {
+                  onSignedOut?.();
+                }
+              }}
+            />
           </SettingsDisclosure>
         </View>
       )}

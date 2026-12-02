@@ -21,6 +21,12 @@ interface AppContextValue {
   state: AppState;
   ready: boolean;
   getCurrentState: () => AppState;
+  /** Local owner marker only; never an authentication token. */
+  getGarageScope: () => string | null;
+  /** Resolves only after the current snapshot is durable, or reports the storage failure. */
+  flushStorage: () => Promise<ActionResult>;
+  /** Prevent account replacement while a native recorder commit awaits durable storage. */
+  holdGarageChanges: () => () => void;
   error: StorageError | null;
   /** Original unreadable bytes, available for an explicit backup/export. */
   recoveryData: string | null;
@@ -46,7 +52,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const mounted = useRef(true);
   const loadSequence = useRef(0);
   const localScope = useRef<string | null>(null);
+  const getGarageScope = useCallback(() => localScope.current, []);
   const changingGarage = useRef(false);
+  const garageHolds = useRef(0);
+  const holdGarageChanges = useCallback(() => {
+    garageHolds.current += 1;
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        garageHolds.current -= 1;
+      }
+    };
+  }, []);
   const restoredArchive = useRef<string | null>(null);
 
   const reportError = useCallback((value: StorageError | null) => {
@@ -180,9 +198,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  const flushStorage = useCallback(async (): Promise<ActionResult> => {
+    if (
+      !readyRef.current ||
+      changingGarage.current ||
+      errorRef.current?.kind === 'load' ||
+      errorRef.current?.kind === 'corrupt'
+    )
+      return { ok: false, error: '기기 저장 상태를 확인한 뒤 다시 시도해 주세요.' };
+    await persist(JSON.stringify(stateRef.current));
+    return errorRef.current ? { ok: false, error: errorRef.current.message } : { ok: true };
+  }, [persist]);
+
   const selectAccountGarage = useCallback(
     async (origin: string, userId: string, current: () => boolean) => {
       const target = JSON.stringify([origin, userId]);
+      if (garageHolds.current > 0)
+        throw new Error('주행 기록 저장을 마친 뒤 계정을 전환해 주세요.');
       if (!readyRef.current || changingGarage.current || errorRef.current)
         throw new Error('기기 저장 상태를 확인한 뒤 다시 로그인해 주세요.');
       if (target === localScope.current) return;
@@ -297,6 +329,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         dispatch,
         selectAccountGarage,
         getCurrentState,
+        getGarageScope,
+        flushStorage,
+        holdGarageChanges,
         retryStorage,
         discardCorruptData,
       }}

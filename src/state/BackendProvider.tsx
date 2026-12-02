@@ -24,8 +24,6 @@ import {
   waitForGooglePoll,
 } from '../services/googleLogin';
 import type { GoogleLoginCompletion } from '../services/googleLogin';
-import type { Vehicle } from '../domain/types';
-import { importHyundaiMockVehicle, readHyundaiMockStatus } from '../services/hyundaiMock';
 
 export interface GoogleAuthenticationResult {
   calendarConnected: boolean;
@@ -303,57 +301,26 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
           requireCurrent();
           await selectAccountGarage(startedUrl, issued.user.id, currentRequest);
           requireCurrent();
-          let mockVehicleImported = false;
-          let mockVehicle: Vehicle | null = null;
           let notice = result.google_calendar.connected
             ? 'Google 로그인과 캘린더 연결을 완료했어요.'
             : 'Google 로그인은 완료됐어요. 캘린더를 사용하려면 읽기 권한 연결을 완료해 주세요.';
-          const accountClient = new BackendClient(startedUrl, issued.access_token);
-          try {
-            const mock = await readHyundaiMockStatus(accountClient);
-            requireCurrent();
-            if (mock.eligible) {
-              const imported = await importHyundaiMockVehicle(accountClient);
-              requireCurrent();
-              mockVehicle = imported.vehicle;
-            }
-          } catch (error) {
-            requireCurrent();
-            notice +=
-              error instanceof BackendError &&
-              error.code !== 'network_error' &&
-              error.status !== 404
-                ? ' Mock 차량 등록을 완료하지 못했어요. 설정에서 다시 확인해 주세요.'
-                : ' 차량 연결 상태는 설정에서 다시 확인할 수 있어요.';
-          }
           requireCurrent();
           // Commit the accepted session and onboarding synchronously before protected navigation
-          // can unmount the sign-in button. Vehicles cannot exist in an un-onboarded snapshot.
+          // can unmount the sign-in button. Vehicle registration is always a separate user action.
           sessionRef.current = issued;
           accepted = true;
           if (!getCurrentState().onboarded) {
             const onboarded = dispatch({ type: 'COMPLETE_ONBOARDING', demo: false });
             if (!onboarded.ok) notice += ' ' + onboarded.error;
           }
-          if (mockVehicle && getCurrentState().onboarded) {
-            const state = getCurrentState();
-            if (state.vehicles.some((vehicle) => vehicle.id === mockVehicle.id))
-              mockVehicleImported = true;
-            else {
-              const added = dispatch(
-                { type: 'ADD_VEHICLE', vehicle: mockVehicle },
-                { expectedState: state },
-              );
-              mockVehicleImported = added.ok;
-              if (!added.ok) notice += ' ' + added.error;
-            }
-            if (mockVehicleImported) notice += ' 아반떼 Mock 차량을 차고에서 확인할 수 있어요.';
-          }
           setSessionData({ value: issued, notice });
           setGoogleLoginNotice(notice);
           if (originalToken && originalToken !== issued.access_token)
             void new BackendClient(startedUrl, originalToken).logout().catch(() => undefined);
-          return { calendarConnected: result.google_calendar.connected, mockVehicleImported };
+          return {
+            calendarConnected: result.google_calendar.connected,
+            mockVehicleImported: false,
+          };
         }
         throw new BackendError(
           'Google 로그인 시간이 지났어요. 다시 시작해 주세요.',

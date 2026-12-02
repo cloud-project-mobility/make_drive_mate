@@ -31,8 +31,9 @@ public class HyundaiSampleController {
 
     @GetMapping("/hyundai-registration")
     public Map<String, String> registration(HttpServletRequest request) {
-        String userId = (String) auth.require(request).get("id");
-        return Map.of("mode", registration.isMockOnly(userId) ? "mock" : registration.isSample(userId) ? "sample" : "owner");
+        Map<String, Object> user = auth.require(request);
+        String userId = (String) user.get("id");
+        return Map.of("mode", policy.eligible(user) || registration.isSample(userId) ? "sample" : "owner");
     }
 
     @PostMapping("/hyundai-sample")
@@ -42,8 +43,34 @@ public class HyundaiSampleController {
         policy.requireOfficialSampleAccess(user, settings.providerMode());
         String userId = (String) user.get("id");
         registration.requireSample(userId);
-        if (body != null || powertrain == null || !Set.of("ICE", "HYB", "EV").contains(powertrain)) throw ApiException.invalid();
-        return samples.refresh(userId, powertrain);
+        validateRequest(powertrain, body, request);
+        return samples.refresh(userId, powertrain, body);
+    }
+
+    /** A manual button fetches provider data without creating or replacing a vehicle. */
+    @PostMapping("/hyundai-sample/preview")
+    public Map<String, Object> preview(@RequestParam(name = "powertrain", required = false) String powertrain,
+            @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
+        Map<String, Object> user = auth.requireProvider(request);
+        policy.requireOfficialSampleAccess(user, settings.providerMode());
+        registration.requireSample((String) user.get("id"));
+        if (body != null) throw ApiException.invalid();
+        validateRequest(powertrain, null, request);
+        return Map.of("status", samples.preview(powertrain));
+    }
+
+    private static void validateRequest(String powertrain, JsonNode body, HttpServletRequest request) {
+        if (powertrain == null || !Set.of("ICE", "HYB", "EV").contains(powertrain)
+                || !request.getParameterMap().keySet().equals(Set.of("powertrain"))) throw ApiException.invalid();
+        if (body == null) return;
+        SnapshotValidator.fields(body, Set.of(), Set.of("name", "model", "catalogId", "manufacturer", "modelName", "modelYear", "fuel"));
+        for (String key : Set.of("name", "model", "catalogId", "manufacturer", "modelName", "fuel")) {
+            if (body.has(key)) {
+                String value = SnapshotValidator.text(body, key, key.equals("name") ? 60 : 100);
+                if (value.chars().anyMatch(character -> character < 32)) throw ApiException.invalid();
+            }
+        }
+        SnapshotValidator.validateVehicleDetails(body);
     }
 
     @GetMapping("/hyundai-sample")

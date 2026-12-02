@@ -182,6 +182,26 @@ class EcsDeployTests(unittest.TestCase):
             self.assertNotIn("SECRET_REFERENCE", report.read_text())
         client.update_service.assert_called_once_with(cluster="drivemate", service="api", taskDefinition=NEW)
 
+    def test_available_rolling_deployment_waits_for_the_new_single_task(self):
+        client = self.client()
+        states = [service(arn) for arn in [OLD, OLD, NEW]]
+        for state in states:
+            state["deploymentConfiguration"].update(minimumHealthyPercent=100, maximumPercent=200)
+        client.describe_services.side_effect = [{"services": [state]} for state in states]
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            self.assertEqual(self.deploy(client, report)["status"], "healthy")
+        client.update_service.assert_called_once_with(cluster="drivemate", service="api", taskDefinition=NEW)
+
+    def test_non_startable_single_task_rollout_is_rejected_before_mutation(self):
+        client = self.client()
+        client.describe_services.return_value["services"][0]["deploymentConfiguration"].update(
+            minimumHealthyPercent=100, maximumPercent=100)
+        with self.assertRaises(ValueError):
+            self.deploy(client, "unused.json")
+        client.register_task_definition.assert_not_called()
+        client.update_service.assert_not_called()
+
     def test_circuit_breaker_returning_old_revision_is_not_success(self):
         client = self.client()
         with tempfile.TemporaryDirectory() as directory:

@@ -56,7 +56,7 @@ export default function TripsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   useFocusEffect(
     useCallback(() => {
-      if (view === 'history') setTab('history');
+      if (view === 'history' || view === 'plans') setTab(view);
       let active = true;
       if (Platform.OS !== 'web') {
         setNotificationsReady(false);

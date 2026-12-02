@@ -64,7 +64,7 @@ test('browser GPS errors pause, remove the exact watch, and stale callbacks cann
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
   await expect(page.getByRole('tab', { name: '홈', exact: true })).toBeVisible();
   await page.goto('/route');
-  await page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }).click();
+  await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   await page.evaluate(() =>
     (window as unknown as { __gpsHarness: { emit: () => void } }).__gpsHarness.emit(),
@@ -151,7 +151,7 @@ test('a backwards device clock shows the save failure inside confirmation and pr
   await page.goto('/');
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
   await page.goto('/route');
-  await page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }).click();
+  await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   await expect(page.getByText('약 5m', { exact: true })).toBeVisible();
   await expect(page.getByText(/^0분 (?:[2-9]|[1-5]\d)초$/)).toBeVisible();
@@ -168,7 +168,7 @@ test('a backwards device clock shows the save failure inside confirmation and pr
   const originalOdometer = before.vehicles.find((vehicle) => vehicle.id === vehicleId)!.odometerKm;
 
   await page.clock.setFixedTime(new Date(startedAt.getTime() - 60_000));
-  await page.getByRole('button', { name: '종료하고 저장', exact: true }).click();
+  await page.getByRole('button', { name: '주행 마치고 저장', exact: true }).click();
   const confirmation = page.getByTestId('trip-confirmation');
   await confirmation.getByRole('button', { name: '주행 종료 · 기록 저장', exact: true }).click();
   await expect(
@@ -193,7 +193,7 @@ test('a backwards device clock shows the save failure inside confirmation and pr
 
   // Repairing the clock permits the same paused recording to be saved exactly once.
   await page.clock.setFixedTime(new Date(startedAt.getTime() + 3_600_000));
-  await page.getByRole('button', { name: '종료하고 저장', exact: true }).click();
+  await page.getByRole('button', { name: '주행 마치고 저장', exact: true }).click();
   await confirmation.getByRole('button', { name: '주행 종료 · 기록 저장', exact: true }).click();
   await expect(page.getByText('주행 기록을 저장했어요', { exact: true })).toBeVisible();
   await expect(page.getByText(/기기 시간이 주행 시작보다 뒤로 바뀌었어요/)).toHaveCount(0);

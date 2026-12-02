@@ -112,13 +112,11 @@ async function login(page: Page, destination: 'analysis' | 'documents' = 'analys
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '로컬 테스트 계정 만들기', exact: true }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /^참고 자료(?:\s|$)/ }).click();
-  await page
-    .getByRole('button', {
-      name: destination === 'analysis' ? '가격 분석 상세' : '프로젝트 자료',
-      exact: true,
-    })
-    .click();
+  await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
+  await page.getByRole('button', { name: '가격 분석 상세', exact: true }).click();
+  if (destination === 'documents') {
+    await page.getByRole('button', { name: '분석 자료 보기', exact: true }).click();
+  }
 }
 
 test('analytics shows whole-test and supported-subset errors together and clears on logout', async ({
@@ -154,6 +152,7 @@ test('analytics shows whole-test and supported-subset errors together and clears
     ).toBeGreaterThanOrEqual(44);
   }
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
+  await page.getByRole('button', { name: '계정 및 설정', exact: true }).click();
   await page.getByRole('button', { name: '로컬 서버 로그아웃', exact: true }).click();
   await page.goto('/analysis');
   await expect(page.getByText('모델별 검증 오차', { exact: true })).toHaveCount(0);

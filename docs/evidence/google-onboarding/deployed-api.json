@@ -1,0 +1,51 @@
+{
+  "verified_at": "2026-12-02T06:53:56.162154+00:00",
+  "url": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "google_checks": [
+    {
+      "check": "google_start_cookie_pkce",
+      "ok": true,
+      "configured": true,
+      "secure_cookie": true,
+      "cookie_forwarded": true,
+      "pkce_s256": true,
+      "consent_opened": false
+    },
+    {
+      "check": "invalid_oauth_callback",
+      "ok": true,
+      "rejected": true,
+      "http_status": 400
+    }
+  ],
+  "requests_scope": "Google start/status/pending cookie round-trip and cancelled synthetic attempt; invalid callback only. No account creation, consent navigation, Calendar data fetch, or GPT request in this rerun.",
+  "earlier_production_probe": {
+    "source": "Parent agent observed original bounded production smoke run on 2026-12-02",
+    "passed_checks": [
+      "https_health",
+      "authentication_required",
+      "avante_ad_catalog_image",
+      "synthetic_password_account",
+      "integration_account_isolation",
+      "kakao_public_search_route",
+      "websocket_account_relay",
+      "real_model_and_llm_once",
+      "synthetic_account_cleanup"
+    ],
+    "synthetic_account_deleted": true,
+    "model_input": "synthetic 2016 Hyundai Avante, 100000 km",
+    "llm_requests": 1
+  },
+  "user_observed_google_login": {
+    "date": "2026-12-02",
+    "google_login_succeeded": true,
+    "existing_synthetic_mock_image_visible": true,
+    "source": "User confirmation relayed by parent agent",
+    "calendar_connected_verified": false
+  },
+  "limits": [
+    "This report describes the existing deployed image before the manual official SAMPLE update.",
+    "The pending Google round-trip validates configuration and cookie forwarding, not a completed new Google consent.",
+    "Real Calendar event access was not verified."
+  ]
+}

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BackendClient, BackendError } from '../services/backend';
-import { importHyundaiSample, parseHyundaiSample, readHyundaiSample } from '../services/hyundaiSample';
+import {
+  importHyundaiSample,
+  parseHyundaiSample,
+  parseHyundaiSamplePreview,
+  previewHyundaiSample,
+  readHyundaiSample,
+} from '../services/hyundaiSample';
 
 const sample = {
   vehicle: {
@@ -66,7 +72,9 @@ test('sample parser rejects fabricated provenance and malformed readings', () =>
       (error: unknown) => error instanceof BackendError && error.code === 'invalid_response',
     );
   }
-  assert.throws(() => parseHyundaiSample({ ...sample, vehicle: { ...sample.vehicle, id: '../bad' } }));
+  assert.throws(() =>
+    parseHyundaiSample({ ...sample, vehicle: { ...sample.vehicle, id: '../bad' } }),
+  );
 });
 
 test('import sends only the selected app category and existing account authentication', async () => {
@@ -75,7 +83,10 @@ test('import sends only the selected app category and existing account authentic
   assert.equal(calls[0].url, 'http://localhost:18085/api/v1/vehicles/hyundai-sample?powertrain=EV');
   assert.equal(calls[0].options?.method, 'POST');
   assert.equal(calls[0].options?.body, undefined);
-  assert.equal(new Headers(calls[0].options?.headers).get('Authorization'), 'Bearer memory-test-token');
+  assert.equal(
+    new Headers(calls[0].options?.headers).get('Authorization'),
+    'Bearer memory-test-token',
+  );
 });
 
 test('saved sample reads never make an import request and preserve not-found errors', async () => {
@@ -84,7 +95,58 @@ test('saved sample reads never make an import request and preserve not-found err
   assert.equal(calls[0].url, 'http://localhost:18085/api/v1/vehicles/hyundai-sample');
   assert.notEqual(calls[0].options?.method, 'POST');
   await assert.rejects(
-    readHyundaiSample(mockClient({ error: { code: 'not_found', message: 'No sample' } }, 404).client),
+    readHyundaiSample(
+      mockClient({ error: { code: 'not_found', message: 'No sample' } }, 404).client,
+    ),
     (error: unknown) => error instanceof BackendError && error.status === 404,
   );
+});
+
+test('official sample preview requires verified transport and never creates a vehicle', async () => {
+  const preview = {
+    status: {
+      ...sample.status,
+      transport_verified: true,
+      model: '현대 샘플 차량 · 차종 미확인',
+      powertrain: 'ICE',
+    },
+  };
+  const { client, calls } = mockClient(preview);
+  assert.deepEqual(await previewHyundaiSample(client, 'ICE'), preview);
+  assert.equal(
+    calls[0].url,
+    'http://localhost:18085/api/v1/vehicles/hyundai-sample/preview?powertrain=ICE',
+  );
+  assert.equal(calls[0].options?.body, undefined);
+  for (const verified of [undefined, false, 'true'])
+    assert.throws(() =>
+      parseHyundaiSamplePreview({ status: { ...preview.status, transport_verified: verified } }),
+    );
+});
+
+test('manual sample save sends nickname and confirmed identity but never client mileage', async () => {
+  const saved = {
+    ...sample,
+    vehicle: {
+      ...sample.vehicle,
+      name: '내 출근차',
+      model: '현대 아반떼 · 2016',
+      catalogId: 'avante-ad-2016',
+      manufacturer: '현대',
+      modelName: '아반떼',
+      modelYear: 2016,
+    },
+  };
+  const { client, calls } = mockClient(saved);
+  const result = await importHyundaiSample(client, 'ICE', saved.vehicle);
+  assert.deepEqual(result.vehicle, saved.vehicle);
+  assert.deepEqual(JSON.parse(String(calls[0].options?.body)), {
+    name: '내 출근차',
+    model: '현대 아반떼 · 2016',
+    catalogId: 'avante-ad-2016',
+    manufacturer: '현대',
+    modelName: '아반떼',
+    modelYear: 2016,
+  });
+  assert.equal(calls.length, 1);
 });

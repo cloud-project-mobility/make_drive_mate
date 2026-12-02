@@ -3,7 +3,7 @@
 - The app is React Native / Expo SDK 57. Preserve iOS, Android, and web compatibility. Use `npx expo install` with versions matching SDK 57 for native packages.
 - User-facing copy is Korean. Keep sample data, estimated routes, local storage, and disconnected integrations explicit. Never simulate a successful cloud login or a live GPS fix.
 - Business invariants live in `src/domain/`; UI must use `useApp` and validated actions. Never mutate state directly or start GPS without a user action.
-- Root owns the recording lifecycle so navigation cannot silently lose a session. Background transitions pause recording. Completed trip distance is added to its bound vehicle once.
+- Root owns the recording lifecycle so navigation cannot silently lose a session. Web and native foreground fallback pause when hidden. Explicitly started native trips may continue through the registered background-location task only after the required device permission. Keep one GPS writer, a garage/vehicle-bound durable journal, and stop/drain the task before finish or cancel. Persist a completed trip before clearing its journal and add its distance to the bound vehicle only once. See `docs/implementations/background-location/README.md`.
 - When removing plans or vehicles, cancel associated native notifications before deleting data. Restore/reset require explicit confirmation and cannot replace an active recording.
 - Keep decorative icons hidden from accessibility. Provide text labels and at least 44px interactive targets. Verify 360px and desktop layouts.
 - Run `npm run check`, relevant Playwright cases, and Expo export after material changes. Do not claim native device verification from browser tests or bundle export alone.

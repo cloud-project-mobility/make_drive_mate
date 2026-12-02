@@ -13,7 +13,7 @@ import * as googleLogin from '../services/googleLogin';
 import * as hyundaiMock from '../services/hyundaiMock';
 import { createInitialState } from './state';
 import { applyStateTransaction } from './stateTransaction';
-import type { AppAction } from './types';
+import type { AppAction, AppState } from './types';
 
 type Scope = ReturnType<typeof import('../state/BackendProvider').useBackend>;
 type RequestHandler = (url: string, options?: RequestInit) => Promise<Response>;
@@ -42,6 +42,7 @@ function providerHarness(
   handle: RequestHandler,
   write: () => Promise<void> = async () => undefined,
   surface: { platform: string; origin?: string; development?: boolean } = { platform: 'ios' },
+  initialAppState: AppState = createInitialState(),
 ) {
   interface Slot {
     value?: unknown;
@@ -53,7 +54,7 @@ function providerHarness(
   const timers: { run: () => void; delay: number }[] = [];
   let cursor = 0;
   let scope!: Scope;
-  let appState = createInitialState();
+  let appState = initialAppState;
   const changed = (before: readonly unknown[] | undefined, after: readonly unknown[]) =>
     !before ||
     before.length !== after.length ||
@@ -227,54 +228,57 @@ function googleCompleteFixture() {
   };
 }
 
-test('Google success completes onboarding before adding its account mock vehicle', async () => {
-  const vehicle = {
-    id: 'mock-vehicle',
-    name: '아반떼 Mock',
-    model: '현대 아반떼 · 2016',
-    powertrain: 'ICE',
-    odometerKm: 100000,
-    createdAt: '2026-12-02T00:00:00Z',
-  };
+test('Google success authenticates without fetching or importing any vehicle', async () => {
+  const calls: string[] = [];
   const harness = providerHarness(
     async (url) => {
+      calls.push(url);
       if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
       if (url.endsWith('/auth/google/complete')) return json(googleCompleteFixture());
-      if (url.endsWith('/vehicles/hyundai-mock/status'))
-        return json({
-          eligible: true,
-          connected: false,
-          source: 'hyundai_mock',
-          is_mock: true,
-          is_sample: false,
-          live_supported: false,
-          reason: 'synthetic_vehicle_available',
-          notice: 'Mock 차량',
-        });
-      if (url.endsWith('/vehicles/hyundai-mock'))
-        return json({
-          vehicle,
-          status: {
-            source: 'hyundai_mock',
-            is_mock: true,
-            is_sample: false,
-            live_verified: false,
-            vehicle_profile_source: 'synthetic_avante_ad_2016',
-            initial_odometer_km: 100000,
-            created_at: vehicle.createdAt,
-            notice: 'Mock 차량',
-          },
-        });
       throw new Error('Unexpected test request');
     },
     undefined,
     { platform: 'web', origin: 'https://app.example.test' },
   );
   const result = await harness.render().authenticateGoogle(() => undefined);
-  assert.deepEqual(result, { calendarConnected: true, mockVehicleImported: true });
+  assert.deepEqual(result, { calendarConnected: true, mockVehicleImported: false });
   assert.equal(harness.appState().onboarded, true);
-  assert.equal(harness.appState().vehicles[0].id, vehicle.id);
+  assert.deepEqual(harness.appState().vehicles, []);
+  assert.deepEqual(
+    calls.map((url) => new URL(url).pathname),
+    ['/api/v1/auth/google/start', '/api/v1/auth/google/complete'],
+  );
   assert.equal(harness.render().session?.user.auth_provider, 'google');
+});
+
+test('Google authentication preserves an existing account vehicle and its edited name', async () => {
+  const onboarded = applyStateTransaction(createInitialState(), {
+    type: 'COMPLETE_ONBOARDING',
+    demo: false,
+  }).state;
+  const garage = applyStateTransaction(onboarded, {
+    type: 'ADD_VEHICLE',
+    vehicle: {
+      id: 'existing-vehicle',
+      name: '내가 정한 이름',
+      model: '현대 아반떼 · 2016',
+      powertrain: 'ICE',
+      odometerKm: 100123,
+      createdAt: '2026-12-02T00:00:00Z',
+    },
+  }).state;
+  const harness = providerHarness(
+    async (url) => {
+      if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
+      if (url.endsWith('/auth/google/complete')) return json(googleCompleteFixture());
+      throw new Error('Google authentication must not access vehicle endpoints');
+    },
+    undefined,
+    { platform: 'web', origin: 'https://app.example.test' },
+    garage,
+  );
+  await harness.render().authenticateGoogle(() => undefined);
+  assert.deepEqual(harness.appState(), garage);
 });
 
 test('a cancelled Google completion revokes its late session without changing the garage', async () => {

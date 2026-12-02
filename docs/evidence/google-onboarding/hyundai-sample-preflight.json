@@ -1,0 +1,29 @@
+{
+  "official_sample_http_status": 200,
+  "odometer_schema_valid": true,
+  "sample_reading_count": 1,
+  "response_fields": [
+    "msgId",
+    "odometers"
+  ],
+  "odometer_fields": [
+    "date",
+    "unit",
+    "value",
+    "timestamp"
+  ],
+  "runtime_secret_fields_configured": [
+    "HYUNDAI_SAMPLE_TOKEN",
+    "HYUNDAI_SAMPLE_CAR_ID"
+  ],
+  "service_flag_changed": false,
+  "secret_values_printed": false,
+  "new_plaintext_secret_file_created": false,
+  "verified_at": "2026-12-02T06:54:37.152116+00:00",
+  "endpoint_template": "https://dev.kr-ccapi.hyundai.com/api_sample/v1/car/status/{redacted-car-id}/odometer",
+  "credential_source": "Existing local project Sample Test configuration; reused without copying into source",
+  "client_id_secret_used_for_sample": false,
+  "sample_model_or_year_verified": false,
+  "sample_vehicle_profile_fields_available": false,
+  "activation_pending_next_release": true
+}

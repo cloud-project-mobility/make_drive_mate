@@ -4,7 +4,7 @@ import static com.drivemate.api.providers.ProviderSupport.*;
 import com.drivemate.api.ApiException;
 import com.drivemate.api.Auth;
 import com.drivemate.api.HyundaiMockPolicy;
-import com.drivemate.api.HyundaiMockService;
+import com.drivemate.api.HyundaiSampleService;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.*;
@@ -24,7 +24,7 @@ public class ProviderController {
     private final GoogleIntegration google;
     private final HyundaiProvider hyundai;
     @org.springframework.beans.factory.annotation.Autowired private HyundaiMockPolicy hyundaiMockPolicy;
-    @org.springframework.beans.factory.annotation.Autowired private HyundaiMockService hyundaiMock;
+    @org.springframework.beans.factory.annotation.Autowired private HyundaiSampleService hyundaiSamples;
     @org.springframework.beans.factory.annotation.Autowired private GoogleLoginService googleLogin;
     public ProviderController(Auth auth, ProviderSettings settings, KakaoProvider kakao, GoogleCalendarProvider calendar, GoogleIntegration google, HyundaiProvider hyundai) {
         this.auth = auth; this.settings = settings; this.kakao = kakao; this.calendar = calendar; this.google = google; this.hyundai = hyundai;
@@ -35,10 +35,7 @@ public class ProviderController {
         Map<String, Object> googleStatus = map("mode", mode); googleStatus.putAll(google.status(uid));
         Map<String, Object> hyundaiStatus = hyundai.status();
         if (hyundaiMockPolicy.eligible(user)) {
-            Map<String, Object> mock = hyundaiMock.status(user);
-            hyundaiStatus = map("mode", "mock", "configured", true, "connected", mock.get("connected"),
-                    "live_verified", false, "auth_type", "google", "requires_user_consent", false,
-                    "reason", "synthetic_vehicle_available");
+            hyundaiStatus = hyundaiSamples.integrationStatus(uid);
         }
         return map("provider_mode", mode, "providers", map(
             "kakao", kakao.status(), "google_calendar", googleStatus, "hyundai", hyundaiStatus),
@@ -136,7 +133,7 @@ public class ProviderController {
     @GetMapping("/vehicles/status") public Map<String, Object> vehicleStatus(@RequestParam(name = "powertrain", defaultValue = "EV") String powertrain, HttpServletRequest request) {
         Map<String, Object> user = auth.requireProvider(request);
         if (!Set.of("ICE", "HYB", "EV").contains(powertrain)) throw invalid();
-        if (hyundaiMockPolicy.eligible(user)) return hyundaiMock.vehicleStatus(user);
+        if (hyundaiMockPolicy.eligible(user)) return hyundaiSamples.vehicleStatus((String) user.get("id"));
         return hyundai.vehicleStatus(powertrain);
     }
     private static ApiException invalid() { return new ApiException("invalid_request", "입력 형식과 범위를 확인해 주세요.", 422); }

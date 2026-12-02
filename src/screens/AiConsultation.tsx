@@ -573,6 +573,7 @@ export default function AiConsultation() {
         vehicle={vehicle}
         initialQuestion={initialQuestion}
       />
+      <Button title="가격 분석 상세" variant="ghost" onPress={() => router.push('/analysis')} />
     </Screen>
   );
 }

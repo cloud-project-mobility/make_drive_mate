@@ -3,7 +3,7 @@ import type { Powertrain, Vehicle } from '../domain/types';
 import { BackendClient, BackendError } from './backend';
 import { copyVehicle } from './vehicleCatalog';
 
-type HyundaiMode = 'owner' | 'sample' | 'mock';
+type HyundaiMode = 'owner' | 'sample';
 export interface HyundaiOwnerVehicle {
   id: string;
   name: string;
@@ -19,11 +19,7 @@ const invalid = () =>
 
 export async function hyundaiRegistrationMode(client: BackendClient): Promise<HyundaiMode> {
   const result = await client.request<unknown>('/vehicles/hyundai-registration');
-  if (
-    !object(result) ||
-    (result.mode !== 'owner' && result.mode !== 'sample' && result.mode !== 'mock')
-  )
-    throw invalid();
+  if (!object(result) || (result.mode !== 'owner' && result.mode !== 'sample')) throw invalid();
   return result.mode;
 }
 

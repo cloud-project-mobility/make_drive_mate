@@ -146,7 +146,7 @@ for (const signedOut of [true, false]) {
     if (signedOut) {
       await page.context().grantPermissions(['geolocation']);
       await page
-        .getByRole('button', { name: /GPS 기록 시작/ })
+        .getByRole('button', { name: /출발하기/ })
         .first()
         .click();
       await expect.poll(() => gps(page, 'count')).toBe(1);

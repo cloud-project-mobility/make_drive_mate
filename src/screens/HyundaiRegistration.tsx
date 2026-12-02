@@ -14,7 +14,7 @@ import {
 import { useMounted } from '../services/useMounted';
 import { useBackend } from '../state/BackendProvider';
 import { SampleContent } from './HyundaiSampleVehicle';
-import { importHyundaiMockVehicle } from '../services/hyundaiMock';
+import type { HyundaiSamplePreview } from '../services/hyundaiSample';
 
 function failure(cause: unknown) {
   if (cause instanceof BackendError) {
@@ -199,52 +199,9 @@ function OwnerImport({ onImported }: { onImported: (vehicle: Vehicle) => void })
   );
 }
 
-function MockImport({ onImported }: { onImported?: (vehicle: Vehicle) => void }) {
-  const { client, session, isCurrentClient } = useBackend();
-  const mounted = useMounted();
-  const pending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  async function importVehicle() {
-    if (pending.current || !isCurrentClient(client)) return;
-    pending.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const result = await importHyundaiMockVehicle(client);
-      if (!mounted() || !isCurrentClient(client)) return;
-      if (onImported) onImported(result.vehicle);
-      else
-        setMessage('계정에 Mock 아반떼가 저장되어 있어요. 계정 차량 불러오기로 확인할 수 있어요.');
-    } catch (cause) {
-      if (mounted() && isCurrentClient(client)) setError(failure(cause));
-    } finally {
-      pending.current = false;
-      if (mounted() && isCurrentClient(client)) setBusy(false);
-    }
-  }
-  return (
-    <Card style={shared.stack}>
-      <SectionTitle title="현대 Mock 차량" />
-      <Text style={shared.muted}>
-        이 계정은 2016년형 아반떼 AD의 가상 데이터를 사용해요. 실제 현대 차량 조회나 연결은 하지
-        않아요.
-      </Text>
-      {session?.user.auth_provider === 'google' ? (
-        <Button title="Mock 아반떼 가져오기" onPress={importVehicle} disabled={busy} />
-      ) : (
-        <Notice title="Mock 차량을 불러오려면 Google 계정으로 로그인해 주세요." />
-      )}
-      {!!message && <Notice title={message} />}
-      {!!error && <Notice title={error} tone="error" />}
-    </Card>
-  );
-}
-
-function AccountImport({ onImported }: { onImported?: (vehicle: Vehicle) => void }) {
+function AccountImport({ onImported, onSamplePreview }: RegistrationProps) {
   const { client, isCurrentClient } = useBackend();
-  const [mode, setMode] = useState<'sample' | 'owner' | 'mock' | null>(null);
+  const [mode, setMode] = useState<'sample' | 'owner' | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -261,10 +218,7 @@ function AccountImport({ onImported }: { onImported?: (vehicle: Vehicle) => void
       active = false;
     };
   }, [attempt, client, isCurrentClient]);
-  if (mode === 'sample') return <SampleContent onImported={onImported} />;
-  if (mode === 'mock') return <MockImport onImported={onImported} />;
-  // The existing garage shortcut is for retrieving a previously saved sample.
-  if (!onImported) return null;
+  if (mode === 'sample') return <SampleContent onPreview={onSamplePreview} />;
   if (mode === 'owner') return <OwnerImport onImported={onImported} />;
   if (error)
     return (
@@ -283,17 +237,19 @@ function AccountImport({ onImported }: { onImported?: (vehicle: Vehicle) => void
   return <Text style={shared.muted}>계정의 차량 연동 방식을 확인하고 있어요.</Text>;
 }
 
-export default function HyundaiRegistration({
-  onImported,
-}: {
-  onImported?: (vehicle: Vehicle) => void;
-}) {
+interface RegistrationProps {
+  onImported: (vehicle: Vehicle) => void;
+  onSamplePreview: (preview: HyundaiSamplePreview) => void;
+}
+
+export default function HyundaiRegistration({ onImported, onSamplePreview }: RegistrationProps) {
   const { url, session } = useBackend();
   if (!session) return null;
   return (
     <AccountImport
       key={`${url}:${session.user.id}:${session.expires_at}`}
       onImported={onImported}
+      onSamplePreview={onSamplePreview}
     />
   );
 }

@@ -18,6 +18,7 @@ import { cancelDeparture } from '../services/notifications';
 import type { AppAction, Powertrain, Vehicle } from '../domain/types';
 import BackendVehicleStatus from './BackendVehicleStatus';
 import HyundaiRegistration from './HyundaiRegistration';
+import { importHyundaiSample, type HyundaiSamplePreview } from '../services/hyundaiSample';
 export default function VehicleScreen() {
   const { id, onboarding: onboardingParam } = useLocalSearchParams<{
     id?: string;
@@ -56,6 +57,7 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
   const [busy, setBusy] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const [method, setMethod] = useState<'manual' | 'hyundai' | null>(null);
+  const [samplePreview, setSamplePreview] = useState<HyundaiSamplePreview | null>(null);
   const busyRef = useRef(false);
   const draftIdentity = useRef({
     id: existing?.id ?? createId('vehicle'),
@@ -68,6 +70,18 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
   function complete() {
     if (onboarding) router.replace('/(tabs)');
     else router.dismissTo('/(tabs)');
+  }
+  function previewSample(preview: HyundaiSamplePreview) {
+    if (!session || !isMounted() || !isCurrentClient(client)) return;
+    setSamplePreview(preview);
+    setKm(String(preview.status.odometer_km));
+    if (!name.trim()) setName('나의 현대차');
+    setMethod('manual');
+    setErrors({});
+  }
+  function chooseManual() {
+    setSamplePreview(null);
+    setMethod('manual');
   }
   function registerImported(vehicle: Vehicle) {
     if (!session || !isMounted() || !isCurrentClient(client)) return;
@@ -157,7 +171,9 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
       if (session) {
         if (!isCurrentClient(client))
           throw new Error('로그인 정보가 바뀌었어요. 현재 계정을 확인해 주세요.');
-        savedVehicle = await saveRegisteredVehicle(client, vehicle);
+        savedVehicle = samplePreview
+          ? (await importHyundaiSample(client, type, vehicle)).vehicle
+          : await saveRegisteredVehicle(client, vehicle);
         serverSaved = true;
         if (!isMounted()) return;
         if (!isCurrentClient(client))
@@ -166,6 +182,11 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
           );
       }
       if (!isMounted()) return;
+      if (samplePreview) {
+        registerImported(savedVehicle);
+        setSaved(true);
+        return;
+      }
       const result = dispatch(
         { type: existing ? 'UPDATE_VEHICLE' : 'ADD_VEHICLE', vehicle: savedVehicle },
         { expectedState: state },
@@ -255,24 +276,14 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
       <Screen back title="내 차 등록" subtitle={`내 차량 ${state.vehicles.length}/3대`}>
         {method === 'hyundai' ? (
           <>
-            <HyundaiRegistration onImported={registerImported} />
-            <Button
-              title="수기로 차량 등록"
-              icon="edit-3"
-              variant="secondary"
-              onPress={() => setMethod('manual')}
-            />
+            <HyundaiRegistration onImported={registerImported} onSamplePreview={previewSample} />
+            <Button title="수기로 작성" icon="edit-3" variant="secondary" onPress={chooseManual} />
           </>
         ) : (
           <Card style={shared.stack}>
             <Text style={shared.heading}>차량을 어떻게 등록할까요?</Text>
-            <Button title="현대 차량 불러오기" icon="link" onPress={() => setMethod('hyundai')} />
-            <Button
-              title="수기로 차량 등록"
-              icon="edit-3"
-              variant="secondary"
-              onPress={() => setMethod('manual')}
-            />
+            <Button title="현대 계정 연동" icon="link" onPress={() => setMethod('hyundai')} />
+            <Button title="수기로 작성" icon="edit-3" variant="secondary" onPress={chooseManual} />
           </Card>
         )}
       </Screen>
@@ -300,11 +311,14 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
     >
       {!existing && session && (
         <Button
-          title="현대 차량 불러오기로 변경"
+          title="등록 방식 다시 선택"
           icon="link"
           variant="ghost"
           disabled={busy}
-          onPress={() => setMethod('hyundai')}
+          onPress={() => {
+            setSamplePreview(null);
+            setMethod(null);
+          }}
         />
       )}
       {onboarding && (
@@ -313,6 +327,18 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
           <Text style={shared.heading}>2 차량 등록</Text>
         </View>
       )}
+      {samplePreview ? (
+        <View style={shared.stack}>
+          <Chip label="현대 개발자 API 샘플" />
+          <Text style={shared.muted}>
+            누적 주행거리는 현대 API에서 불러왔어요. 제공되지 않는 차종·연식은 직접 확인해 입력해
+            주세요.
+          </Text>
+          <Text style={shared.muted}>
+            API 수신 시각: {new Date(samplePreview.status.received_at).toLocaleString('ko-KR')}
+          </Text>
+        </View>
+      ) : null}
       {(selected || existing) && (
         <View style={s.preview}>
           <VehicleArt
@@ -453,8 +479,12 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
           keyboardType="decimal-pad"
           maxLength={12}
           error={errors.km}
-          hint="계기판에 표시된 누적 주행거리를 입력해 주세요."
-          editable={!disabled}
+          hint={
+            samplePreview
+              ? '현대 개발자 API에서 조회한 누적거리예요. 등록할 때 API에서 다시 확인해요.'
+              : '계기판에 표시된 누적 주행거리를 입력해 주세요.'
+          }
+          editable={!disabled && !samplePreview}
         />
         <View style={{ gap: 10 }}>
           <Text style={s.label}>구동 방식</Text>

@@ -1,0 +1,63 @@
+{
+  "verified_at": "2026-12-02T06:38:46.296482+00:00",
+  "account_id": "229251310712",
+  "account_name": "DriveMate",
+  "region": "ap-southeast-2",
+  "url": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "distribution_id": "E3JRLPFJORCDT7",
+  "stacks": [
+    "drivemate-google-foundation-20261202",
+    "drivemate-google-database-20261202",
+    "drivemate-google-service-20261202"
+  ],
+  "service_stack_status": "UPDATE_COMPLETE",
+  "service_name": "drivemate-google-service-20261202-Service-c17b8p8eV8qc",
+  "vpc_id": "vpc-08b4e28c54daf906e",
+  "database_instance": "drivemate-google-database-20261202-database-vhlhvxwggvrm",
+  "image_tag": "google-onboarding-20261202-063028",
+  "image_digest": "sha256:cf5ed3f0224da7cb9ed112dc3f5eb4afa6b37d16f83a158c030de20e3108a7df",
+  "image_platform_manifest_digest": "sha256:ceef3eed5201b72429e97eec2d238c3b5bad08e29e424a1b3f31daf938cca3e4",
+  "image_source_revision": "1f34d96156f1dac9a2454cab42ff2ca5335c9bfb",
+  "ecr_scan": {
+    "status": "COMPLETE",
+    "finding_severity_counts": {}
+  },
+  "model_sha256": "9b9ddccbac7a206577b0c61cea3d8e6cff09d83a6808b5288474bacec4894e1a",
+  "release_sha256": "3374269c49678131c1fe178ba66675076079dc0477f08fbd19d913aacc3857fb",
+  "desired_tasks": 1,
+  "running_tasks": 1,
+  "rollout": "COMPLETED",
+  "database_initializer": {
+    "exit_code": 0,
+    "google_columns_verified": 4,
+    "temporary_master_secret_role_deleted": true,
+    "task_definition_deregistered": true
+  },
+  "health": {
+    "http_status": 200,
+    "provider_mode": "live",
+    "location_relay_enabled": true,
+    "version": "0.2.0",
+    "schema_version": 2,
+    "backend": "spring"
+  },
+  "provider_evidence": "provider-preflight.json",
+  "personal_google_calendar_consent_verified": false,
+  "physical_native_device_verified": false,
+  "hyundai_owner_enabled": false,
+  "private_knowledge_enabled": false,
+  "completed_analytics_report_available": false,
+  "baseline_monthly_usd": 90.16,
+  "baseline_hours_per_month": 730,
+  "cost_excludes": [
+    "ALB LCU",
+    "storage beyond initial DB",
+    "CloudFront transfer",
+    "secrets",
+    "logs",
+    "external API",
+    "tax"
+  ],
+  "preserved_existing_project": "board-study",
+  "temporary_local_registry_auth_removed": true
+}

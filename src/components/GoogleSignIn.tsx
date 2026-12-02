@@ -17,10 +17,14 @@ export default function GoogleSignIn({
   onAuthenticated,
   link = false,
   disabled = false,
+  title,
+  description,
 }: {
   onAuthenticated?: (result: GoogleAuthenticationResult) => void;
   link?: boolean;
   disabled?: boolean;
+  title?: string;
+  description?: string;
 }) {
   const { client, authenticateGoogle, googleSigningIn, cancelGoogleLogin } = useBackend();
   const [availability, setAvailability] = useState<{
@@ -98,7 +102,7 @@ export default function GoogleSignIn({
   return (
     <View style={shared.stack}>
       <Button
-        title={link ? 'Google 계정 연결' : 'Google로 시작하기'}
+        title={title ?? (link ? 'Google 계정 연결' : 'Google로 시작하기')}
         onPress={() => {
           void signIn();
         }}
@@ -107,9 +111,10 @@ export default function GoogleSignIn({
         testID={link ? 'google-link' : 'google-sign-in'}
       />
       <Text style={shared.muted}>
-        {link
-          ? '현재 계정과 같은 이메일의 Google 계정을 선택해 주세요.'
-          : 'Google 계정으로 로그인하고, 동의한 캘린더 일정을 불러와요.'}
+        {description ??
+          (link
+            ? '현재 계정과 같은 이메일의 Google 계정을 선택해 주세요.'
+            : 'Google 계정으로 로그인하고, 동의한 캘린더 일정을 불러와요.')}
       </Text>
       {unavailable ? (
         <Notice title="Google 로그인 설정을 확인하고 있어요. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요." />

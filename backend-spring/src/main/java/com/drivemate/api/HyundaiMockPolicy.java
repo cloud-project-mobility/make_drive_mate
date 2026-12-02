@@ -38,8 +38,9 @@ public class HyundaiMockPolicy {
     }
 
     public void requireOfficialSampleAccess(Map<String, Object> user, String providerMode) {
-        // Official test data is also not a real customer vehicle. Keep it explicitly development-only.
-        if (!"mock".equals(providerMode) || eligible(user)) {
+        // Remote official samples require a verified allowlisted Google session in production.
+        // Preserve explicit development sample accounts in mock provider mode.
+        if (!eligible(user) && (!"mock".equals(providerMode) || reservedEmail((String) user.get("email")))) {
             throw new ApiException("hyundai_sample_not_allowed", "현재 계정에서는 현대 공식 Sample 차량을 사용할 수 없어요.", 403);
         }
     }

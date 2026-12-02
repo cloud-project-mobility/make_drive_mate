@@ -126,11 +126,15 @@ jobs:
           expected_package = 'com.cloudprojectmobility.drivemate'
           if not re.search(r"^package: name='" + re.escape(expected_package) + r"'", badging, re.M):
               raise SystemExit('Unexpected Android package identifier.')
+          app_config = json.loads(Path('app.json').read_text())['expo']
+          if (f"versionName='{app_config['version']}'" not in badging
+                  or f"versionCode='{app_config['android']['versionCode']}'" not in badging):
+              raise SystemExit('APK version does not match the reviewed app configuration.')
           if "sdkVersion:'24'" not in badging or "targetSdkVersion:'36'" not in badging:
               raise SystemExit('Unexpected minimum/target Android SDK.')
           if 'application-debuggable' in badging:
               raise SystemExit('Release APK must not enable Android debugging.')
-          blocked = json.loads(Path('app.json').read_text())['expo']['android']['blockedPermissions']
+          blocked = app_config['android']['blockedPermissions']
           required_blocked = {
               'android.permission.SYSTEM_ALERT_WINDOW',
               'android.permission.READ_EXTERNAL_STORAGE',
@@ -140,6 +144,38 @@ jobs:
               raise SystemExit('Required blocked-permission configuration is missing.')
           if any(permission in permissions for permission in blocked):
               raise SystemExit('APK still declares a blocked permission.')
+          required_location_permissions = {
+              'android.permission.ACCESS_FINE_LOCATION',
+              'android.permission.ACCESS_BACKGROUND_LOCATION',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_LOCATION',
+              'android.permission.POST_NOTIFICATIONS',
+          }
+          declared_permissions = set(re.findall(r"uses-permission: name='([^']+)'", permissions))
+          if not required_location_permissions.issubset(declared_permissions):
+              raise SystemExit('APK is missing required background location permissions.')
+          manifest = subprocess.check_output(
+              [str(tools / 'aapt'), 'dump', 'xmltree', str(apk), 'AndroidManifest.xml'], text=True,
+          )
+          lines = manifest.splitlines()
+          location_service_verified = False
+          for index, line in enumerate(lines):
+              if not line.lstrip().startswith('E: service '):
+                  continue
+              indent = len(line) - len(line.lstrip())
+              end = index + 1
+              while end < len(lines):
+                  next_line = lines[end]
+                  if (next_line.lstrip().startswith('E: ')
+                          and len(next_line) - len(next_line.lstrip()) <= indent):
+                      break
+                  end += 1
+              block = '\n'.join(lines[index:end])
+              if ('expo.modules.location.services.LocationTaskService' in block
+                      and re.search(r'foregroundServiceType.*(?:0x0*8\b|"location")', block)):
+                  location_service_verified = True
+          if not location_service_verified:
+              raise SystemExit('APK is missing the location foreground service declaration.')
           with zipfile.ZipFile(apk) as archive:
               names = archive.namelist()
               abis = sorted({name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')})
@@ -157,6 +193,8 @@ jobs:
           summary = {
               'source_revision': os.environ['GITHUB_SHA'],
               'application_id': expected_package,
+              'version_name': app_config['version'],
+              'version_code': app_config['android']['versionCode'],
               'variant': 'release',
               'signing': 'generated_debug_internal_only',
               'min_sdk': 24,
@@ -165,6 +203,8 @@ jobs:
               'api_base_url': os.environ['EXPO_PUBLIC_API_BASE_URL'],
               'bundled_javascript': True,
               'blocked_permissions_absent': True,
+              'background_location_permissions_present': True,
+              'location_foreground_service_present': True,
               'sha256': digest,
               'device_installation_tested': False,
           }

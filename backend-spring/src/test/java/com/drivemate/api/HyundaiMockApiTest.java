@@ -73,10 +73,10 @@ class HyundaiMockApiTest {
         String googleToken = (String) store.newGoogleSession(id).get("access_token");
         importVehicle(googleToken);
         http.perform(get("/api/v1/integrations").header("Authorization", "Bearer " + googleToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.providers.hyundai.mode").value("mock"))
-                .andExpect(jsonPath("$.providers.hyundai.connected").value(true))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.providers.hyundai.mode").value("sample"))
+                .andExpect(jsonPath("$.providers.hyundai.connected").value(false))
                 .andExpect(jsonPath("$.providers.hyundai.live_verified").value(false))
-                .andExpect(jsonPath("$.providers.hyundai.reason").value("synthetic_vehicle_available"));
+                .andExpect(jsonPath("$.providers.hyundai.reason").value("hyundai_sample_not_configured"));
         http.perform(get(PATH).header("Authorization", "Bearer " + passwordToken)).andExpect(status().isForbidden());
         String other = google("other@example.test");
         http.perform(post(PATH).header("Authorization", "Bearer " + other)).andExpect(status().isForbidden());
@@ -134,20 +134,19 @@ class HyundaiMockApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.connected").value(true));
     }
 
-    @Test void productionDoesNotOfferOfficialSamplesOrPretendLiveVehicleSupport() throws Exception {
+    @Test void productionOffersOfficialSampleOnlyToVerifiedAllowlistWithoutSyntheticStatusFallback() throws Exception {
         String allowed = google("mock-one@example.test"), other = google("other@example.test");
-        importVehicle(allowed);
-        for (String token : List.of(allowed, other)) {
-            http.perform(post("/api/v1/vehicles/hyundai-sample").param("powertrain", "ICE").header("Authorization", "Bearer " + token))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("hyundai_sample_not_allowed"));
-            http.perform(get("/api/v1/vehicles/hyundai-sample").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
-        }
+        importVehicle(allowed); // Existing legacy vehicle is retained, but does not impersonate the remote sample.
+        http.perform(post("/api/v1/vehicles/hyundai-sample/preview").param("powertrain", "ICE").header("Authorization", "Bearer " + allowed))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error.code").value("hyundai_sample_disabled"));
+        http.perform(post("/api/v1/vehicles/hyundai-sample").param("powertrain", "ICE").header("Authorization", "Bearer " + other))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("hyundai_sample_not_allowed"));
+        http.perform(get("/api/v1/vehicles/hyundai-sample").header("Authorization", "Bearer " + other)).andExpect(status().isForbidden());
         http.perform(get("/api/v1/vehicles/status").param("powertrain", "ICE").header("Authorization", "Bearer " + allowed))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("mock"))
-                .andExpect(jsonPath("$.data_source").value("hyundai_mock"))
-                .andExpect(jsonPath("$.odometer_km").value(100000)).andExpect(jsonPath("$.live_verified").value(false));
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("hyundai_sample_not_found"));
         http.perform(get("/api/v1/vehicles/status").param("powertrain", "ICE").header("Authorization", "Bearer " + other))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error.code").value("provider_not_configured"));
+        assertThat(vehicles.list(owner(allowed))).hasSize(1);
     }
 
     @Test void concurrentOnboardingCreatesOneVehicleAndRespectsLimit() throws Exception {

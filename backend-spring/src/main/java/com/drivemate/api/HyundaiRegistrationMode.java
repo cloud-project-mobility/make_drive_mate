@@ -40,11 +40,11 @@ public class HyundaiRegistrationMode {
     }
 
     public void requireOwner(String userId) {
-        if (isMockOnly(userId)) throw new ApiException("hyundai_owner_forbidden", "이 계정은 현대 Mock 차량만 사용해요.", 403);
+        if (isMockOnly(userId)) throw new ApiException("hyundai_owner_forbidden", "이 계정은 현대 개발자 Sample API를 사용해요.", 403);
         if (isSample(userId)) throw new ApiException("hyundai_owner_forbidden", "이 테스트 계정은 현대 샘플 차량을 사용해요.", 403);
     }
 
     void requireSample(String userId) {
-        if (isMockOnly(userId) || !isSample(userId)) throw new ApiException("hyundai_sample_forbidden", "이 계정은 현대 계정 연동으로 차량을 불러올 수 있어요.", 403);
+        if (!isMockOnly(userId) && !isSample(userId)) throw new ApiException("hyundai_sample_forbidden", "이 계정은 현대 계정 연동으로 차량을 불러올 수 있어요.", 403);
     }
 }

@@ -16,7 +16,7 @@ const token = 'synthetic_google_session_'.padEnd(43, 'a');
 const ticket = 'synthetic_google_ticket_'.padEnd(43, 'b');
 const vehicle = {
   id: 'synthetic-avante-ad',
-  name: '아반떼 Mock',
+  name: '직접 정한 아반떼',
   model: '현대 아반떼 · 2016',
   powertrain: 'ICE',
   odometerKm: 100000,
@@ -56,6 +56,9 @@ async function fixture(
     start: 0,
     complete: 0,
     mockImport: 0,
+    samplePreview: 0,
+    sampleSave: 0,
+    hyundaiRequests: [] as string[],
     calendar: 0,
     logout: 0,
     googlePopup: 0,
@@ -111,6 +114,7 @@ async function fixture(
   await page.route('**/api/v1/**', async (route) => {
     if (route.request().method() === 'OPTIONS') return fulfill(route, {});
     const path = new URL(route.request().url()).pathname;
+    if (path.includes('/hyundai')) calls.hyundaiRequests.push(path);
     if (path.endsWith('/vehicle-catalog'))
       return fulfill(route, {
         vehicles: catalog.map((entry) => ({
@@ -157,44 +161,78 @@ async function fixture(
       calls.logout++;
       return fulfill(route, { ok: true });
     }
-    if (path.endsWith('/vehicles/hyundai-mock/status')) {
-      expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
-      return fulfill(route, {
-        eligible: true,
-        connected: calls.mockImport > 0,
-        source: 'hyundai_mock',
-        is_mock: true,
-        is_sample: false,
-        live_supported: false,
-        reason: 'synthetic_vehicle_available',
-        notice: '합성 검증용 Mock 차량입니다.',
-      });
-    }
-    if (path.endsWith('/vehicles/hyundai-mock')) {
+    if (path.endsWith('/vehicles/hyundai-mock') || path.endsWith('/vehicles/hyundai-mock/status')) {
       calls.mockImport++;
+      return fulfill(
+        route,
+        {
+          error: { code: 'unexpected_synthetic_mock', message: 'Legacy Mock must not be called.' },
+        },
+        403,
+      );
+    }
+    if (
+      path.endsWith('/vehicles/hyundai-sample/preview') ||
+      path.endsWith('/vehicles/hyundai-sample')
+    ) {
+      expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
       expect(route.request().method()).toBe('POST');
-      expect(route.request().postData()).toBeNull();
+      expect(new URL(route.request().url()).searchParams.get('powertrain')).toBe('ICE');
+      const status = {
+        source: 'hyundai_sample',
+        is_mock: true,
+        is_sample: true,
+        transport_verified: true,
+        odometer_km: 100000,
+        received_at: vehicle.createdAt,
+        observed_at: null,
+        powertrain: 'ICE',
+        model: '현대 샘플 차량 · 차종 미확인',
+        vehicle_profile_source: 'user_selected_app_category',
+      };
+      if (path.endsWith('/preview')) {
+        calls.samplePreview++;
+        expect(route.request().postData()).toBeNull();
+        return fulfill(route, { status });
+      }
+      calls.sampleSave++;
+      expect(route.request().postDataJSON()).toEqual({
+        name: vehicle.name,
+        model: vehicle.model,
+        catalogId: vehicle.catalogId,
+        manufacturer: vehicle.manufacturer,
+        modelName: vehicle.modelName,
+        modelYear: vehicle.modelYear,
+        fuel: vehicle.fuel,
+      });
+      return fulfill(route, { vehicle, status });
+    }
+    if (path.endsWith('/integrations'))
       return fulfill(route, {
-        vehicle,
-        status: {
-          source: 'hyundai_mock',
-          is_mock: true,
-          is_sample: false,
-          live_verified: false,
-          vehicle_profile_source: 'synthetic_avante_ad_2016',
-          initial_odometer_km: 100000,
-          created_at: vehicle.createdAt,
-          notice: '합성 검증용 Mock 차량입니다.',
+        provider_mode: 'live',
+        providers: {
+          google_calendar: {
+            mode: 'live',
+            configured: true,
+            connected: true,
+            live_verified: false,
+          },
+          kakao: { mode: 'live', configured: true, connected: false, live_verified: false },
+          hyundai: {
+            mode: 'sample',
+            configured: true,
+            connected: calls.sampleSave > 0,
+            live_verified: false,
+          },
         },
       });
-    }
     if (path.endsWith('/calendar/events')) {
       calls.calendar++;
       expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
       if (options.delayedCalendar) await calendarGate.promise;
       return fulfill(route, { source: 'live', events: [event] });
     }
-    if (path.endsWith('/vehicles/hyundai-registration')) return fulfill(route, { mode: 'mock' });
+    if (path.endsWith('/vehicles/hyundai-registration')) return fulfill(route, { mode: 'sample' });
     if (path.endsWith('/places')) {
       const query = new URL(route.request().url()).searchParams.get('q')!;
       calls.places.push(query);
@@ -241,7 +279,7 @@ async function fixture(
       );
     }
     if (path.endsWith('/vehicles'))
-      return fulfill(route, { vehicles: calls.mockImport ? [vehicle] : [] });
+      return fulfill(route, { vehicles: calls.sampleSave ? [vehicle] : [] });
     return fulfill(
       route,
       {
@@ -266,30 +304,71 @@ async function fixture(
 
 async function signIn(page: Page) {
   await page.getByTestId('google-sign-in').click();
+  await expect(page).toHaveURL(/\/vehicle\?onboarding=1$/);
+  await expect(page.getByRole('button', { name: '현대 계정 연동', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '수기로 작성', exact: true })).toBeVisible();
+}
+
+async function registerOfficialSample(
+  page: Page,
+  calls: { samplePreview: number; sampleSave: number; mockImport: number },
+  evidencePath?: string,
+) {
+  await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
+  await page.getByRole('button', { name: '현대 API로 차량 정보 불러오기', exact: true }).click();
+  await expect(page.getByText('현대 개발자 API 샘플', { exact: true })).toBeVisible();
+  const mileage = page.getByRole('textbox', { name: '현재 누적 주행거리 (km)', exact: true });
+  await expect(mileage).toHaveValue('100000');
+  await expect(mileage).not.toBeEditable();
+  expect(calls.samplePreview).toBe(1);
+  expect(calls.sampleSave).toBe(0);
+  if (evidencePath) await page.screenshot({ path: evidencePath });
+  expect(
+    JSON.parse((await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')))!).vehicles,
+  ).toEqual([]);
+  await page.getByRole('button', { name: '차종 목록에서 선택', exact: true }).click();
+  await page.getByRole('textbox', { name: '차종 검색', exact: true }).fill('아반떼');
+  await page.getByRole('button', { name: /^현대 아반떼 AD .* 선택$/ }).click();
+  await page.getByRole('textbox', { name: '차량 연식 (년)', exact: true }).fill('2016');
+  await page.getByRole('textbox', { name: '차량 이름', exact: true }).fill(vehicle.name);
+  await page.getByRole('button', { name: /^분석에 사용할 차량 세부 정보/ }).click();
+  await page.getByRole('textbox', { name: '등록 연료 (선택)', exact: true }).fill('휘발유');
+  await page.getByRole('button', { name: '등록하고 시작하기', exact: true }).click();
   await expect(page.getByRole('tab', { name: '내 차', exact: true })).toBeVisible();
+  expect(calls.sampleSave).toBe(1);
+  expect(calls.mockImport).toBe(0);
 }
 
 async function account(page: Page) {
-  await page.getByRole('button', { name: /^(계정 및 설정|로그인 및 설정)$/ }).click();
+  await page.getByRole('button', { name: /^(계정 및 설정|로그인 및 설정|설정)$/ }).click();
   await expect(page.getByText(profile.email, { exact: true })).toBeVisible();
 }
 
-test('synthetic Google onboarding shows profile and accurate AD mock, preserves ML inputs and imports Calendar time/place', async ({
+test('Google login imports no Hyundai data until explicit official SAMPLE preview and save; profile, selected photo, ML and Calendar remain coherent', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
   const setup = await fixture(page);
   await signIn(page);
-  expect(setup.calls.mockImport).toBe(1);
+  expect(setup.calls.hyundaiRequests).toEqual([]);
+  expect(setup.calls.mockImport).toBe(0);
+  expect(
+    JSON.parse((await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')))!).vehicles,
+  ).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('google-vehicle-options.png') });
+  await registerOfficialSample(
+    page,
+    setup.calls,
+    testInfo.outputPath('google-official-sample-preview.png'),
+  );
   expect(setup.calls.calendar).toBe(0);
   await expect.poll(() => setup.calls.googlePopup).toBe(1);
   await account(page);
   await expect(page.getByText(profile.name, { exact: true })).toBeVisible();
-  await expect(page.getByText('성: 김 · 이름: 테스트', { exact: true })).toBeVisible();
   await expect(page.getByText('Google 계정으로 로그인됨', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('google-profile.png') });
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
-  await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText('아반떼 Mock');
+  await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText(vehicle.name);
   const selectedCar = page.getByRole('button', { name: / · 차량 선택$/ });
   await expect(selectedCar.locator('..').getByTestId('vehicle-odometer')).toHaveText('100,000');
   const photo = selectedCar.locator('xpath=ancestor::div[.//img][1]').locator('img');
@@ -299,7 +378,7 @@ test('synthetic Google onboarding shows profile and accurate AD mock, preserves 
     .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
   await expect(photo).not.toHaveAttribute('src', /cn7/);
-  await page.screenshot({ path: testInfo.outputPath('google-mock-avante-ad.png') });
+  await page.screenshot({ path: testInfo.outputPath('google-manual-sample-avante-ad.png') });
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
   await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
   for (const [label, value] of [
@@ -390,7 +469,7 @@ test('synthetic Google onboarding shows profile and accurate AD mock, preserves 
   );
 });
 
-test('cancelling synthetic Google completion cannot install a late session or mock vehicle', async ({
+test('cancelling synthetic Google completion cannot install a late session or import any Hyundai data', async ({
   page,
 }) => {
   const setup = await fixture(page, { delayedCompletion: true });
@@ -402,6 +481,7 @@ test('cancelling synthetic Google completion cannot install a late session or mo
   setup.completeGate.resolve();
   await expect.poll(setup.completionReleased).toBe(true);
   await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  expect(setup.calls.hyundaiRequests).toEqual([]);
   expect(setup.calls.mockImport).toBe(0);
   expect(setup.calls.calendar).toBe(0);
   expect(setup.calls.browserWarnings).toEqual([]);
@@ -414,6 +494,8 @@ test('a late synthetic Calendar response cannot reappear after the Google sessio
 }) => {
   const setup = await fixture(page, { delayedCalendar: true });
   await signIn(page);
+  expect(setup.calls.hyundaiRequests).toEqual([]);
+  await registerOfficialSample(page, setup.calls);
   await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
   await page.getByRole('button', { name: '일정으로 계획', exact: true }).click();
   await expect.poll(() => setup.calls.calendar).toBe(1);

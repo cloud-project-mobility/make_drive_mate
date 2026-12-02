@@ -70,7 +70,7 @@ class HyundaiOwnerApiTest {
         return http.perform(post(BASE + "/confirm").header("Authorization", "Bearer " + login).contentType("application/json")
                 .content(json.writeValueAsBytes(java.util.Map.of("code", code))));
     }
-    @Test void verifiedMockAccountCannotUseRealOrOfficialSampleWithEitherSessionType() throws Exception {
+    @Test void verifiedSampleAccountCannotUseOwnerFlowAndOnlyGoogleCanRequestSample() throws Exception {
         String password = (String) store.register("reserved@example.test", "owner-test-password").get("access_token");
         String uid = (String) store.authenticate(password).get("id");
         store.resolveGoogleIdentity(new GoogleIdentity("mock-reserved-sub", "reserved@example.test", "Mock", null, null, null), uid);
@@ -78,14 +78,14 @@ class HyundaiOwnerApiTest {
         clearInvocations(client);
         for (String token : List.of(password, google)) {
             http.perform(get("/api/v1/vehicles/hyundai-registration").header("Authorization", "Bearer " + token))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("mock"));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value(token.equals(google) ? "sample" : "owner"));
             http.perform(post(BASE + "/authorize").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
             confirm(token, "12345678").andExpect(status().isForbidden());
             http.perform(get(BASE + "/vehicles").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
             http.perform(post(BASE + "/vehicles/hyundai-" + "a".repeat(64) + "/import").header("Authorization", "Bearer " + token))
                     .andExpect(status().isForbidden());
             http.perform(post("/api/v1/vehicles/hyundai-sample").param("powertrain", "ICE").header("Authorization", "Bearer " + token))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is(token.equals(google) ? 503 : 403));
         }
         verifyNoInteractions(client);
     }

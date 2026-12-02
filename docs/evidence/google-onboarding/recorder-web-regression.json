@@ -1,0 +1,25 @@
+{
+  "suite": "manual onboarding/settings and recorder regression",
+  "base_revision": "1f34d96156f1dac9a2454cab42ff2ca5335c9bfb",
+  "working_tree_changes": true,
+  "app_version": "1.1.0",
+  "suites": [
+    "tests/e2e/app.spec.ts",
+    "tests/e2e/recorder-errors.spec.ts",
+    "tests/e2e/robustness.spec.ts"
+  ],
+  "projects": [
+    "desktop-chromium",
+    "mobile-chromium"
+  ],
+  "passed": 30,
+  "failed": 0,
+  "skipped": 0,
+  "elapsed_seconds_approx": 132,
+  "backend": "isolated local Spring H2; provider mode mock",
+  "location_data": "controlled synthetic browser GPS only",
+  "web_bundle": "_expo/static/js/web/entry-1aa7c00cc6a1010bd275a8fdbd282882.js",
+  "web_bundle_sha256": "3246e2bff260b4ead58543a55023d394722ca483353e79974dac2eae612f5f39",
+  "public_map_key_present": true,
+  "native_background_verified": false
+}

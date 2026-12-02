@@ -1,8 +1,22 @@
+import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 // Optional real Spring server. Ordinary UI runs do not require an external backend.
 const backendUrl = process.env.DRIVEMATE_CATALOG_BACKEND_URL?.replace(/\/$/, '');
+
+async function fixtureNetwork(context: BrowserContext) {
+  await localBrowserNetworkOnly(context);
+  // Only an explicitly supplied disposable backend may bypass the external-request block.
+  if (backendUrl)
+    await context.route(
+      (url) => url.origin === new URL(backendUrl).origin,
+      (route) => route.continue(),
+    );
+}
+test.beforeEach(async ({ context }) => {
+  await fixtureNetwork(context);
+});
 
 async function startEmptyGarage(page: Page) {
   await page.goto('/');
@@ -13,7 +27,7 @@ async function startEmptyGarage(page: Page) {
 
 async function selectSorento(page: Page, name = '나의 쏘렌토', signedIn = false) {
   await page.getByRole('button', { name: '첫 차량 등록', exact: true }).click();
-  if (signedIn) await page.getByRole('button', { name: '수기로 차량 등록', exact: true }).click();
+  if (signedIn) await page.getByRole('button', { name: '수기로 작성', exact: true }).click();
   await page.getByRole('button', { name: '차종 목록에서 선택', exact: true }).click();
   await page.getByRole('textbox', { name: '차종 검색', exact: true }).fill('쏘렌토');
   const option = page.getByRole('button', { name: /^기아 쏘렌토 .* 선택$/ });
@@ -141,6 +155,7 @@ test('a real Spring account saves the catalog vehicle and imports it into a fres
 
     // The second context has no device state, cookies or in-memory login session.
     secondContext = await browser.newContext({ baseURL });
+    await fixtureNetwork(secondContext);
     const secondPage = await secondContext.newPage();
     await startEmptyGarage(secondPage);
     cleanupToken = await loginThroughSettings(secondPage, url, email, password);

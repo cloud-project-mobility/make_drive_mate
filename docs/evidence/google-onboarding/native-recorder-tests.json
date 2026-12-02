@@ -1,0 +1,44 @@
+{
+  "recorded_at": "2026-12-02T08:30:36.223130+00:00",
+  "result": "passed",
+  "tests": 25,
+  "failed": 0,
+  "runtime": "Node.js 24, tsx node:test",
+  "command": "node node_modules/tsx/dist/cli.mjs --test src/domain/backgroundTripJournal.test.ts src/domain/nativeTripRecorder.test.ts src/domain/nativeTripCapture.test.ts",
+  "files": [
+    {
+      "path": "src/domain/backgroundTripJournal.test.ts",
+      "tests": 10
+    },
+    {
+      "path": "src/domain/nativeTripRecorder.test.ts",
+      "tests": 8
+    },
+    {
+      "path": "src/domain/nativeTripCapture.test.ts",
+      "tests": 7
+    }
+  ],
+  "additional_validation": {
+    "typescript_no_emit": "passed"
+  },
+  "method": "Real journal, native capture module, and recorder controller code; platform APIs and React hook scheduling are mocked. Controller tests rerender after real appReducer actions and delayed/rejected persistence.",
+  "covered": [
+    "Explicit start only; one native background stream; foreground return never restarts an existing task",
+    "Foreground and background permission denial; Android notification denial keeps truthful background capability",
+    "Pending native start cancellation and rejection of late task batches",
+    "Repeated GPS batch deduplication, pause/resume barrier, long-gap exclusion",
+    "Account switch quarantine and recovery; immutable trip identity and stale cleanup isolation",
+    "Failed durable finish followed by rerender and retry increments mileage once",
+    "Crash after completed trip commit before journal cleanup cannot duplicate mileage",
+    "Failed cancel and recovered cancellation tombstone remain retryable across rerender",
+    "Cold stopped-task recovery excludes killed-process downtime",
+    "Idle mount unregisters orphan task without waiting for a GPS callback",
+    "Storage failure preserves previous durable journal; corrupt journals are preserved",
+    "Corrupt recovery journal stops orphan registration through both active restore and idle reconciliation while preserving corrupt storage evidence"
+  ],
+  "platform_apis_mocked": true,
+  "physical_device_tested": false,
+  "emulator_tested_by_this_run": false,
+  "limitations": "This evidence does not establish OS scheduling, notification appearance, permission settings behavior, force-stop recovery, or physical GPS accuracy. Native build/emulator/device validation is separate."
+}

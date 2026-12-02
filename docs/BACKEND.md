@@ -1,5 +1,7 @@
 # 백엔드 인계 · 과제 시연 기준
 
+> 아래 표와 다이어그램은 초기 과제 시연 기록입니다. 현재 Spring·AWS 배포는 [Google 온보딩 배포 문서](../infra/aws/GOOGLE-ONBOARDING.md), 네이티브 백그라운드 주행 계약은 [위치 기록 구현](implementations/background-location/README.md)을 기준으로 확인합니다. 과거의 전경 전용 GPS 설명을 현재 모바일 빌드의 지원 범위로 사용하지 않습니다.
+
 이 문서는 기존 DriveMate 화면·도메인 규칙과 세 API 실험 저장소에서 확인한 계약을 통합 구현에 연결합니다. [실행·시연 명령](../backend/README.md), [전체 검증 기록](VALIDATION.md), [연동 상태](INTEGRATION.md)를 함께 사용하세요. 이번 검증은 실제 API 키와 실제 공급자 호출 없이 진행합니다. mock 통과, 서버 구현, 운영 연결 검증은 각각 구분합니다.
 
 ## 요구사항과 구현 근거

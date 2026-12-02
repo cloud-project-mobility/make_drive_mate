@@ -96,7 +96,7 @@ async function performSchedule(plan: TripPlan): Promise<ActionResult & { identif
       identifier: `departure-${plan.id}`,
       content: {
         title: `${plan.eventTitle ?? plan.destination}에 맞춰 출발하세요`,
-        body: `차량 ${plan.driveMinutes}분 · 주차 후 도보 ${plan.walkMinutes}분 · 여유 ${plan.bufferMinutes}분`,
+        body: `${plan.destination} 도착 · 차량 ${plan.driveMinutes}분 · 주차 후 도보 ${plan.walkMinutes}분 · 여유 ${plan.bufferMinutes}분`,
         data: { planId: plan.id },
         sound: 'default',
       },

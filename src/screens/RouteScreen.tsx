@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -26,7 +26,7 @@ import LiveLocationCard from '../components/LiveLocationCard';
 
 export default function RouteScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { state } = useApp();
+  const { state, getCurrentState } = useApp();
   const { session, client } = useBackend();
   const now = useNow();
   const recorder = useTripRecorder();
@@ -35,6 +35,8 @@ export default function RouteScreen() {
   const [confirm, setConfirm] = useState<'finish' | 'cancel' | null>(null);
   const [completed, setCompleted] = useState(false);
   const [savedTrip, setSavedTrip] = useState<ActiveTrip | null>(null);
+  const [settling, setSettling] = useState(false);
+  const settlingRef = useRef(false);
   const requestedPlan = state.plans.find((item) => item.id === id);
   const active = recorder.activeTrip;
   const boundTrip = active || savedTrip;
@@ -120,25 +122,53 @@ export default function RouteScreen() {
     const result = await recorder.resume();
     if (!result.ok) setFeedback(result.error);
   }
-  function finish() {
+  async function finish() {
+    if (settlingRef.current || !active) return;
+    settlingRef.current = true;
+    setSettling(true);
     setFeedback(null);
     setFinishError(null);
-    const snapshot = active
-      ? { ...active, distanceKm: recorder.distanceKm, durationSeconds: recorder.durationSeconds }
-      : null;
-    const result = recorder.finish();
-    if (!result.ok) {
-      setFeedback(result.error);
-      setFinishError(result.error);
-      return;
+    try {
+      const result = await recorder.finish();
+      if (!result.ok) {
+        setFeedback(result.error);
+        setFinishError(result.error);
+        return;
+      }
+      // A background batch can arrive while stopping. Display the committed total.
+      const saved = getCurrentState().trips.find((trip) => trip.id === active.id);
+      setSavedTrip(saved ?? active);
+      setConfirm(null);
+      setCompleted(true);
+    } catch {
+      const message = '주행 기록을 저장하지 못했어요. 기록을 확인한 뒤 다시 시도해 주세요.';
+      setFeedback(message);
+      setFinishError(message);
+    } finally {
+      settlingRef.current = false;
+      setSettling(false);
     }
-    setConfirm(null);
-    setSavedTrip(snapshot);
-    setCompleted(true);
+  }
+  async function cancel() {
+    if (settlingRef.current) return;
+    settlingRef.current = true;
+    setSettling(true);
+    try {
+      await recorder.cancel();
+      if (!getCurrentState().activeTrip) {
+        setConfirm(null);
+        setFeedback(null);
+      }
+    } catch {
+      setFeedback('위치 기록 중단을 확인하지 못했어요. 다시 취소해 주세요.');
+    } finally {
+      settlingRef.current = false;
+      setSettling(false);
+    }
   }
   async function openMaps() {
     if (!mapLink) return;
-    if (recording) recorder.pause();
+    if (recording && (Platform.OS === 'web' || !recorder.backgroundActive)) recorder.pause();
     try {
       await Linking.openURL(mapLink);
     } catch {
@@ -160,27 +190,29 @@ export default function RouteScreen() {
           variant="secondary"
           onPress={recording ? recorder.pause : resume}
           loading={requesting}
+          disabled={settling}
         />
       </View>
       <View style={s.action}>
         <Button
-          title="종료하고 저장"
+          title="주행 마치고 저장"
           icon="square"
           onPress={() => {
             setFinishError(null);
             setConfirm('finish');
           }}
-          disabled={requesting}
+          disabled={requesting || settling}
           testID="finish-trip"
         />
       </View>
     </View>
   ) : (
     <Button
-      title={vehicle ? `${vehicle.name} · GPS 기록 시작` : '차량 등록하고 시작'}
+      title={vehicle ? `${vehicle.name} · 출발하기` : '차량 등록하고 시작'}
       icon="play"
       onPress={vehicle ? start : () => router.push('/vehicle')}
       loading={requesting}
+      disabled={settling}
       testID="start-trip"
     />
   );
@@ -203,13 +235,16 @@ export default function RouteScreen() {
       footer={footer}
     >
       {requesting && (
-        <Button
-          title="위치 요청 취소"
-          variant="ghost"
-          onPress={() => {
-            recorder.cancel();
-            setFeedback(null);
-          }}
+        <Button title="위치 요청 취소" variant="ghost" onPress={cancel} loading={settling} />
+      )}
+      {Platform.OS !== 'web' && !recording && !recorder.backgroundActive && !completed && (
+        <Notice
+          title="카카오맵 사용 중에도 GPS 기록"
+          body={
+            Platform.OS === 'android'
+              ? '출발하거나 기록을 재개할 때 위치 권한을 요청해요. Android 11 이상에서는 설정 화면의 ‘항상 허용’이 필요해요. 허용하면 카카오맵이나 잠금 화면에서도 기록하고, 주행을 마치거나 취소하면 중단해요.'
+              : '출발하거나 기록을 재개할 때 위치 권한을 요청해요. ‘항상 허용’하면 카카오맵이나 잠금 화면에서도 기록하고, 주행을 마치거나 취소하면 중단해요.'
+          }
         />
       )}
       {completed && (
@@ -224,7 +259,7 @@ export default function RouteScreen() {
           body="다른 이동 계획을 시작하려면 진행 중인 기록을 먼저 저장하거나 취소해 주세요. 기록할 차량과 출발·도착지는 처음 시작한 값으로 유지해요."
         />
       )}
-      {(feedback || recorder.error) && (
+      {!!(feedback || recorder.error) && (
         <Card style={shared.stack}>
           <Notice
             title="잠시 확인해 주세요"
@@ -254,7 +289,9 @@ export default function RouteScreen() {
         visible={confirm !== null && !!active}
         transparent
         animationType="fade"
-        onRequestClose={() => setConfirm(null)}
+        onRequestClose={() => {
+          if (!settlingRef.current) setConfirm(null);
+        }}
       >
         <View style={s.modalBackdrop} testID="trip-confirmation">
           <Card style={s.modalCard}>
@@ -268,19 +305,21 @@ export default function RouteScreen() {
                   {durationLabel(recorder.durationSeconds)}을 저장해요. 이 거리가 누적 주행거리에
                   더해져요.
                 </Text>
-                {finishError && (
+                {!!finishError && (
                   <Notice title="주행 기록을 저장하지 못했어요" body={finishError} tone="error" />
                 )}
                 <Button
                   title="주행 종료 · 기록 저장"
                   icon="check"
                   onPress={finish}
+                  loading={settling}
                   testID="confirm-save-trip"
                 />
                 <Button
                   title={finishError ? '일시 정지 화면으로 돌아가기' : '계속 기록하기'}
                   variant="ghost"
                   onPress={() => setConfirm(null)}
+                  disabled={settling}
                 />
               </>
             ) : (
@@ -292,12 +331,15 @@ export default function RouteScreen() {
                 <Button
                   title="측정 내용 버리기"
                   variant="danger"
-                  onPress={() => {
-                    recorder.cancel();
-                    setConfirm(null);
-                  }}
+                  onPress={cancel}
+                  loading={settling}
                 />
-                <Button title="돌아가기" variant="ghost" onPress={() => setConfirm(null)} />
+                <Button
+                  title="돌아가기"
+                  variant="ghost"
+                  onPress={() => setConfirm(null)}
+                  disabled={settling}
+                />
               </>
             )}
           </Card>
@@ -352,6 +394,7 @@ export default function RouteScreen() {
                   variant="secondary"
                   icon="external-link"
                   onPress={openMaps}
+                  disabled={requesting || settling}
                   testID="open-maps"
                 />
                 <Text style={shared.muted}>
@@ -359,7 +402,11 @@ export default function RouteScreen() {
                     ? '카카오맵 앱 또는 웹에서 선택한 출발지와 도착지의 자동차 경로를 열어요.'
                     : '장소 좌표가 없어 카카오맵에서 목적지를 검색해요. 정확한 장소와 출발지를 선택해 주세요.'}
                   {active
-                    ? ' 다른 앱으로 전환하면 거리 측정은 일시 정지돼요.'
+                    ? recording && recorder.backgroundActive
+                      ? ' 카카오맵으로 이동해도 GPS 기록을 계속해요. 도착하면 DriveMate로 돌아와 주행을 마치고 저장해 주세요.'
+                      : recording
+                        ? ' 다른 앱으로 전환하면 거리 측정은 일시 정지돼요.'
+                        : ' 현재 기록이 일시 정지되어 있어요. 기록을 재개한 뒤 길안내를 열어 주세요.'
                     : ' 이동 시간은 실제 경로를 확인한 뒤 판단해 주세요.'}
                 </Text>
               </View>
@@ -371,7 +418,9 @@ export default function RouteScreen() {
               </View>
               <Text style={s.freeTitle}>목적지 없이, 가볍게.</Text>
               <Text style={[shared.muted, { textAlign: 'center' }]}>
-                위치 권한을 허용하고 시작하면{'\n'}앱을 보고 있는 동안 실제 이동 거리를 기록해요.
+                {Platform.OS === 'web'
+                  ? '위치 권한을 허용하고 시작하면\n앱을 보고 있는 동안 실제 이동 거리를 기록해요.'
+                  : '출발하기를 누르고 위치 권한을 허용하면\nGPS로 실제 이동 거리를 기록해요.'}
               </Text>
               <Button
                 title="도착 시간과 경로도 계획하기"
@@ -433,7 +482,7 @@ export default function RouteScreen() {
                   variant="secondary"
                 />
               )}
-              {polling.error && <Notice title={polling.error} tone="warning" />}
+              {!!polling.error && <Notice title={polling.error} tone="warning" />}
               {plan.route && now >= Date.parse(latest?.expires_at ?? plan.route.expiresAt) && (
                 <Notice
                   title="저장한 경로의 유효 시간이 지났어요"
@@ -496,6 +545,15 @@ export default function RouteScreen() {
                 body="정지한 동안 이동한 거리는 포함하지 않아요. 준비되면 기록을 재개해 주세요."
               />
             )}
+            {recording && recorder.backgroundActive && (
+              <Notice
+                title="카카오맵에서도 GPS 기록 중"
+                body="화면을 잠그거나 다른 앱을 사용해도 위치를 기록해요. 도착하면 주행을 마치고 저장해 주세요."
+              />
+            )}
+            {!!recorder.backgroundNotice && (
+              <Notice title="위치 기록 방식 확인" body={recorder.backgroundNotice} tone="warning" />
+            )}
             {recording && recorder.accuracy == null && (
               <Text style={shared.muted}>
                 첫 위치를 확인하고 있어요. 하늘이 보이는 곳에서 잠시 기다려 주세요.
@@ -515,18 +573,26 @@ export default function RouteScreen() {
               <Text style={shared.heading}>직접 시작하고, 직접 저장</Text>
             </View>
             <Text style={shared.muted}>
-              기록 시작을 누를 때 위치 권한을 요청해요. 앱이 화면에서 벗어나면 측정을 멈춰요.
+              {Platform.OS === 'web'
+                ? '출발하기를 누를 때 위치 권한을 요청해요. 웹에서는 앱이 화면에서 벗어나면 측정을 멈춰요.'
+                : '출발하기를 누를 때만 위치 권한을 요청해요. 백그라운드 위치를 허용하지 않으면 앱이 화면에서 벗어날 때 측정을 멈춰요.'}
             </Text>
             <Text style={shared.muted}>
-              잠금 화면이나 내비게이션 앱을 사용하는 동안에는 거리를 계속 측정하지 않아요. 측정하지
-              못한 구간은 추정해서 더하지 않아요.
+              {Platform.OS === 'web'
+                ? '잠금 화면이나 내비게이션 앱을 사용하는 동안에는 거리를 계속 측정하지 않아요. 측정하지 못한 구간은 추정해서 더하지 않아요.'
+                : '주행을 마치거나 취소하면 위치 기록을 중단해요. 앱을 강제 종료하거나 기기가 위치 기록을 중단한 구간은 추정해서 더하지 않아요.'}
             </Text>
             <Text style={shared.muted}>
               운전 중에는 기기를 조작하지 말고 안전한 곳에 정차한 후 사용해 주세요.
             </Text>
           </Card>
           {active && (
-            <Button title="이번 측정 취소" variant="ghost" onPress={() => setConfirm('cancel')} />
+            <Button
+              title="이번 측정 취소"
+              variant="ghost"
+              onPress={() => setConfirm('cancel')}
+              disabled={settling}
+            />
           )}
         </View>
       </View>

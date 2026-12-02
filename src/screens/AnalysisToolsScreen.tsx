@@ -44,6 +44,7 @@ export default function AnalysisToolsScreen() {
       ) : (
         <Button title="차량 등록" onPress={() => router.push('/vehicle')} />
       )}
+      <Button title="분석 자료 보기" variant="ghost" onPress={() => router.push('/documents')} />
     </Screen>
   );
 }

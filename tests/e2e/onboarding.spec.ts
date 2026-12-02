@@ -1,4 +1,9 @@
+import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ context }) => {
+  await localBrowserNetworkOnly(context);
+});
 
 const origin = 'https://drivemate-onboarding.test';
 const email = 'onboarding-driver@example.test';
@@ -87,7 +92,7 @@ test('account registration is followed by one vehicle step and only successful s
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
   await expect(page).toHaveURL(/\/vehicle\?onboarding=1$/);
   expect(accounts).toEqual(['/api/v1/auth/register']);
-  await page.getByRole('button', { name: '수기로 차량 등록', exact: true }).click();
+  await page.getByRole('button', { name: '수기로 작성', exact: true }).click();
   await expect(
     page.getByText('등록하면 로그인한 계정에도 저장돼요.', { exact: true }),
   ).toBeVisible();
@@ -161,33 +166,51 @@ for (const mode of ['sample', 'owner'] as const) {
         return route.fulfill({ json: { vehicle } });
       }
       expect(mode).toBe('sample');
-      expect(path).toBe('/vehicles/hyundai-sample');
       expect(route.request().method()).toBe('POST');
-      expect(new URL(route.request().url()).searchParams.get('powertrain')).toBe('EV');
-      return route.fulfill({
-        json: {
-          vehicle,
-          status: {
-            source: 'hyundai_sample',
-            is_mock: true,
-            is_sample: true,
-            odometer_km: 12345,
-            received_at: vehicle.createdAt,
-            observed_at: null,
-            vehicle_profile_source: 'user_selected_app_category',
-          },
-        },
-      });
+      const preview = path === '/vehicles/hyundai-sample/preview';
+      expect(path).toBe(preview ? '/vehicles/hyundai-sample/preview' : '/vehicles/hyundai-sample');
+      expect(new URL(route.request().url()).searchParams.get('powertrain')).toBe(
+        preview ? 'ICE' : 'EV',
+      );
+      const status = {
+        source: 'hyundai_sample',
+        is_mock: true,
+        is_sample: true,
+        transport_verified: true,
+        odometer_km: 12345,
+        received_at: vehicle.createdAt,
+        observed_at: null,
+        powertrain: preview ? 'ICE' : 'EV',
+        vehicle_profile_source: 'user_selected_app_category',
+      };
+      if (preview) {
+        expect(route.request().postData()).toBeNull();
+        return route.fulfill({ json: { status } });
+      }
+      expect(route.request().postDataJSON()).toEqual({ name: vehicle.name, model: vehicle.model });
+      return route.fulfill({ json: { vehicle, status } });
     });
     await enterAccount(page, 'login');
     await page.getByRole('button', { name: '로그인', exact: true }).click();
     async function registerVehicle() {
-      await page.getByRole('button', { name: '현대 차량 불러오기', exact: true }).click();
+      await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
       if (mode === 'sample') {
+        await page
+          .getByRole('button', { name: '현대 API로 차량 정보 불러오기', exact: true })
+          .click();
+        const mileage = page.getByRole('textbox', { name: '현재 누적 주행거리 (km)', exact: true });
+        await expect(mileage).toHaveValue('12345');
+        await expect(mileage).not.toBeEditable();
+        await page.getByRole('textbox', { name: '차량 이름', exact: true }).fill(vehicle.name);
+        await page
+          .getByRole('textbox', { name: '제조사 · 모델 · 연식', exact: true })
+          .fill(vehicle.model);
         await page.getByText('전기차', { exact: true }).click();
-        await page.getByRole('button', { name: '샘플 차량 가져와 등록', exact: true }).click();
+        await page.getByRole('button', { name: /^(등록하고 시작하기|차량 등록하기)$/ }).click();
       } else {
-        await page.getByRole('button', { name: vehicle.name + ' 가져와 등록', exact: true }).click();
+        await page
+          .getByRole('button', { name: vehicle.name + ' 가져와 등록', exact: true })
+          .click();
       }
     }
     await registerVehicle();
@@ -195,7 +218,11 @@ for (const mode of ['sample', 'owner'] as const) {
     await expect(page.getByText(vehicle.name, { exact: true }).first()).toBeVisible();
     expect(requested).toEqual(
       mode === 'sample'
-        ? ['/vehicles/hyundai-registration', '/vehicles/hyundai-sample']
+        ? [
+            '/vehicles/hyundai-registration',
+            '/vehicles/hyundai-sample/preview',
+            '/vehicles/hyundai-sample',
+          ]
         : [
             '/vehicles/hyundai-registration',
             '/integrations/hyundai/vehicles',
@@ -206,7 +233,9 @@ for (const mode of ['sample', 'owner'] as const) {
     await page.getByRole('button', { name: '차량 등록', exact: true }).click();
     await registerVehicle();
     await expect(page).toHaveURL(origin + '/');
-    const garage = await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!));
+    const garage = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('@drivemate/state:v1')!),
+    );
     expect(garage.vehicles).toHaveLength(1);
     expect(garage.selectedVehicleId).toBe(vehicle.id);
   });
@@ -219,10 +248,10 @@ test('an old server still allows manual registration without guessing the accoun
   await mockService(page, baseURL!);
   await enterAccount(page, 'login');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
-  await page.getByRole('button', { name: '현대 차량 불러오기', exact: true }).click();
+  await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
   await expect(page.getByRole('button', { name: '다시 확인', exact: true })).toBeVisible();
   await expect(page.getByText('현대 샘플 차량', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '수기로 차량 등록', exact: true }).click();
+  await page.getByRole('button', { name: '수기로 작성', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '차량 이름', exact: true })).toBeVisible();
 });
 
@@ -271,7 +300,7 @@ test('an owner completes consent in the Hyundai window and refreshes only their 
   });
   await enterAccount(page, 'login');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
-  await page.getByRole('button', { name: '현대 차량 불러오기', exact: true }).click();
+  await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
   await expect(page.getByRole('button', { name: '동의한 차량 가져와 등록' })).toHaveCount(0);
   await page.getByRole('button', { name: '현대 계정 연결 시작' }).click();
   const [consent] = await Promise.all([
@@ -289,7 +318,7 @@ test('an owner completes consent in the Hyundai window and refreshes only their 
   await field.fill(code);
   await page.getByRole('button', { name: '코드 확인하고 차량 불러오기' }).click();
   await expect(page.getByRole('button', { name: '동의한 차량 가져와 등록' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '샘플 차량 가져와 등록' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '현대 API로 차량 정보 불러오기' })).toHaveCount(0);
 });
 
 test('returning account login reaches registration but a reload cannot silently save as a signed-out account', async ({
@@ -319,16 +348,16 @@ test('signed-out local experience keeps device management behind explicit choice
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
   await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^기기 데이터 관리(?:\s|$)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^데이터 관리(?:\s|$)/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '기기 데이터 초기화', exact: true })).toHaveCount(
     0,
   );
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^출발·알림 설정(?:\s|$)/ }).click();
   await page.getByRole('textbox', { name: '여유 시간 (분)', exact: true }).fill('15');
   await page.getByRole('button', { name: '기본 시간 저장', exact: true }).click();
   await expect(page.getByText('저장 완료', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /^기기 데이터 관리(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^데이터 관리(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '기기 데이터 초기화', exact: true }).click();
   await expect(page.getByText('모든 로컬 데이터를 삭제할까요?', { exact: true })).toBeVisible();
   expect(

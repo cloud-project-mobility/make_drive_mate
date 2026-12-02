@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-02",
+  "kind": "local_synthetic_browser_regression",
+  "web_bundle": "entry-1aa7c00cc6a1010bd275a8fdbd282882.js",
+  "suites": ["backend.spec.ts", "onbid.spec.ts", "live-location.spec.ts"],
+  "viewports": ["desktop-chromium", "mobile-chromium"],
+  "passed": 56,
+  "failed": 0,
+  "backend": "disposable Spring mock providers with H2",
+  "checks": [
+    "Compact account and Calendar settings preserve login, logout and account isolation",
+    "Backup restore remains explicit and rejects stale writes",
+    "Late Calendar and route replies cannot cross sessions",
+    "GPS sharing requires explicit opt-in and stops when hidden or closed",
+    "Price analysis and source documents remain accessible from AI consultation",
+    "Auction reference estimates retain units and limitations without paid GPT calls"
+  ],
+  "real_google_consent_tested": false,
+  "native_background_gps_tested": false
+}

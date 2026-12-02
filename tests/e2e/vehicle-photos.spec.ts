@@ -1,4 +1,9 @@
+import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ context }) => {
+  await localBrowserNetworkOnly(context);
+});
 
 function selectedPhoto(page: Page) {
   return page
@@ -66,19 +71,16 @@ test('vehicle cards show distinct local photos, preserve selection and expose ph
     .getByRole('button', { name: '차종 참고 이미지 · 사진 안내와 출처', exact: true })
     .click();
   await expect(page.getByText(/내 차량이나 개별 매물의 실제 사진이 아니에요/)).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: '아반떼 사진 원본 · 외부 사이트', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /^아반떼 .* 사진 원본 · 외부 사이트$/ })).toHaveCount(
+    2,
+  );
   await expect(
     page.getByRole('link', {
-      name: '아이오닉 5 CC BY-SA 4.0 이용 조건 · 외부 사이트',
-      exact: true,
+      name: /^아이오닉 5 .* CC BY-SA 4.0 이용 조건 · 외부 사이트$/,
     }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: /사진 원본 · 외부 사이트$/ })).toHaveCount(10);
-  await expect(
-    page.getByText('이미지 편집: AI로 배경 제거·여백 조정.', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /사진 원본 · 외부 사이트$/ })).toHaveCount(11);
+  await expect(page.getByText(/2016 아반떼 AD 사진은 원본 그대로 표시해요/)).toBeVisible();
   await expect(
     page.getByText(/CC BY-SA로 표시한 사진의 편집본은 해당 원본과 동일한 라이선스로 제공해요/),
   ).toBeVisible();

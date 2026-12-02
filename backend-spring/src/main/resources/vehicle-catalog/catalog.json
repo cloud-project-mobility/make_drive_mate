@@ -178,5 +178,23 @@
     "representative": true,
     "note": "출처에 2022년형으로 명시된 영국 Air Long Range 2WD, 2022-04-23 촬영. 일반형 외관이며 GT/GT-Line과 구분한다. 국내 최초 출시는 2021년, 2024년 5월 부분변경이므로 2024년 차량은 CV/CV PE 선택 필수. 국내 차량과 등화·트림 세부 차이가 가능하다. AI 도구로 배경을 제거한 차종 참고 이미지입니다.",
     "imageObjectKey": "data/vehicle-catalog/ev6-cv.png"
+  },
+  {
+    "id": "avante-ad-2016",
+    "manufacturer": "현대",
+    "model": "아반떼",
+    "generation": "AD (6세대, 부분변경 전)",
+    "yearFrom": 2016,
+    "yearTo": 2016,
+    "powertrains": [
+      "ICE"
+    ],
+    "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:2016_Hyundai_Avante_AD_(Elantra)_1.6_GDi_(1).jpg",
+    "imageAuthor": "Avante2025",
+    "imageLicense": "CC BY 4.0",
+    "imageLicenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "representative": true,
+    "note": "출처가 2016 아반떼 AD 1.6 GDi로 명시한 2025년 촬영 원본 사진입니다. 변경 없이 사용했으며 배경을 제거하지 않았습니다. 2016년형 가솔린 차종 참고 이미지로, Mock 차량의 실제 사진이나 실제 소유 차량임을 뜻하지 않습니다. 2023 CN7 이미지와 구분합니다.",
+    "imageObjectKey": "data/vehicle-catalog/avante-ad-2016.jpg"
   }
 ]

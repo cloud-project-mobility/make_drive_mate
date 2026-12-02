@@ -2,7 +2,7 @@
   "expo": {
     "name": "DriveMate",
     "slug": "drivemate-fe-test",
-    "version": "1.0.5",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.cloudprojectmobility.drivemate"
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -36,7 +36,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "주행을 직접 시작했을 때, 앱이 열려 있는 동안 주행거리를 측정합니다."
+          "locationWhenInUsePermission": "출발하기를 눌렀을 때 GPS로 주행거리와 시간을 기록합니다.",
+          "locationAlwaysAndWhenInUsePermission": "주행 중 카카오맵을 사용하거나 화면을 잠가도 주행거리를 기록합니다. 주행을 마치거나 취소하면 위치 기록을 중단합니다.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       "expo-notifications"

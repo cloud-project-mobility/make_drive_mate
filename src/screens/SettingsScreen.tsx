@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   Button,
+  Card,
   C,
   Chip,
   Field,
@@ -19,13 +20,14 @@ import { cancelAllDepartures } from '../services/notifications';
 import { replaceAfterPreparation } from '../services/stateReplacement';
 import { useMounted } from '../services/useMounted';
 import BackupSettings from './BackupSettings';
-import BackendSettings from './BackendSettings';
+import BackendSettings, { ServerBackup } from './BackendSettings';
+import BackendIntegrations from './BackendIntegrations';
 import { useBackend } from '../state/BackendProvider';
 import { SettingsDisclosure } from '../components/SettingsDisclosure';
 
 export default function SettingsScreen() {
   const { state, getCurrentState, dispatch } = useApp();
-  const { session } = useBackend();
+  const { session, url } = useBackend();
   const params = useLocalSearchParams<{ onboarding?: string; mode?: string }>();
   const onboarding = params.onboarding === '1';
   const initialMode = params.mode === 'register' ? 'register' : 'login';
@@ -99,7 +101,7 @@ export default function SettingsScreen() {
       setResetting(false);
     }
   }
-  function onAuthenticated(mode: 'register' | 'login') {
+  function onAuthenticated(mode: 'register' | 'login' | 'google') {
     const current = getCurrentState();
     if (current !== state) {
       setWalk(String(current.settings.walkMinutes));
@@ -116,8 +118,8 @@ export default function SettingsScreen() {
         return;
       }
     }
-    if (onboarding || (mode === 'register' && current.vehicles.length === 0))
-      router.replace('/vehicle?onboarding=1');
+    if (onboarding || mode === 'google' || (mode === 'register' && current.vehicles.length === 0))
+      router.replace(current.vehicles.length ? '/(tabs)' : '/vehicle?onboarding=1');
   }
   function onRestored(settings: { walkMinutes: number; bufferMinutes: number }) {
     setWalk(String(settings.walkMinutes));
@@ -145,7 +147,6 @@ export default function SettingsScreen() {
             setShowDeviceSettings(false);
             setConfirmReset(false);
           }}
-          onRestored={onRestored}
         />
         {!session && state.onboarded && !onboarding && (
           <Button
@@ -155,16 +156,27 @@ export default function SettingsScreen() {
           />
         )}
         {!onboarding && (session || showDeviceSettings) && (
-          <View key={session?.user.id ?? 'local'} style={shared.stack}>
+          <View
+            key={session ? `${url}:${session.user.id}:${session.expires_at}` : 'local'}
+            style={shared.stack}
+          >
+            {session && <BackendIntegrations />}
+            <Card style={shared.stack}>
+              <SectionTitle title="내 차량" />
+              <Text style={shared.muted}>등록한 차량 {state.vehicles.length}대</Text>
+              <Button
+                title={state.vehicles.length ? '차량 관리' : '차량 등록'}
+                variant="secondary"
+                onPress={() => router.push(state.vehicles.length ? '/(tabs)/garage' : '/vehicle')}
+              />
+            </Card>
             <SettingsDisclosure
-              title="운전·알림 설정"
-              description="출발 시간, 알림, 위치 사용 안내"
+              title="출발·알림 설정"
+              description={`여유 ${state.settings.bufferMinutes}분 · 도보 ${state.settings.walkMinutes}분`}
             >
               <View style={shared.stack}>
                 <SectionTitle title="출발 계획 기본값" />
-                <Text style={shared.muted}>
-                  새 이동 계획에 적용해요. 기존 계획은 바뀌지 않아요.
-                </Text>
+                <Text style={shared.muted}>새 이동 계획의 출발 시간을 계산할 때 적용해요.</Text>
                 <Field
                   label="여유 시간 (분)"
                   value={buffer}
@@ -233,18 +245,6 @@ export default function SettingsScreen() {
                   variant="secondary"
                   onPress={() => router.push('/notifications')}
                 />
-                <SectionTitle title="주행 기록과 위치" />
-                <Text style={shared.muted}>
-                  직접 주행을 시작할 때 위치 권한을 요청해요. 종료 후 저장해야 누적 주행거리에
-                  반영해요.
-                </Text>
-                <Notice
-                  title="백그라운드 측정은 지원하지 않아요"
-                  body="다른 앱으로 이동하거나 화면을 잠그면 측정이 일시 정지돼요. 돌아온 뒤 직접 재개해 주세요."
-                />
-                <Text style={shared.muted}>
-                  속도에 따른 자동 감지나 자동 기록은 사용하지 않아요.
-                </Text>
                 {recorder.activeTrip && (
                   <Button
                     title="진행 중인 기록 확인"
@@ -254,14 +254,12 @@ export default function SettingsScreen() {
                 )}
               </View>
             </SettingsDisclosure>
-            <SettingsDisclosure title="기기 데이터 관리" description="파일 백업, 복원, 초기화">
+            <SettingsDisclosure title="데이터 관리" description="백업·복원·초기화">
               <Text style={shared.muted}>
                 차량 {state.vehicles.length}대 · 이동 계획 {state.plans.length}개 · 주행 기록{' '}
                 {state.trips.length}개
               </Text>
-              <Text style={shared.muted}>
-                이 기기의 기록이에요. 계정별 서버 백업은 직접 저장한 경우에만 갱신돼요.
-              </Text>
+              {session && <ServerBackup onRestored={onRestored} />}
               <BackupSettings onRestored={onRestored} />
               {confirmReset ? (
                 <View style={shared.stack}>
@@ -299,20 +297,6 @@ export default function SettingsScreen() {
                 />
               )}
             </SettingsDisclosure>
-            {session && (
-              <SettingsDisclosure title="참고 자료" description="분석 상세와 프로젝트 문서">
-                <Button
-                  title="가격 분석 상세"
-                  variant="secondary"
-                  onPress={() => router.push('/analysis')}
-                />
-                <Button
-                  title="프로젝트 자료"
-                  variant="secondary"
-                  onPress={() => router.push('/documents')}
-                />
-              </SettingsDisclosure>
-            )}
           </View>
         )}
       </View>

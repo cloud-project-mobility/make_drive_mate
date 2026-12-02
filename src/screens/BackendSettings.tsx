@@ -16,8 +16,8 @@ import { cancelAllDepartures } from '../services/notifications';
 import { replaceAfterPreparation } from '../services/stateReplacement';
 import { useMounted } from '../services/useMounted';
 import { useTripRecorder } from '../services/useTripRecorder';
-import BackendIntegrations from './BackendIntegrations';
 import { SettingsDisclosure } from '../components/SettingsDisclosure';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 function AccountPasswordChange({ onChanged }: { onChanged: () => Promise<void> }) {
   const { client, isCurrentClient } = useBackend();
@@ -113,7 +113,7 @@ function AccountPasswordChange({ onChanged }: { onChanged: () => Promise<void> }
   );
 }
 
-function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void }) {
+export function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void }) {
   const { client, isCurrentClient } = useBackend();
   const { state, dispatch } = useApp();
   const recorder = useTripRecorder();
@@ -188,8 +188,7 @@ function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void
   return (
     <View style={shared.stack}>
       <Text style={shared.muted}>
-        자동 동기화는 하지 않아요. 계정을 바꿔도 기기 기록은 유지되므로 업로드 전에 내용을 확인해
-        주세요. 현재 기기의 차량·일정·주행·점검 기록을 이 서버에 함께 보관합니다.
+        차량과 이동 기록을 계정에 백업하거나 복원해요. 자동 저장은 하지 않아요.
       </Text>
       {error ? <Notice title={error} tone="error" /> : null}
       {message ? <Notice title={message} /> : null}
@@ -271,14 +270,12 @@ function ServerBackup({ onRestored }: { onRestored: (settings: Settings) => void
 }
 
 export default function BackendSettings({
-  onRestored,
   initialMode = 'login',
   onAuthenticated,
   onSignedOut,
 }: {
-  onRestored: (settings: Settings) => void;
   initialMode?: 'register' | 'login';
-  onAuthenticated?: (mode: 'register' | 'login') => void;
+  onAuthenticated?: (mode: 'register' | 'login' | 'google') => void;
   onSignedOut?: () => void;
 }) {
   const backend = useBackend();
@@ -383,12 +380,20 @@ export default function BackendSettings({
         {mobileForm ? (
           <>
             <View style={a.brand}>
-              <View style={a.brandMark}><Icon name="navigation" size={19} color="#FFFFFF" /></View>
+              <View style={a.brandMark}>
+                <Icon name="navigation" size={19} color="#FFFFFF" />
+              </View>
               <Text style={a.brandText}>DriveMate</Text>
             </View>
             <View style={a.intro}>
-              <Text accessibilityRole="header" style={a.heading}>{authMode === 'register' ? '계정 만들기' : '내 계정 로그인'}</Text>
-              <Text style={shared.muted}>{authMode === 'register' ? '사용할 이메일과 비밀번호를 입력해 주세요.' : 'DriveMate에 가입한 이메일로 로그인해요.'}</Text>
+              <Text accessibilityRole="header" style={a.heading}>
+                {authMode === 'register' ? '계정 만들기' : '내 계정 로그인'}
+              </Text>
+              <Text style={shared.muted}>
+                {authMode === 'register'
+                  ? '사용할 이메일과 비밀번호를 입력해 주세요.'
+                  : 'DriveMate에 가입한 이메일로 로그인해요.'}
+              </Text>
             </View>
             <View style={a.tabs} accessibilityRole="tablist">
               {(['login', 'register'] as const).map((mode) => (
@@ -414,17 +419,30 @@ export default function BackendSettings({
             </View>
           </>
         ) : (
-          <SectionTitle title={backend.session ? '계정 정보' : authMode === 'register' ? '회원가입' : '로그인'} />
+          <SectionTitle
+            title={backend.session ? '계정 정보' : authMode === 'register' ? '회원가입' : '로그인'}
+          />
         )}
         {error ? <Notice title={error} tone="error" /> : null}
         {message ? <Notice title={message} /> : null}
         {backend.sessionNotice ? <Notice title={backend.sessionNotice} tone="warning" /> : null}
         {backend.session ? (
           <>
-            <Text style={shared.heading}>{backend.session.user.email}</Text>
-            <Text style={shared.muted}>
-              로그인되어 있어요. 앱을 다시 열면 다시 로그인해 주세요.
-            </Text>
+            {backend.session.user.name ? (
+              <Text style={shared.heading}>{backend.session.user.name}</Text>
+            ) : null}
+            <Text style={shared.muted}>{backend.session.user.email}</Text>
+            {backend.session.user.auth_provider === 'google' ? (
+              <>
+                <Chip label="Google 계정으로 로그인됨" />
+              </>
+            ) : (
+              <GoogleSignIn
+                link
+                disabled={busy}
+                onAuthenticated={() => onAuthenticated?.('google')}
+              />
+            )}
             <Button
               title={serviceWebsite ? '로그아웃' : '로컬 서버 로그아웃'}
               onPress={logout}
@@ -434,11 +452,24 @@ export default function BackendSettings({
           </>
         ) : (
           <>
-            {!mobileForm && <Text style={shared.muted}>
-              DriveMate 이메일·비밀번호를 사용해요. Google·AWS·현대 계정 로그인과는 별개예요.
-            </Text>}
+            <GoogleSignIn
+              disabled={busy || url !== backend.url}
+              onAuthenticated={() => onAuthenticated?.('google')}
+            />
+            {!mobileForm && (
+              <Text style={shared.muted}>
+                기존 DriveMate 계정은 아래 이메일·비밀번호로 로그인한 뒤 Google 계정을 연결할 수
+                있어요.
+              </Text>
+            )}
             <Field
-              label={serviceWebsite ? (mobileForm ? '이메일' : 'DriveMate 계정 이메일') : '테스트 계정 이메일'}
+              label={
+                serviceWebsite
+                  ? mobileForm
+                    ? '이메일'
+                    : 'DriveMate 계정 이메일'
+                  : '테스트 계정 이메일'
+              }
               placeholder={mobileForm ? 'name@example.com' : undefined}
               autoCapitalize="none"
               autoCorrect={false}
@@ -452,7 +483,13 @@ export default function BackendSettings({
               editable={!busy}
             />
             <Field
-              label={serviceWebsite ? (mobileForm ? '비밀번호' : 'DriveMate 계정 비밀번호') : '테스트 계정 비밀번호'}
+              label={
+                serviceWebsite
+                  ? mobileForm
+                    ? '비밀번호'
+                    : 'DriveMate 계정 비밀번호'
+                  : '테스트 계정 비밀번호'
+              }
               inputRef={passwordInput}
               returnKeyType={mobileForm ? 'go' : undefined}
               onSubmitEditing={mobileForm ? authenticate : undefined}
@@ -478,25 +515,39 @@ export default function BackendSettings({
               loading={busy}
               disabled={busy}
             />
-            {!mobileForm && <Button
-              title={authMode === 'register' ? '로그인으로 전환' : '회원가입으로 전환'}
-              variant="ghost"
-              disabled={busy}
-              onPress={() => {
-                setAuthMode(authMode === 'register' ? 'login' : 'register');
-                setError('');
-                setMessage('');
-              }}
-            />}
-            {!mobileForm && <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>}
+            {!mobileForm && (
+              <Button
+                title={authMode === 'register' ? '로그인으로 전환' : '회원가입으로 전환'}
+                variant="ghost"
+                disabled={busy}
+                onPress={() => {
+                  setAuthMode(authMode === 'register' ? 'login' : 'register');
+                  setError('');
+                  setMessage('');
+                }}
+              />
+            )}
+            {!mobileForm && (
+              <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>
+            )}
           </>
         )}
-        {backend.editableServer && <Button
-          title={mobileForm ? (showServerSettings ? '연결 설정 닫기' : '연결 설정') : (showServerSettings ? '서버 설정 접기' : '서버 설정 펼치기')}
-          onPress={() => setShowServerSettings(!showServerSettings)}
-          disabled={busy}
-          variant="ghost"
-        />}
+        {backend.editableServer && (
+          <Button
+            title={
+              mobileForm
+                ? showServerSettings
+                  ? '연결 설정 닫기'
+                  : '연결 설정'
+                : showServerSettings
+                  ? '서버 설정 접기'
+                  : '서버 설정 펼치기'
+            }
+            onPress={() => setShowServerSettings(!showServerSettings)}
+            disabled={busy}
+            variant="ghost"
+          />
+        )}
         {backend.editableServer && showServerSettings && (
           <View style={shared.stack}>
             <Text style={shared.muted}>
@@ -537,11 +588,9 @@ export default function BackendSettings({
           </View>
         )}
       </Card>
-      {backend.session && (
+      {backend.session && backend.session.user.auth_provider !== 'google' && (
         <View key={backend.url + ':' + backend.session.user.id} style={shared.stack}>
-          <SettingsDisclosure title="계정 보안" description="계정 ID 확인 · 비밀번호 변경">
-            <Text style={shared.muted}>DriveMate 계정 ID</Text>
-            <Text selectable style={shared.text}>{backend.session.user.id}</Text>
+          <SettingsDisclosure title="계정 보안" description="비밀번호 변경">
             <AccountPasswordChange
               onChanged={async () => {
                 setPassword('');
@@ -557,15 +606,6 @@ export default function BackendSettings({
               }}
             />
           </SettingsDisclosure>
-          <SettingsDisclosure title="외부 서비스 연결" description="지도·일정·차량 연동 상태">
-            <BackendIntegrations />
-          </SettingsDisclosure>
-          <SettingsDisclosure
-            title="계정별 서버 백업"
-            description="기기 기록을 직접 저장하거나 복원"
-          >
-            <ServerBackup onRestored={onRestored} />
-          </SettingsDisclosure>
         </View>
       )}
     </View>
@@ -574,7 +614,14 @@ export default function BackendSettings({
 
 const a = StyleSheet.create({
   brand: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  brandMark: { width: 30, height: 30, borderRadius: 9, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  brandMark: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: C.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   brandText: { color: C.ink, fontSize: 19, fontWeight: '800' },
   intro: { gap: 4 },
   heading: { color: C.ink, fontSize: 27, fontWeight: '800', lineHeight: 36 },

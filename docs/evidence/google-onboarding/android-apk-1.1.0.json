@@ -1,0 +1,30 @@
+{
+  "source_revision": "db7c92b823901ef1ee896227578c25ee671455e3",
+  "api_origin": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "sha256": "fc67a0c46ba7cc420038bc5fd93e6f4e4f2ee97eb86ae378e82ef2b40c9a9083",
+  "apk_bytes": 84597884,
+  "oauth_app_return_scheme": "drivemate",
+  "oauth_return_route_in_bundle": true,
+  "download_checksum_verified": true,
+  "version_name": "1.1.0",
+  "version_code": 7,
+  "background_location_permissions_present": true,
+  "location_foreground_service_present": true,
+  "background_task_in_bundle": true,
+  "server_secret_values_in_bundle": [],
+  "device_installation_tested": false,
+  "workflow_run_id": 46851237638,
+  "workflow_url": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46851237638",
+  "artifact_id": 15591035537,
+  "artifact_url": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46851237638/artifacts/15591035537",
+  "artifact_expires_at": "2026-12-09T09:45:59Z",
+  "workflow_conclusion": "success",
+  "signature_verified_by_workflow": true,
+  "signing": "generated_debug_internal_only",
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "emulator_verification": "assigned separately; no result claimed in this artifact audit",
+  "physical_device_tested": false
+}

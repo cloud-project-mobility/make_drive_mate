@@ -21,6 +21,15 @@ public class HyundaiSampleProvider {
         this.http = http;
     }
 
+    public boolean configured() {
+        String token = environment.getProperty("HYUNDAI_SAMPLE_TOKEN", "");
+        String carId = environment.getProperty("HYUNDAI_SAMPLE_CAR_ID", "");
+        return !"disconnected".equals(settings.providerMode())
+                && "true".equals(environment.getProperty("DRIVEMATE_HYUNDAI_SAMPLE_ENABLED", "false"))
+                && !token.isEmpty() && token.length() <= 16384 && token.matches("[A-Za-z0-9._~+/-]+=*")
+                && carId.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    }
+
     public Map<String, Object> fetch(String powertrain) {
         if (!Set.of("ICE", "HYB", "EV").contains(powertrain)) throw new IllegalArgumentException("Invalid app vehicle category");
         enabled(settings.providerMode());

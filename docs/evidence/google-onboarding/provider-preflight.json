@@ -1,0 +1,33 @@
+{
+  "checked_date": "2026-12-02",
+  "public_origin": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "google": {
+    "existing_client_credentials_reused": true,
+    "callback": "/api/v1/integrations/google/callback",
+    "configured_callback_reaches_sign_in": true,
+    "unregistered_control_callback_returns_redirect_uri_mismatch": true,
+    "real_user_consent_tested": false,
+    "personal_calendar_read": false
+  },
+  "kakao": {
+    "existing_keys_reused": true,
+    "corrected_exact_environment_variable_prefix_in_secret_values": true,
+    "javascript_sdk_with_new_origin_http_status": 200,
+    "public_place_search_http_status": 200,
+    "public_station_to_city_hall_route_http_status": 200,
+    "route_result_code": 0,
+    "distance_m": 1947,
+    "duration_s_at_check_time": 531,
+    "personal_coordinates_sent": false,
+    "browser_render_verified_by_this_check": false
+  },
+  "openai": {
+    "model": "gpt-6-astra",
+    "authenticated_model_lookup_succeeded": true,
+    "synthetic_responses_api_call_completed": true,
+    "input_tokens": 69,
+    "output_tokens": 17,
+    "personal_vehicle_records_sent": false
+  },
+  "scope": "Direct provider preflight. This does not replace deployed API, real Google consent, Calendar import or native device verification. No secret values or provider authorization responses are stored."
+}

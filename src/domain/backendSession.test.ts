@@ -9,6 +9,11 @@ import {
   normalizeBackendUrl,
   type BackendSession,
 } from '../services/backend';
+import * as googleLogin from '../services/googleLogin';
+import * as hyundaiMock from '../services/hyundaiMock';
+import { createInitialState } from './state';
+import { applyStateTransaction } from './stateTransaction';
+import type { AppAction, AppState } from './types';
 
 type Scope = ReturnType<typeof import('../state/BackendProvider').useBackend>;
 type RequestHandler = (url: string, options?: RequestInit) => Promise<Response>;
@@ -37,6 +42,7 @@ function providerHarness(
   handle: RequestHandler,
   write: () => Promise<void> = async () => undefined,
   surface: { platform: string; origin?: string; development?: boolean } = { platform: 'ios' },
+  initialAppState: AppState = createInitialState(),
 ) {
   interface Slot {
     value?: unknown;
@@ -48,6 +54,7 @@ function providerHarness(
   const timers: { run: () => void; delay: number }[] = [];
   let cursor = 0;
   let scope!: Scope;
+  let appState = initialAppState;
   const changed = (before: readonly unknown[] | undefined, after: readonly unknown[]) =>
     !before ||
     before.length !== after.length ||
@@ -120,15 +127,44 @@ function providerHarness(
   const requireModule = (name: string) => {
     if (name === 'react') return { __esModule: true, default: hooks, ...hooks };
     if (name === './AppProvider')
-      return { useApp: () => ({ selectAccountGarage: async () => undefined }) };
-    if (name === 'react-native') return { Platform: { OS: surface.platform } };
+      return {
+        useApp: () => ({
+          selectAccountGarage: async () => undefined,
+          getCurrentState: () => appState,
+          dispatch: (action: AppAction) => {
+            try {
+              appState = applyStateTransaction(appState, action).state;
+              return { ok: true };
+            } catch (error) {
+              return { ok: false, error: error instanceof Error ? error.message : 'invalid' };
+            }
+          },
+        }),
+      };
+    if (name === 'react-native')
+      return {
+        Platform: { OS: surface.platform },
+        AppState: { currentState: 'active' },
+        Linking: { addEventListener: () => ({ remove: () => undefined }) },
+      };
     if (name === '@react-native-async-storage/async-storage')
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };
     if (name === '../services/backend')
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
+    if (name === '../services/googleLogin') return googleLogin;
+    if (name === '../services/hyundaiMock') return hyundaiMock;
     throw new Error(`Unexpected provider dependency: ${name}`);
   };
-  new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'window', '__DEV__', output)(
+  new Function(
+    'require',
+    'module',
+    'exports',
+    'setTimeout',
+    'clearTimeout',
+    'window',
+    '__DEV__',
+    output,
+  )(
     requireModule,
     module,
     module.exports,
@@ -146,7 +182,7 @@ function providerHarness(
     while (effects.length) effects.shift()!();
     return scope;
   }
-  return { render, timers };
+  return { render, timers, appState: () => appState };
 }
 
 test('HTTPS web uses its own API origin while local web and native retain the development default', () => {
@@ -160,8 +196,131 @@ test('HTTPS web uses its own API origin while local web and native retain the de
   }
 });
 
+function googleStartFixture() {
+  return {
+    authorization_url:
+      'https://accounts.google.com/o/oauth2/v2/auth?' +
+      new URLSearchParams({
+        response_type: 'code',
+        code_challenge_method: 'S256',
+        state: 's'.repeat(43),
+        nonce: 'n'.repeat(43),
+      }),
+    login_ticket: 't'.repeat(43),
+    expires_in: 600,
+  };
+}
+function googleCompleteFixture() {
+  return {
+    status: 'complete',
+    session: {
+      ...session('google-account'),
+      access_token: 'g'.repeat(43),
+      user: {
+        id: 'google-account',
+        email: 'google@example.test',
+        auth_provider: 'google',
+        google_sub: 'verified-subject',
+        name: 'Google 사용자',
+      },
+    },
+    google_calendar: { connected: true },
+  };
+}
+
+test('Google success authenticates without fetching or importing any vehicle', async () => {
+  const calls: string[] = [];
+  const harness = providerHarness(
+    async (url) => {
+      calls.push(url);
+      if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
+      if (url.endsWith('/auth/google/complete')) return json(googleCompleteFixture());
+      throw new Error('Unexpected test request');
+    },
+    undefined,
+    { platform: 'web', origin: 'https://app.example.test' },
+  );
+  const result = await harness.render().authenticateGoogle(() => undefined);
+  assert.deepEqual(result, { calendarConnected: true, mockVehicleImported: false });
+  assert.equal(harness.appState().onboarded, true);
+  assert.deepEqual(harness.appState().vehicles, []);
+  assert.deepEqual(
+    calls.map((url) => new URL(url).pathname),
+    ['/api/v1/auth/google/start', '/api/v1/auth/google/complete'],
+  );
+  assert.equal(harness.render().session?.user.auth_provider, 'google');
+});
+
+test('Google authentication preserves an existing account vehicle and its edited name', async () => {
+  const onboarded = applyStateTransaction(createInitialState(), {
+    type: 'COMPLETE_ONBOARDING',
+    demo: false,
+  }).state;
+  const garage = applyStateTransaction(onboarded, {
+    type: 'ADD_VEHICLE',
+    vehicle: {
+      id: 'existing-vehicle',
+      name: '내가 정한 이름',
+      model: '현대 아반떼 · 2016',
+      powertrain: 'ICE',
+      odometerKm: 100123,
+      createdAt: '2026-12-02T00:00:00Z',
+    },
+  }).state;
+  const harness = providerHarness(
+    async (url) => {
+      if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
+      if (url.endsWith('/auth/google/complete')) return json(googleCompleteFixture());
+      throw new Error('Google authentication must not access vehicle endpoints');
+    },
+    undefined,
+    { platform: 'web', origin: 'https://app.example.test' },
+    garage,
+  );
+  await harness.render().authenticateGoogle(() => undefined);
+  assert.deepEqual(harness.appState(), garage);
+});
+
+test('a cancelled Google completion revokes its late session without changing the garage', async () => {
+  const complete = deferred<Response>(),
+    started = deferred<void>();
+  const revoked: string[] = [];
+  const harness = providerHarness(
+    async (url, options) => {
+      if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
+      if (url.endsWith('/auth/google/complete')) {
+        started.resolve();
+        return complete.promise;
+      }
+      if (url.endsWith('/auth/logout')) {
+        revoked.push(new Headers(options?.headers).get('Authorization') ?? '');
+        return json({ ok: true });
+      }
+      throw new Error('Cancelled login must not import vehicles');
+    },
+    undefined,
+    { platform: 'web', origin: 'https://app.example.test' },
+  );
+  const controller = new AbortController();
+  const pending = harness.render().authenticateGoogle(() => undefined, controller.signal);
+  await started.promise;
+  controller.abort();
+  complete.resolve(json(googleCompleteFixture()));
+  await assert.rejects(
+    pending,
+    (error: unknown) => error instanceof BackendError && error.code === 'google_login_cancelled',
+  );
+  assert.deepEqual(revoked, ['Bearer ' + 'g'.repeat(43)]);
+  assert.equal(harness.render().session, null);
+  assert.equal(harness.appState().onboarded, false);
+  assert.equal(harness.appState().vehicles.length, 0);
+});
+
 test('Android release uses its deployed HTTPS service and prevents local server changes', async () => {
-  const harness = providerHarness(async () => json({}), undefined, { platform: 'android', development: false });
+  const harness = providerHarness(async () => json({}), undefined, {
+    platform: 'android',
+    development: false,
+  });
   const scope = harness.render();
   assert.equal(scope.url, 'https://d2a3l7qimjk3ir.cloudfront.net');
   assert.equal(scope.editableServer, false);

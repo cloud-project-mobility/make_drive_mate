@@ -81,7 +81,7 @@ test('an imported calendar instant in the second DST hour survives saving and re
   });
   await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
   await page.getByRole('button', { name: '일정으로 계획', exact: true }).click();
-  await page.getByRole('button', { name: '서버 캘린더 일정 불러오기', exact: true }).click();
+  await page.getByRole('button', { name: '캘린더 일정 새로고침', exact: true }).click();
   await page.getByRole('button', { name: '[예시] 시차 일정 일정 선택', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '도착 시간 · 24시간', exact: true })).toHaveValue(
     '01:30',
@@ -159,7 +159,7 @@ test('same-name selected places retain coordinates, route provenance, backup com
   expect(decodeURIComponent(opened.pathname)).toBe(
     '/link/by/car/동명 장소,37.5547,126.9726/동명 장소,37.5666,126.9784',
   );
-  await page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }).click();
+  await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   await page.getByRole('button', { name: '진행 중인 주행 확인', exact: true }).click();
@@ -181,7 +181,7 @@ test('same-name selected places retain coordinates, route provenance, backup com
   const savedRouteUrl = `/route?id=${encodeURIComponent(saved.id)}`;
   await page.getByRole('button', { name: '뒤로', exact: true }).click();
   await page.getByRole('button', { name: '계정 및 설정', exact: true }).click();
-  await page.getByRole('button', { name: /^계정별 서버 백업(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^데이터 관리(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await page.getByRole('button', { name: '현재 기기 데이터를 서버에 저장', exact: true }).click();
   await page.getByRole('button', { name: '서버에 저장 확정', exact: true }).click();

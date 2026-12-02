@@ -68,31 +68,43 @@ export default function HomeScreen() {
           <View style={native && s.nativeVehicle}>
             <VehiclePicker featured={native} />
           </View>
-          {native && (
-            <View style={s.shortcuts}>
-              {(
-                [
-                  { label: '이동 계획', icon: 'navigation', path: '/plan' },
-                  { label: '유지비 비교', icon: 'bar-chart-2', path: '/analysis' },
-                  { label: '차량 관리', icon: 'truck', path: '/garage' },
-                ] as const
-              ).map((item) => (
-                <Pressable
-                  key={item.path}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.label}
-                  onPress={() => router.push(item.path)}
-                  style={s.shortcut}
-                  android_ripple={{ color: '#2452E514' }}
-                >
-                  <View style={s.shortcutIcon}>
-                    <Icon name={item.icon} size={20} color={C.primary} />
-                  </View>
-                  <Text style={s.shortcutLabel}>{item.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
+          <View style={s.shortcuts}>
+            {(
+              [
+                {
+                  label: '일정',
+                  icon: 'calendar',
+                  route: { pathname: '/(tabs)/trips', params: { view: 'plans' } },
+                },
+                {
+                  label: '길안내',
+                  icon: 'navigation',
+                  route: nextPlan
+                    ? { pathname: '/route', params: { id: nextPlan.id } }
+                    : { pathname: '/plan' },
+                },
+                {
+                  label: '주행 기록',
+                  icon: 'clock',
+                  route: { pathname: '/(tabs)/trips', params: { view: 'history' } },
+                },
+              ] as const
+            ).map((item) => (
+              <Pressable
+                key={item.label}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                onPress={() => router.push(item.route)}
+                style={s.shortcut}
+                android_ripple={{ color: '#2452E514' }}
+              >
+                <View style={s.shortcutIcon}>
+                  <Icon name={item.icon} size={20} color={C.primary} />
+                </View>
+                <Text style={s.shortcutLabel}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
           <View style={[s.valuation, native && s.nativeValuation]} testID="home-auction-summary">
             <View style={s.priceCopy}>
               <View style={s.titleRow}>
@@ -250,7 +262,14 @@ const s = StyleSheet.create({
     backgroundColor: '#182F68',
   },
   shortcuts: { flexDirection: 'row', gap: 8 },
-  shortcutIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
+  shortcutIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: C.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   shortcut: {
     flex: 1,
     minHeight: 78,

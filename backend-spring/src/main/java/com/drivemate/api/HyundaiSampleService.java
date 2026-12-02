@@ -39,37 +39,55 @@ public class HyundaiSampleService {
         this.provider = provider;
     }
 
-    public Map<String, Object> refresh(String userId, String powertrain) {
+    public JsonNode preview(String powertrain) {
         if (powertrain == null || !Set.of("ICE", "HYB", "EV").contains(powertrain)) throw ApiException.invalid();
-        // Network calls and response validation must finish before holding the account lock.
         JsonNode sample = json.valueToTree(provider.fetch(powertrain));
         validate(sample);
         if (!powertrain.equals(sample.get("powertrain").textValue())) throw malformed();
+        return sample;
+    }
+
+    public Map<String, Object> refresh(String userId, String powertrain) { return refresh(userId, powertrain, null); }
+
+    public Map<String, Object> refresh(String userId, String powertrain, JsonNode details) {
+        // Each explicit save refetches trusted provider data; client odometer/owner values are never accepted.
+        JsonNode sample = preview(powertrain);
         return transactions.execute(transaction -> {
             vehicles.lockOwner(userId);
             StoredSample previous = findStored(userId);
             String savedAt = Instant.now().toString();
-            String model = sample.get("model").textValue();
-            double kilometres = sample.get("odometer_km").doubleValue();
             if (previous == null) {
                 String id = UUID.randomUUID().toString();
                 ObjectNode registration = json.createObjectNode().put("id", id).put("name", "현대 샘플 차량")
-                        .put("model", model).put("powertrain", powertrain).put("odometerKm", kilometres).put("createdAt", savedAt);
-                vehicles.insertSampleWhileLocked(userId, id, registration);
+                        .put("model", sample.get("model").textValue()).put("powertrain", powertrain)
+                        .put("odometerKm", sample.get("odometer_km").doubleValue()).put("createdAt", savedAt);
+                applyDetails(registration, details);
+                // Same validator and transaction as manual registration; sample identity stays source-scoped.
+                vehicles.save(userId, id, registration);
                 jdbc.update("INSERT INTO vehicle_sample_status (user_id,vehicle_id,source,body,saved_at) VALUES (?,?,?,?,?)",
                         userId, id, SOURCE, sample.toString(), savedAt);
             } else {
-                if (!shouldReplace(previous.status(), sample)) return previous.response();
+                boolean replace = shouldReplace(previous.status(), sample);
+                if (!replace && details == null) return previous.response();
                 String id = (String) previous.vehicle().get("id");
-                // Keep user-edited names and registration dates. A catalog link only applies to the same model and powertrain.
-                jdbc.update("UPDATE registered_vehicles SET catalog_id=CASE WHEN model=? AND powertrain=? THEN catalog_id ELSE NULL END,"
-                                + "model=?,powertrain=?,odometer_km=?,updated_at=? WHERE user_id=? AND vehicle_id=?",
-                        model, powertrain, model, powertrain, kilometres, savedAt, userId, id);
-                jdbc.update("UPDATE vehicle_sample_status SET body=?,saved_at=? WHERE user_id=? AND vehicle_id=? AND source=?",
+                ObjectNode registration = json.valueToTree(previous.vehicle());
+                if (replace) {
+                    if (!powertrain.equals(registration.path("powertrain").asText())) registration.remove("catalogId");
+                    registration.put("powertrain", powertrain);
+                    // Provider observations are absolute readings, and cannot erase recorded trip distance.
+                    registration.put("odometerKm", Math.max(registration.path("odometerKm").asDouble(), sample.get("odometer_km").doubleValue()));
+                }
+                applyDetails(registration, details);
+                vehicles.save(userId, id, registration);
+                if (replace) jdbc.update("UPDATE vehicle_sample_status SET body=?,saved_at=? WHERE user_id=? AND vehicle_id=? AND source=?",
                         sample.toString(), savedAt, userId, id, SOURCE);
             }
             return get(userId);
         });
+    }
+
+    private static void applyDetails(ObjectNode registration, JsonNode details) {
+        if (details != null) details.fields().forEachRemaining(field -> registration.set(field.getKey(), field.getValue()));
     }
 
     private static boolean shouldReplace(JsonNode previous, JsonNode next) {
@@ -97,6 +115,30 @@ public class HyundaiSampleService {
         Map<String, Object> response() { return Map.of("vehicle", vehicle, "status", status); }
     }
 
+    public Map<String, Object> integrationStatus(String userId) {
+        StoredSample stored = findStored(userId);
+        boolean configured = provider.configured();
+        return Map.of("mode", "sample", "configured", configured, "connected", stored != null,
+                "live_verified", false, "sample_verified", stored != null && stored.status().path("transport_verified").asBoolean(),
+                "auth_type", "google", "requires_user_consent", false,
+                "reason", configured ? "official_sample_available" : "hyundai_sample_not_configured");
+    }
+
+    public Map<String, Object> vehicleStatus(String userId) {
+        StoredSample stored = findStored(userId);
+        if (stored == null) throw new ApiException("hyundai_sample_not_found", "현대 계정 연동 버튼에서 개발자 Sample 데이터를 불러와 주세요.", 404);
+        Map<String, Object> result = json.convertValue(stored.status(), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+        result.put("source", "mock"); // Provider source taxonomy: official samples are test data, not an owner's live vehicle.
+        result.put("data_source", SOURCE);
+        result.put("live_verified", false);
+        result.put("vehicle_id", stored.status().path("provider_vehicle_id").asText());
+        result.put("range_km", null);
+        result.put("battery_percent", null);
+        result.put("warnings", Map.of());
+        result.put("freshness", "unknown");
+        return result;
+    }
+
     public Map<String, Object> get(String userId) {
         StoredSample stored = findStored(userId);
         if (stored == null) throw new ApiException("hyundai_sample_not_found", "계정에 저장된 현대 샘플 차량이 없어요.", 404);
@@ -117,6 +159,10 @@ public class HyundaiSampleService {
                     vehicle.put("createdAt", row.getString("created_at"));
                     String catalogId = row.getString("catalog_id");
                     if (catalogId != null) vehicle.put("catalogId", catalogId);
+                    for (var detail : Map.of("manufacturer", "manufacturer", "modelName", "model_name", "modelYear", "model_year", "fuel", "fuel").entrySet()) {
+                        Object value = row.getObject(detail.getValue());
+                        if (value != null) vehicle.put(detail.getKey(), value);
+                    }
                     try {
                         JsonNode sample = json.readTree(row.getString("body"));
                         validate(sample);

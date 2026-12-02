@@ -12,6 +12,8 @@ public class WebConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/api/v1/auth/google/**").allowedOrigins(settings.corsOrigins().toArray(String[]::new))
+                .allowedMethods("GET", "POST", "OPTIONS").allowedHeaders("Authorization", "Content-Type").allowCredentials(true);
         registry.addMapping("/api/**").allowedOrigins(settings.corsOrigins().toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("Authorization", "Content-Type").allowCredentials(false);

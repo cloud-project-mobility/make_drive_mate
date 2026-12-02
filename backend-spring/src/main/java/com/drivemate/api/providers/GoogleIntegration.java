@@ -57,6 +57,7 @@ public class GoogleIntegration implements AccountDisconnect {
     }
     @PostConstruct public void schema() {
         jdbc.execute("CREATE TABLE IF NOT EXISTS provider_tokens (user_id VARCHAR(100) PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, encrypted TEXT NOT NULL, revision BIGINT NOT NULL)");
+        jdbc.execute("ALTER TABLE provider_tokens ADD COLUMN IF NOT EXISTS google_subject VARCHAR(255)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS oauth_states (state_hash VARCHAR(64) PRIMARY KEY, user_id VARCHAR(100) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, verifier TEXT NOT NULL, expires_at BIGINT NOT NULL)");
     }
     public boolean configured() { return settings.mode().equals("live") && encryptionKey != null && oauth.configured(); }
@@ -72,7 +73,7 @@ public class GoogleIntegration implements AccountDisconnect {
         try { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch (GeneralSecurityException error) { throw new IllegalStateException("SHA-256 unavailable"); }
     }
-    private String encrypt(String plaintext, String owner) {
+    String encrypt(String plaintext, String owner) {
         requireConfigured();
         try {
             byte[] nonce = new byte[12]; random.nextBytes(nonce);
@@ -82,7 +83,7 @@ public class GoogleIntegration implements AccountDisconnect {
             return "v1:" + Base64.getUrlEncoder().encodeToString(ByteBuffer.allocate(nonce.length + encrypted.length).put(nonce).put(encrypted).array());
         } catch (GeneralSecurityException error) { throw new IllegalStateException("Token encryption unavailable"); }
     }
-    private String decrypt(String value, String owner) {
+    String decrypt(String value, String owner) {
         requireConfigured();
         try {
             if (!value.startsWith("v1:")) throw new GeneralSecurityException();
@@ -103,6 +104,26 @@ public class GoogleIntegration implements AccountDisconnect {
     private GoogleOAuthClient.Tokens decode(String encrypted, String uid) {
         try { return mapper.readValue(decrypt(encrypted, "tokens:" + uid), GoogleOAuthClient.Tokens.class); }
         catch (java.io.IOException error) { throw new ApiException("provider_reconnect_required", "Google 연결 정보를 읽을 수 없어 다시 연결해야 해요.", 503); }
+    }
+    /** Called in the login transaction after OIDC identity validation. */
+    boolean saveLoginGrant(String uid, String subject, GoogleOAuthClient.LoginTokens login) {
+        boolean sameIdentity = !jdbc.queryForList("SELECT user_id FROM provider_tokens WHERE user_id=? AND google_subject=?", uid, subject).isEmpty();
+        if (!login.calendarGranted()) {
+            // Never expose a different previously linked Google account's calendar after this login.
+            if (!sameIdentity) jdbc.update("DELETE FROM provider_tokens WHERE user_id=?", uid);
+            return sameIdentity;
+        }
+        GoogleOAuthClient.Tokens tokens = login.tokens();
+        if (tokens.refreshToken() == null) {
+            // A missing new refresh token may reuse only this verified account's existing grant.
+            if (!sameIdentity) { jdbc.update("DELETE FROM provider_tokens WHERE user_id=?", uid); return false; }
+            GoogleOAuthClient.Tokens old = loadGrant(uid).tokens();
+            tokens = new GoogleOAuthClient.Tokens(tokens.accessToken(), old.refreshToken(), tokens.expiresAt(), old.refreshExpiresAt());
+        }
+        String encrypted = encode(tokens, uid);
+        if (jdbc.update("UPDATE provider_tokens SET encrypted=?,revision=revision+1,google_subject=? WHERE user_id=?", encrypted, subject, uid) == 0)
+            jdbc.update("INSERT INTO provider_tokens(user_id,encrypted,revision,google_subject) VALUES (?,?,1,?)", uid, encrypted, subject);
+        return true;
     }
     public Map<String, Object> authorize(String uid) {
         requireConfigured(); String state = randomToken(32), verifier = randomToken(64), challenge;
@@ -138,7 +159,7 @@ public class GoogleIntegration implements AccountDisconnect {
             if (jdbc.update("DELETE FROM oauth_states WHERE state_hash = ? AND user_id = ? AND verifier = ''", hash, pending.userId()) != 1) throw changed();
             if (jdbc.queryForList("SELECT id FROM accounts WHERE id = ?", pending.userId()).isEmpty()) throw new ApiException("account_removed", "삭제된 계정에는 연결할 수 없어요.", 409);
             String encrypted = encode(tokens, pending.userId());
-            if (jdbc.update("UPDATE provider_tokens SET encrypted = ?, revision = revision + 1 WHERE user_id = ?", encrypted, pending.userId()) == 0)
+            if (jdbc.update("UPDATE provider_tokens SET encrypted = ?, revision = revision + 1, google_subject = NULL WHERE user_id = ?", encrypted, pending.userId()) == 0)
                 jdbc.update("INSERT INTO provider_tokens(user_id,encrypted,revision) VALUES (?,?,1)", pending.userId(), encrypted);
         });
     }

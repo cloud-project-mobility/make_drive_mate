@@ -1,0 +1,17 @@
+{
+  "origin": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "html_status": 200,
+  "scripts": [
+    {
+      "path": "/_expo/static/js/web/entry-ba24a7a83cb19aabbf9b6deaf8b56473.js",
+      "sha256": "6655cbb4a0b36256c875826c05efe52e4bf29b38ec3286bec28cd601812c4ab0",
+      "bytes": 1695401,
+      "literal_origin_embedded": false,
+      "https_same_origin_selection_present": true,
+      "correct_public_map_key_present": true,
+      "malformed_key_assignment_absent": true,
+      "server_credential_leak_count": 0
+    }
+  ],
+  "browser_render_tested": false
+}

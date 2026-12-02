@@ -14,6 +14,7 @@ import {
 import { useMounted } from '../services/useMounted';
 import { useBackend } from '../state/BackendProvider';
 import { SampleContent } from './HyundaiSampleVehicle';
+import type { HyundaiSamplePreview } from '../services/hyundaiSample';
 
 function failure(cause: unknown) {
   if (cause instanceof BackendError) {
@@ -198,7 +199,7 @@ function OwnerImport({ onImported }: { onImported: (vehicle: Vehicle) => void })
   );
 }
 
-function AccountImport({ onImported }: { onImported?: (vehicle: Vehicle) => void }) {
+function AccountImport({ onImported, onSamplePreview }: RegistrationProps) {
   const { client, isCurrentClient } = useBackend();
   const [mode, setMode] = useState<'sample' | 'owner' | null>(null);
   const [error, setError] = useState('');
@@ -217,9 +218,7 @@ function AccountImport({ onImported }: { onImported?: (vehicle: Vehicle) => void
       active = false;
     };
   }, [attempt, client, isCurrentClient]);
-  if (mode === 'sample') return <SampleContent onImported={onImported} />;
-  // The existing garage shortcut is for retrieving a previously saved sample.
-  if (!onImported) return null;
+  if (mode === 'sample') return <SampleContent onPreview={onSamplePreview} />;
   if (mode === 'owner') return <OwnerImport onImported={onImported} />;
   if (error)
     return (
@@ -238,17 +237,19 @@ function AccountImport({ onImported }: { onImported?: (vehicle: Vehicle) => void
   return <Text style={shared.muted}>계정의 차량 연동 방식을 확인하고 있어요.</Text>;
 }
 
-export default function HyundaiRegistration({
-  onImported,
-}: {
-  onImported?: (vehicle: Vehicle) => void;
-}) {
+interface RegistrationProps {
+  onImported: (vehicle: Vehicle) => void;
+  onSamplePreview: (preview: HyundaiSamplePreview) => void;
+}
+
+export default function HyundaiRegistration({ onImported, onSamplePreview }: RegistrationProps) {
   const { url, session } = useBackend();
   if (!session) return null;
   return (
     <AccountImport
       key={`${url}:${session.user.id}:${session.expires_at}`}
       onImported={onImported}
+      onSamplePreview={onSamplePreview}
     />
   );
 }

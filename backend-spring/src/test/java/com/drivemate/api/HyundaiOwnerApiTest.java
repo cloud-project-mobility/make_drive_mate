@@ -20,7 +20,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:hyundaiowner;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:hyundaiowner;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "DRIVEMATE_HYUNDAI_MOCK_GOOGLE_EMAILS=reserved@example.test,pending@example.test,active@example.test"})
 @AutoConfigureMockMvc
 class HyundaiOwnerApiTest {
     static final String BASE = "/api/v1/integrations/hyundai";
@@ -69,6 +70,50 @@ class HyundaiOwnerApiTest {
         return http.perform(post(BASE + "/confirm").header("Authorization", "Bearer " + login).contentType("application/json")
                 .content(json.writeValueAsBytes(java.util.Map.of("code", code))));
     }
+    @Test void verifiedSampleAccountCannotUseOwnerFlowAndOnlyGoogleCanRequestSample() throws Exception {
+        String password = (String) store.register("reserved@example.test", "owner-test-password").get("access_token");
+        String uid = (String) store.authenticate(password).get("id");
+        store.resolveGoogleIdentity(new GoogleIdentity("mock-reserved-sub", "reserved@example.test", "Mock", null, null, null), uid);
+        String google = (String) store.newGoogleSession(uid).get("access_token");
+        clearInvocations(client);
+        for (String token : List.of(password, google)) {
+            http.perform(get("/api/v1/vehicles/hyundai-registration").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value(token.equals(google) ? "sample" : "owner"));
+            http.perform(post(BASE + "/authorize").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+            confirm(token, "12345678").andExpect(status().isForbidden());
+            http.perform(get(BASE + "/vehicles").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+            http.perform(post(BASE + "/vehicles/hyundai-" + "a".repeat(64) + "/import").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            http.perform(post("/api/v1/vehicles/hyundai-sample").param("powertrain", "ICE").header("Authorization", "Bearer " + token))
+                    .andExpect(status().is(token.equals(google) ? 503 : 403));
+        }
+        verifyNoInteractions(client);
+    }
+
+    @Test void linkingMockIdentityInvalidatesAlreadyStartedOwnerCallback() throws Exception {
+        String password = (String) store.register("pending@example.test", "owner-test-password").get("access_token");
+        String state = start(password);
+        String uid = (String) store.authenticate(password).get("id");
+        store.resolveGoogleIdentity(new GoogleIdentity("mock-pending-sub", "pending@example.test", "Mock", null, null, null), uid);
+        http.perform(get(BASE + "/callback").param("state", state).param("code", "temporary-code"))
+                .andExpect(status().isForbidden());
+        verify(client, never()).exchange(anyString());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM hyundai_owner_sessions WHERE user_id=?", Integer.class, uid)).isZero();
+    }
+
+    @Test void linkingMockIdentityBlocksPreviouslyActiveOwnerGrantWithoutChangingSavedGarage() throws Exception {
+        String password = (String) store.register("active@example.test", "owner-test-password").get("access_token");
+        confirm(password, callback(start(password))).andExpect(status().isOk());
+        String uid = (String) store.authenticate(password).get("id");
+        store.resolveGoogleIdentity(new GoogleIdentity("mock-active-sub", "active@example.test", "Mock", null, null, null), uid);
+        clearInvocations(client);
+        http.perform(get(BASE + "/vehicles").header("Authorization", "Bearer " + password)).andExpect(status().isForbidden());
+        http.perform(post(BASE + "/vehicles/hyundai-" + "a".repeat(64) + "/import").header("Authorization", "Bearer " + password))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(client);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM registered_vehicles WHERE user_id=?", Integer.class, uid)).isZero();
+    }
+
     @Test void ownedCarRequiresBrowserAndAppThenPersistsIdempotently() throws Exception {
         String login = account(), other = account();
         String state = start(login), code = callback(state);

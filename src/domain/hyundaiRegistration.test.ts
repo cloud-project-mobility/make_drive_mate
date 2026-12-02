@@ -20,6 +20,7 @@ test('Hyundai account mode requires an explicit server value', async () => {
   for (const mode of ['sample', 'owner'])
     assert.equal(await hyundaiRegistrationMode(client({ mode })), mode);
   await assert.rejects(hyundaiRegistrationMode(client({ mode: 'mock' })));
+  await assert.rejects(hyundaiRegistrationMode(client({ mode: 'unknown' })));
 });
 
 test('Hyundai consent opens only the official authorization page', async () => {

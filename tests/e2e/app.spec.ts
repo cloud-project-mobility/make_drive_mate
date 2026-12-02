@@ -186,7 +186,7 @@ test('a cross-midnight plan keeps its previous-day departure after saving and re
   await expect(page.getByRole('heading', { name: '자정 이후 미팅', exact: true })).toBeVisible();
   await expect(page.getByText('23:20', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }),
+    page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }),
   ).toBeVisible();
 });
 
@@ -207,14 +207,14 @@ test('a denied location permission explains recovery without claiming a recordin
     setting: 'denied',
     origin: new URL(page.url()).origin,
   });
-  await page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }).click();
+  await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
   await expect(page.getByText('잠시 확인해 주세요', { exact: true })).toBeVisible();
   await expect(
     page.getByText(/브라우저 주소창의 사이트 설정에서 위치 권한을 허용한 뒤/),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '종료하고 저장', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '주행 마치고 저장', exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }),
+    page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }),
   ).toBeEnabled();
   await page.reload();
   await expect(page.getByText('주행 기록 준비', { exact: true })).toBeVisible();
@@ -257,7 +257,7 @@ test('settings validate time limits, persist, and prefill the next plan with hon
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: '내 계정', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^출발·알림 설정(?:\s|$)/ }).click();
   await page.getByRole('textbox', { name: '여유 시간 (분)', exact: true }).fill('181');
   await page.getByRole('button', { name: '기본 시간 저장', exact: true }).click();
   await expect(page.getByText('여유 시간은 180 이하여야 해요.', { exact: true })).toBeVisible();
@@ -269,14 +269,14 @@ test('settings validate time limits, persist, and prefill the next plan with hon
   ).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^출발·알림 설정(?:\s|$)/ }).click();
   await expect(page.getByRole('textbox', { name: '여유 시간 (분)', exact: true })).toHaveValue(
     '30',
   );
   await expect(page.getByRole('textbox', { name: '도보 시간 (분)', exact: true })).toHaveValue(
     '15',
   );
-  await expect(page.getByText('백그라운드 측정은 지원하지 않아요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^참고 자료(?:\s|$)/ })).toHaveCount(0);
   await page.getByRole('button', { name: '서버 설정 펼치기', exact: true }).click();
   await expect(page.getByRole('textbox', { name: /API.?키|API.?Key/i })).toHaveCount(0);
   await page.getByRole('button', { name: '내 출발 알림 관리', exact: true }).click();
@@ -353,7 +353,7 @@ test('controlled browser GPS survives pause and reload, excludes the paused gap,
     }, latitude);
   await start(page);
   await page.goto('/route');
-  await page.getByRole('button', { name: '나의 아반떼 · GPS 기록 시작', exact: true }).click();
+  await page.getByRole('button', { name: '나의 아반떼 · 출발하기', exact: true }).click();
   await expect(page.getByText('GPS 측정 중', { exact: true })).toBeVisible();
   await expect(page.getByText('약 5m', { exact: true })).toBeVisible();
   // Allow realistic elapsed time so the production jump filter accepts a ~111m segment.
@@ -373,7 +373,7 @@ test('controlled browser GPS survives pause and reload, excludes the paused gap,
   await expect(page.getByText(/^0분 [4-9]초$/)).toBeVisible({ timeout: 10_000 });
   await setCoordinates(37.581);
   await expect(page.getByText(/^0\.22\s*km$/)).toBeVisible();
-  await page.getByRole('button', { name: '종료하고 저장', exact: true }).click();
+  await page.getByRole('button', { name: '주행 마치고 저장', exact: true }).click();
   await page.getByRole('button', { name: '주행 종료 · 기록 저장', exact: true }).click();
   await expect(page.getByText('주행 기록을 저장했어요', { exact: true })).toBeVisible();
   await expect(
@@ -395,8 +395,8 @@ test('backup export and reviewed restore preserve data and reject invalid conten
   await start(page);
   await page.goto('/settings');
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
-  await page.getByRole('button', { name: /^기기 데이터 관리(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^출발·알림 설정(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^데이터 관리(?:\s|$)/ }).click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '내 데이터 백업 내보내기', exact: true }).click();
   const download = await downloadPromise;
@@ -438,7 +438,7 @@ test('backup export and reviewed restore preserve data and reject invalid conten
   );
   await page.reload();
   await page.getByRole('button', { name: '기기 설정 보기', exact: true }).click();
-  await page.getByRole('button', { name: /^운전·알림 설정(?:\s|$)/ }).click();
+  await page.getByRole('button', { name: /^출발·알림 설정(?:\s|$)/ }).click();
   await expect(page.getByRole('textbox', { name: '여유 시간 (분)', exact: true })).toHaveValue(
     '10',
   );

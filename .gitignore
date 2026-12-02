@@ -43,6 +43,7 @@ yarn-error.*
 /android
 
 # Test output and private config
+.runtime/
 playwright-report/
 test-results/
 .env

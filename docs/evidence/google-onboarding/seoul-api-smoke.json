@@ -1,0 +1,41 @@
+{
+  "verified_at": "2026-12-02T09:49:39.815273+00:00",
+  "url": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "region_confirmed_by_cloudfront_and_ecs": "ap-northeast-2",
+  "checks": [
+    {
+      "check": "https_health",
+      "ok": true,
+      "provider_mode": "live",
+      "location_relay_enabled": true
+    },
+    {
+      "check": "authentication_required",
+      "ok": true,
+      "http_status": 401
+    },
+    {
+      "check": "catalog_image",
+      "ok": true,
+      "model_year": 2016,
+      "generation": "AD",
+      "image_type": "image/jpeg"
+    },
+    {
+      "check": "google_start_cookie_pkce",
+      "ok": true,
+      "configured": true,
+      "secure_cookie": true,
+      "cookie_forwarded": true,
+      "pkce_s256": true,
+      "consent_opened": false
+    },
+    {
+      "check": "invalid_oauth_callback",
+      "ok": true,
+      "rejected": true,
+      "http_status": 400
+    }
+  ],
+  "requests_scope": "Public health/catalog, unauthorized auth, cancelled synthetic Google start/cookie round-trip and invalid callback only. No account creation, Google consent, Calendar data or GPT requests."
+}

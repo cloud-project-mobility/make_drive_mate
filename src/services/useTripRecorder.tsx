@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState as NativeAppState, Platform } from 'react-native';
 import { addGpsPoint, createGpsAccumulator } from '../domain/gps';
 import { createId } from '../domain/helpers';
@@ -8,32 +8,23 @@ import type { ActionResult, ActiveTrip, Trip } from '../domain/types';
 import { useApp } from '../state/AppProvider';
 import { watchForegroundPosition } from './locationWatcher';
 import { attachCurrentSubscription } from './subscription';
+import {
+  RecorderContext,
+  type RecorderContextValue,
+  type RecorderStatus,
+} from './tripRecorderContext';
+import { NativeTripRecorderProvider } from './useNativeTripRecorder';
 
-type RecorderStatus = 'idle' | 'requesting' | 'recording' | 'paused' | 'error';
-interface RecorderContextValue {
-  status: RecorderStatus;
-  activeTrip: ActiveTrip | null;
-  distanceKm: number;
-  durationSeconds: number;
-  accuracy: number | null;
-  position: { latitude: number; longitude: number } | null;
-  error: string | null;
-  start: (
-    vehicleId: string,
-    locations?: { origin?: string; destination?: string; planId?: string },
-  ) => Promise<ActionResult>;
-  pause: () => void;
-  resume: () => Promise<ActionResult>;
-  finish: () => ActionResult;
-  cancel: () => void;
-  /** Synchronous guard for delayed data replacement, including permission requests. */
-  isBusy: () => boolean;
+export function TripRecorderProvider({ children }: { children: React.ReactNode }) {
+  return Platform.OS === 'web' ? (
+    <ForegroundTripRecorderProvider>{children}</ForegroundTripRecorderProvider>
+  ) : (
+    <NativeTripRecorderProvider>{children}</NativeTripRecorderProvider>
+  );
 }
 
-const RecorderContext = createContext<RecorderContextValue | null>(null);
-
 /** Foreground only. No background permissions, automatic detection, or synthetic coordinates. */
-export function TripRecorderProvider({ children }: { children: React.ReactNode }) {
+function ForegroundTripRecorderProvider({ children }: { children: React.ReactNode }) {
   const { getCurrentState, state, ready, dispatch } = useApp();
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
@@ -377,8 +368,12 @@ export function TripRecorderProvider({ children }: { children: React.ReactNode }
         start,
         pause,
         resume,
-        finish,
-        cancel,
+        finish: async () => finish(),
+        cancel: async () => {
+          cancel();
+        },
+        backgroundActive: false,
+        backgroundNotice: null,
         isBusy,
       }}
     >

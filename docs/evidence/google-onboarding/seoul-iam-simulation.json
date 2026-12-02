@@ -1,0 +1,56 @@
+{
+  "role_arn": "arn:aws:iam::229251310712:role/drivemate-seoul-cicd-20261202-DeployRole-b9p7zdD1tNpm",
+  "region": "ap-northeast-2",
+  "checks": [
+    {
+      "case": "push_target",
+      "expected_allowed": true,
+      "actual_allowed": true,
+      "passed": true
+    },
+    {
+      "case": "register_target",
+      "expected_allowed": true,
+      "actual_allowed": true,
+      "passed": true
+    },
+    {
+      "case": "register_other",
+      "expected_allowed": false,
+      "actual_allowed": false,
+      "passed": true
+    },
+    {
+      "case": "update_target",
+      "expected_allowed": true,
+      "actual_allowed": true,
+      "passed": true
+    },
+    {
+      "case": "pass_task",
+      "expected_allowed": true,
+      "actual_allowed": true,
+      "passed": true
+    },
+    {
+      "case": "pass_admin",
+      "expected_allowed": false,
+      "actual_allowed": false,
+      "passed": true
+    },
+    {
+      "case": "read_secret",
+      "expected_allowed": false,
+      "actual_allowed": false,
+      "passed": true
+    },
+    {
+      "case": "read_model",
+      "expected_allowed": false,
+      "actual_allowed": false,
+      "passed": true
+    }
+  ],
+  "all_passed": true,
+  "actual_oidc_workflow_pending": true
+}

@@ -1,0 +1,24 @@
+{
+  "verification": "Expo SDK57 config introspection; expo install --check",
+  "app_version": "1.1.0",
+  "android_version_code": 7,
+  "task_manager_version": "57.0.24",
+  "ios_background_modes": [
+    "fetch",
+    "location"
+  ],
+  "ios_location_permission_copy_korean": true,
+  "android_location_permissions": [
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_LOCATION"
+  ],
+  "android_blocked_permissions": [
+    "android.permission.SYSTEM_ALERT_WINDOW",
+    "android.permission.READ_EXTERNAL_STORAGE",
+    "android.permission.WRITE_EXTERNAL_STORAGE"
+  ],
+  "final_apk_manifest_verified": false,
+  "device_background_recording_tested": false
+}

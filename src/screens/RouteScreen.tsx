@@ -224,7 +224,7 @@ export default function RouteScreen() {
           body="다른 이동 계획을 시작하려면 진행 중인 기록을 먼저 저장하거나 취소해 주세요. 기록할 차량과 출발·도착지는 처음 시작한 값으로 유지해요."
         />
       )}
-      {(feedback || recorder.error) && (
+      {!!(feedback || recorder.error) && (
         <Card style={shared.stack}>
           <Notice
             title="잠시 확인해 주세요"
@@ -268,7 +268,7 @@ export default function RouteScreen() {
                   {durationLabel(recorder.durationSeconds)}을 저장해요. 이 거리가 누적 주행거리에
                   더해져요.
                 </Text>
-                {finishError && (
+                {!!finishError && (
                   <Notice title="주행 기록을 저장하지 못했어요" body={finishError} tone="error" />
                 )}
                 <Button
@@ -433,7 +433,7 @@ export default function RouteScreen() {
                   variant="secondary"
                 />
               )}
-              {polling.error && <Notice title={polling.error} tone="warning" />}
+              {!!polling.error && <Notice title={polling.error} tone="warning" />}
               {plan.route && now >= Date.parse(latest?.expires_at ?? plan.route.expiresAt) && (
                 <Notice
                   title="저장한 경로의 유효 시간이 지났어요"

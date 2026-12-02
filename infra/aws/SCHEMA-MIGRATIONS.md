@@ -23,3 +23,9 @@ python -m unittest discover -s infra/aws -p test_migrate_launch_specs.py -v
 ```
 
 이 마이그레이션은 공개 스펙 테이블의 추가만 다룬다. 다른 schema 변경은 해당 변경의 데이터 보존과 이전 애플리케이션 호환성을 별도로 검증한 마이그레이션으로 수행한다.
+
+## 웹 푸시 출발 알림
+
+서울 운영 DB에 `infra/aws/migrate_web_push.py`를 위와 같은 단발성 Fargate 태스크로 실행한다. `web_push_identity`에는 알림 발송용 VAPID 키 한 쌍을 보관하고 `web_drive_reminders`에는 기기별 예약을 보관한다. 경로가 있는 계획은 선택 열 `route_plan`을 사용한다. `web_drive_due_idx`는 발송할 예약을 시간순으로 조회하는 인덱스다. 마이그레이션은 예약과 키 값을 조회하지 않는다.
+
+태스크는 한 트랜잭션에서 두 테이블과 인덱스를 추가한 뒤 열·필수 여부·PK·계정 FK·기기별 고유 제약·인덱스를 확인한다. 완료된 DB에 같은 검증을 한 번 더 실행한다. 로그에서 `verified`, `repeat_verified`가 모두 `true`이고 태스크 종료 코드가 0인지 확인한다. 마지막으로 알림 권한을 허용한 테스트 계정에서 웹 푸시 발송과 주행 열기를 확인한다.

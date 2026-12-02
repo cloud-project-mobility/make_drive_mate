@@ -462,6 +462,7 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
     '27',
   );
   expect(setup.calls.routes[0]).toEqual({
+    planning: true,
     origin: { longitude: 126.9706, latitude: 37.5547 },
     destination: { longitude: 126.978, latitude: 37.5665 },
     arrival_at: setup.event.start_at,

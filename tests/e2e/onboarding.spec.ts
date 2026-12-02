@@ -215,6 +215,7 @@ for (const mode of ['sample', 'owner'] as const) {
         await expect(mileage).toHaveValue('12345');
         await expect(mileage).not.toBeEditable();
         await page.getByRole('textbox', { name: '차량 이름', exact: true }).fill(vehicle.name);
+        await page.getByRole('button', { name: '차종 직접 입력', exact: true }).click();
         await page
           .getByRole('textbox', { name: '제조사 · 모델 · 연식', exact: true })
           .fill(vehicle.model);

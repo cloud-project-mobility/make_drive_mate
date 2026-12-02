@@ -1,6 +1,11 @@
+import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import catalog from '../../assets/vehicles/catalog.json';
 import { readLocalSnapshot } from '../../src/services/deviceGarage';
+
+test.beforeEach(async ({ context }) => {
+  await localBrowserNetworkOnly(context);
+});
 
 // Every Google, Calendar, Hyundai and ML boundary below is a synthetic fixture.
 // Kakao place/route responses also use synthetic values; source labels exercise the production response contract.

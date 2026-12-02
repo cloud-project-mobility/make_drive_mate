@@ -1,5 +1,10 @@
+import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { readLocalSnapshot } from '../../src/services/deviceGarage';
 import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ context }) => {
+  await localBrowserNetworkOnly(context);
+});
 
 const backendUrl = process.env.DRIVEMATE_BACKEND_URL;
 test.skip(

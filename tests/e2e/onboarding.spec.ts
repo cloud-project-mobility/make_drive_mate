@@ -1,4 +1,9 @@
+import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ context }) => {
+  await localBrowserNetworkOnly(context);
+});
 
 const origin = 'https://drivemate-onboarding.test';
 const email = 'onboarding-driver@example.test';
@@ -187,7 +192,9 @@ for (const mode of ['sample', 'owner'] as const) {
         await page.getByText('전기차', { exact: true }).click();
         await page.getByRole('button', { name: '샘플 차량 가져와 등록', exact: true }).click();
       } else {
-        await page.getByRole('button', { name: vehicle.name + ' 가져와 등록', exact: true }).click();
+        await page
+          .getByRole('button', { name: vehicle.name + ' 가져와 등록', exact: true })
+          .click();
       }
     }
     await registerVehicle();
@@ -206,7 +213,9 @@ for (const mode of ['sample', 'owner'] as const) {
     await page.getByRole('button', { name: '차량 등록', exact: true }).click();
     await registerVehicle();
     await expect(page).toHaveURL(origin + '/');
-    const garage = await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!));
+    const garage = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('@drivemate/state:v1')!),
+    );
     expect(garage.vehicles).toHaveLength(1);
     expect(garage.selectedVehicleId).toBe(vehicle.id);
   });

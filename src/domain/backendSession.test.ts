@@ -36,7 +36,7 @@ function json(body: unknown, status = 200) {
 function providerHarness(
   handle: RequestHandler,
   write: () => Promise<void> = async () => undefined,
-  surface: { platform: string; origin?: string } = { platform: 'ios' },
+  surface: { platform: string; origin?: string; development?: boolean } = { platform: 'ios' },
 ) {
   interface Slot {
     value?: unknown;
@@ -128,7 +128,7 @@ function providerHarness(
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
     throw new Error(`Unexpected provider dependency: ${name}`);
   };
-  new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'window', output)(
+  new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'window', '__DEV__', output)(
     requireModule,
     module,
     module.exports,
@@ -138,6 +138,7 @@ function providerHarness(
     },
     () => undefined,
     surface.origin ? { location: new URL(surface.origin) } : undefined,
+    surface.development ?? true,
   );
   function render() {
     cursor = 0;
@@ -157,6 +158,14 @@ test('HTTPS web uses its own API origin while local web and native retain the de
     const harness = providerHarness(async () => json({}), undefined, { platform, origin });
     assert.equal(harness.render().url, expected);
   }
+});
+
+test('Android release uses its deployed HTTPS service and prevents local server changes', async () => {
+  const harness = providerHarness(async () => json({}), undefined, { platform: 'android', development: false });
+  const scope = harness.render();
+  assert.equal(scope.url, 'https://d2a3l7qimjk3ir.cloudfront.net');
+  assert.equal(scope.editableServer, false);
+  await assert.rejects(scope.configure('http://127.0.0.1:18085'), /자동으로 연결/);
 });
 
 test('logout hides the current account immediately and its late response cannot clear a newer login', async () => {

@@ -103,12 +103,16 @@ public class VehicleCatalogService implements ApplicationRunner {
         String search = filterText(query, 100);
         String maker = filterText(manufacturer, 80);
         String pattern = "%" + search.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        List<VehicleCatalogEntry> entries = jdbc.query("SELECT " + COLUMNS + " FROM vehicle_catalog" + FILTER
-                        + " ORDER BY manufacturer,model,year_from DESC,id LIMIT ?", this::entry,
-                maker, maker, search, pattern, limit);
-        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM vehicle_catalog" + FILTER, Long.class,
-                maker, maker, search, pattern);
-        return Map.of("vehicles", entries, "total", total == null ? 0 : total);
+        return jdbc.query("SELECT " + COLUMNS + ",COUNT(*) OVER() AS match_count FROM vehicle_catalog" + FILTER
+                        + " ORDER BY manufacturer,model,year_from DESC,id LIMIT ?", rows -> {
+                    List<VehicleCatalogEntry> vehicles = new ArrayList<>();
+                    long total = 0;
+                    while (rows.next()) {
+                        if (vehicles.isEmpty()) total = rows.getLong("match_count");
+                        vehicles.add(entry(rows, vehicles.size()));
+                    }
+                    return Map.of("vehicles", vehicles, "total", total);
+                }, maker, maker, search, pattern, limit);
     }
 
     public VehicleCatalogEntry find(String id) {

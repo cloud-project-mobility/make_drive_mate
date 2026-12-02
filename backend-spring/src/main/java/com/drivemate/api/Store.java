@@ -13,11 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -221,6 +223,16 @@ public class Store {
                 "SELECT COUNT(*) FROM sessions WHERE token_hash=? AND user_id=? AND expires_at>?",
                 Integer.class, session.tokenHash(), session.userId(), System.currentTimeMillis());
         return count != null && count == 1;
+    }
+
+    Set<SessionIdentity> activeSessions(List<String> tokenHashes) {
+        if (tokenHashes.isEmpty()) return Set.of();
+        var jdbcByName = new NamedParameterJdbcTemplate(jdbc);
+        return Set.copyOf(jdbcByName.query(
+                "SELECT user_id,token_hash,expires_at FROM sessions WHERE token_hash IN (:hashes) AND expires_at>:now",
+                Map.of("hashes", tokenHashes, "now", System.currentTimeMillis()),
+                (row, index) -> new SessionIdentity(row.getString("user_id"), row.getString("token_hash"),
+                        row.getLong("expires_at"))));
     }
 
     public void deleteAccount(String userId) { jdbc.update("DELETE FROM accounts WHERE id=?", userId); }

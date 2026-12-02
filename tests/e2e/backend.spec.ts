@@ -341,15 +341,14 @@ test('HTTPS service account hides server settings and explains account-specific 
   page,
   baseURL,
 }) => {
-  const { calls, origin } = await openServiceAccount(page, baseURL!);
+  await page.addInitScript(() => {
+    localStorage.setItem('@drivemate/backend-url:v1', 'http://127.0.0.1:18085');
+  });
+  const { calls } = await openServiceAccount(page, baseURL!);
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible();
   await expect(page.getByText(/Google·AWS·현대 계정 로그인과는 별개/)).toBeVisible();
   await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '서버 설정 펼치기', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveValue(
-    origin,
-  );
-  await page.getByRole('button', { name: '서버 설정 접기', exact: true }).click();
+  await expect(page.getByRole('button', { name: '서버 설정 펼치기', exact: true })).toHaveCount(0);
   expect(calls).toEqual([]);
   await page
     .getByRole('textbox', { name: 'DriveMate 계정 이메일', exact: true })

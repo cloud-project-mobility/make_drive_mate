@@ -1,24 +1,43 @@
 # DriveMate
 
-## 현대차 출시 제원과 대표 사진
+## 등록한 차량의 문서와 AI 상담
 
-[차량 제원 검색](https://d3p5p0ti3es5d7.cloudfront.net/vehicle-specs)에서 `2021 아이오닉 5 전장` 또는 `2022 아이오닉 6 배터리 용량`을 입력합니다. 차량 등록의 **내 차종 찾기**와 **AI 상담**에서도 검색할 수 있습니다. 상담에서 제원을 물으면 원문 수치와 링크를 바로 보여줍니다. 차량 이름·연식·트림 조건에 맞는 자료가 없으면 미확인으로 표시합니다.
+차량을 현대 연동 또는 수기로 등록하고 **내 차 → 차량 문서**를 열면 선택한 차량의 취급설명서, 확인한 본문 쪽, 대표 사진과 제원이 나타납니다. AI 상담은 등록한 제조사·모델·연식·연료로 설명서 후보를 먼저 좁힙니다. 차고에서 차량을 바꾸면 문서와 상담 대상도 바뀝니다. [DriveMate 웹](https://d3p5p0ti3es5d7.cloudfront.net) · [차량 문서 화면](src/app/vehicle-documents.tsx) · [차량별 매핑](docs/vehicle-manuals.json)
 
-| 국내 출시 기준 | 차체 전장 × 전폭 × 전고 | 축간거리 | 배터리 · 최고출력 | 제원과 사진 출처 |
-| --- | --- | --- | --- | --- |
-| 현대 아이오닉 5 · 2021년 4월 · 58 kWh, 세부 트림 미표기 | 4,635 × 1,890 × 1,605 mm | 3,000 mm | 58 kWh · 125 kW | [현대 국내 출시 제원](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2021-ioniq5) · [crash71100의 2021년 촬영 사진, CC0](https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_\(front\).jpg) |
-| 현대 아이오닉 6 · 2022년 9월 · 롱레인지 2WD, 18인치 | 4,855 × 1,880 × 1,495 mm | 2,950 mm | 77.4 kWh · 168 kW | [현대 국내 출시 제원](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2022-ioniq6) · [Calreyn88의 영국 촬영 2023 아이오닉 6, CC0](https://commons.wikimedia.org/wiki/File:2023_Hyundai_ioniq_6.jpg) |
+| 국내 내연기관 사양 | 제원 | 공식 문서 | 대표 사진 |
+| --- | --- | --- | --- |
+| 2016 아반떼 AD 1.6 GDi 가솔린 | 1,591 cc · 132 PS · 전장 4,570 mm | [2016 취급설명서](https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR) · [2015년 9월 출시 대표 제원](https://www.hyundai.com/kr/ko/brand/heritage/model/avante-history/2015-avante-ad) | [Avante2025 · 2016 AD 1.6 GDi, 2025년 촬영 · CC BY 4.0](https://commons.wikimedia.org/wiki/File:2016_Hyundai_Avante_AD_%28Elantra%29_1.6_GDi_%281%29.jpg) |
+| 2019 쏘나타 DN8 스마트스트림 가솔린 2.0 | 1,999 cc · 160 PS · 전장 4,900 mm | [2019 취급설명서](https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR) · [현대 국내 출시 제원](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2019-sonata-dn8) | [Kevauto · 미국 뉴욕 오토쇼 전시차, 2019년 촬영 · CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:2019_Hyundai_Sonata_%28DN8%29_front_in_bright_red%2C_NYIAS_2019.jpg) |
 
-아이오닉 5 사진은 개별 차량의 시장과 트림이 확인되지 않았습니다. 아이오닉 6은 현대 페이지의 출시 제목(2022.09)을 기준으로 매핑했습니다. 같은 페이지 제원표 캡션에는 2021.12가 적혀 있습니다. 국내 출시 제원과 대표 사진의 촬영 연도·트림을 각각 저장합니다. 원본 다운로드 주소와 SHA-256, 촬영자, CC0 1.0 링크를 보관하고 앱에는 긴 변 960픽셀 이하의 JPEG를 제공합니다.
+아반떼는 국내 출시표의 대표 엔진 사양과 2016년 취급설명서의 차체 제원을 연결했습니다. 쏘나타의 뉴욕 전시 사진은 같은 세대 외관 참고용이며 앱에서 축소본으로 표시합니다. 전기차 제원에는 [2021 아이오닉 5 국내 자료](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2021-ioniq5)와 [crash71100의 CC0 사진](https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5_%28front%29.jpg), [2022 아이오닉 6 국내 자료](https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2022-ioniq6)와 [Calreyn88의 영국 2023년 CC0 사진](https://commons.wikimedia.org/wiki/File:2023_Hyundai_ioniq_6.jpg)을 사용했습니다. 아이오닉 6은 공식 페이지의 출시 제목인 2022년 9월을 따랐습니다.
 
-**검색 인덱스.** 두 차량의 차체 제원·전동계 제원·대표 사진을 각각 인코딩했습니다. 검색 대상은 텍스트 4개와 이미지 2개로 **512차원 벡터 6개**입니다. 크기·전동계·외관을 나타내는 검색 문구 3개를 같은 공간에 미리 인코딩했습니다. 차종·연식·단위·지원 트림을 먼저 확인하고, 지원하는 검색 주제에서 코사인 유사도로 결과를 정렬합니다. 숫자는 구조화된 원문 값에서 읽습니다. 카탈로그는 사진까지 인코딩하는 CLIP ViT-B/32 양자화 ONNX를 사용합니다. 기존 취급설명서 RAG는 `text-embedding-3-small` 1,536차원을 사용합니다. [모델 고정 리비전](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) · [제원 데이터](assets/vehicles/hyundai-launch-specs.json) · [벡터와 이미지 해시](assets/vehicles/launch-vectors.json)
+| 인덱스 | 자료와 벡터 | 검증 |
+| --- | --- | --- |
+| 차량 설명서 RAG | 공식 문서 5종의 검토된 본문 요약 10개 · `text-embedding-3-small` · 1,536차원 | 실제 임베딩 질의에서 아반떼 AD 가솔린의 오일량 질문은 [PDF 924쪽](https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924), 쏘나타 DN8의 전장·축거 질문은 [PDF 13쪽](https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13)을 반환했습니다. 2016 아반떼 경유로 바꾸면 가솔린 근거는 0건입니다. [검색 로그](docs/evidence/registered-vehicles/manual-retrieval.json) · [GPT 상담의 924쪽 인용 결과](docs/evidence/registered-vehicles/assistant-answer.json) |
+| 대표 제원·사진 | 4개 차종·연식 · 제원 텍스트 8개와 사진 4개 · CLIP ViT-B/32, 512차원 · 검색 주제 벡터 3개 별도 | 2회 생성한 인덱스 SHA-256 `485d69115b70ef6ca4fec2cf5dccb41d83744e312f3678663a1f2c36c1c4b435`. DB에 카탈로그 ID별로 적재하고 내용이 바뀐 행만 갱신합니다. [모델 리비전](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) · [제원·사진 출처 및 해시](assets/vehicles/hyundai-launch-specs.json) |
 
-**적재와 재현.** 두 번 인코딩한 벡터 인덱스의 SHA-256은 `626323da3042aee750dc044bcfb48e6424d012adccf33b65200555eed8ece9f6`으로 같았습니다. Spring은 기존 카탈로그 ID를 외래 키로 사용해 `vehicle_launch_specs`에 제원·벡터를 저장합니다. 콘텐츠 해시가 바뀐 행만 갱신합니다. 재시딩 후 행 수 2개와 두 해시가 유지되는지 검사합니다. 앱 검색은 같은 버전의 인덱스를 번들에서 읽으며 키 입력 시 외부 API 호출이 없습니다. 개별 DB 레코드는 `GET /api/v1/vehicle-catalog/{id}/specs`에서 확인할 수 있습니다. [적재 코드](scripts/index-hyundai-launch-specs.py)
+운영 컨테이너는 설정된 pgvector 컬렉션을 우선 사용합니다. 해당 설정이 비어 있으면 릴리스와 함께 검증한 공개 설명서 인덱스를 사용합니다. 두 경로 모두 적용 차종을 확인한 뒤 BM25와 코사인 순위를 결합합니다. 임베딩은 문서 적재 시 만들며, 차량 한 대를 추가할 때마다 같은 설명서를 다시 임베딩하지 않습니다. [차량 RAG](backend/scripts/vehicle_rag.py) · [컨테이너 설정](infra/containers/runtime.py) · [제원 생성 코드](scripts/index-hyundai-launch-specs.py) · [서울 DB 스키마 적용](infra/aws/SCHEMA-MIGRATIONS.md)
 
-재생성에는 Python 3.11 이상, ONNX Runtime 1.32.0, Pillow 13.0.0, tokenizers 0.23.3, NumPy 2.5.5를 사용했습니다. 모델 리비전의 `onnx/vision_model_quantized.onnx`, `onnx/text_model_quantized.onnx`, `tokenizer.json`, `preprocessor_config.json`을 한 폴더에 두고 실행합니다.
+## 캘린더·길안내 GPS 실험
+
+**이동 계획 → 주간 이동 계획표 → 일정 장소로 길안내**에서 Google 일정의 장소가 도착지에 채워집니다. **홈 → 길안내**에서는 목적지를 직접 입력합니다. 두 경로 모두 현재 위치를 출발지로 받아 카카오 검색 후보에서 고른 도로 경로를 표시합니다. 주행을 마친 뒤 **기록 저장**을 선택하면 내 차 주행 기록에 반영됩니다. 캘린더를 읽는 동작이나 즉시 길안내는 이동 계획을 생성하지 않습니다. [Google Calendar Events](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) · [카카오 자동차 길찾기](https://developers.kakaomobility.com/docs/navi-api/directions/)
+
+| 재현 입력 | 원본 도로 데이터 | 검증 범위 |
+| --- | --- | --- |
+| Google 일정의 서울시청 장소 | [서울역→서울시청 OSRM GeoJSON](https://router.project-osrm.org/route/v1/driving/126.9706,37.5547;126.9780,37.5665?overview=full&geometries=geojson) · 응답 2,702 m, 114점 | 마지막 8개 도로 좌표로 지도 위치, 도착 상태와 주행 기록을 확인 |
+| 직접 입력한 강남역 인근 목적지 | [강남역 인근 OSRM GeoJSON](https://router.project-osrm.org/route/v1/driving/127.0276,37.4979;127.0271,37.5008?overview=full&geometries=geojson) · 응답 393.8 m, 17점 | 마지막 8개 도로 좌표로 캘린더 호출 없이 같은 동작을 확인 |
+
+데스크톱·모바일 Chromium에서 차량 문서, 캘린더 출발, 직접 길안내, 저장·폐기 검증 8건이 통과했습니다. 각 재생에서 지도 프레임이 좌표 8개를 받았고, 도착까지 경로 API는 1회 호출됐습니다. 두 실험은 고정한 도로 좌표를 브라우저 GPS 입력으로 재생합니다. 원본 도로 데이터는 © OpenStreetMap contributors이며 실험 응답의 도로 끝점은 요청한 건물 핀과 다를 수 있습니다. 운영에서는 기기가 전송한 좌표를 사용합니다. 지도 마커는 경로에서 20 m 이내일 때 가까운 도로 지점에 표시하고, 주행거리 계산에는 원래 GPS 관측값을 사용합니다. [원본 데이터 이용 조건](https://www.openstreetmap.org/copyright) · [재생 좌표](tests/fixtures/navigation-seoul.json) · [브라우저 검증 코드](tests/e2e/google-onboarding.spec.ts) · [GPS 거리 처리](src/domain/gps.ts) · [지도 위치 맞춤](src/domain/navigation.ts)
+
+같은 출발·도착 좌표로 운영 연동 키를 사용해 카카오모빌리티에도 직접 요청했습니다. 서울역→서울시청은 2,720 m·도로 구간 9개, 강남역 인근은 1,269 m·7개를 받았습니다. 위 GPS 재생은 재현 가능한 OpenStreetMap 도로 표본을 사용하므로 두 제공자의 경로 길이는 다를 수 있습니다. [카카오 요청 URL과 실측 로그](docs/evidence/registered-vehicles/kakao-directions.json)
+
+재현 명령은 저장소 루트에서 실행합니다.
 
 ```sh
-python scripts/index-hyundai-launch-specs.py --model-dir /tmp/drivemate-clip --photo-cache /tmp/drivemate-photos
+npm run check
+npm run test:e2e -- tests/e2e/google-onboarding.spec.ts -g 'registered vehicle|GPS stream'
+python3 -m unittest discover -s backend/scripts -p test_vehicle_rag.py
+python3 backend/scripts/vehicle_rag.py preview --manuals docs/vehicle-manuals.json --make 현대 --model 아반떼 --year 2016 --fuel 휘발유 --question '가솔린 엔진 오일량은 어떻게 점검하나요?'
 ```
 
 ## 12월 3일 길안내와 주행 기록

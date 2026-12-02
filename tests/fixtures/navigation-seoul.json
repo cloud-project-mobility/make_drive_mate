@@ -1,0 +1,86 @@
+{
+  "seoulStationCityHall": {
+    "url": "https://router.project-osrm.org/route/v1/driving/126.9706,37.5547;126.9780,37.5665?overview=full&geometries=geojson",
+    "attribution": "© OpenStreetMap contributors",
+    "license": "https://www.openstreetmap.org/copyright",
+    "fullDistanceMeters": 2702,
+    "fullPointCount": 114,
+    "segment": "last 8 returned road points",
+    "coordinates": [
+      [
+        126.977347,
+        37.56804
+      ],
+      [
+        126.977608,
+        37.568097
+      ],
+      [
+        126.977752,
+        37.568128
+      ],
+      [
+        126.978025,
+        37.568189
+      ],
+      [
+        126.978309,
+        37.568165
+      ],
+      [
+        126.978261,
+        37.56756
+      ],
+      [
+        126.978164,
+        37.567007
+      ],
+      [
+        126.977993,
+        37.567005
+      ]
+    ]
+  },
+  "gangnam": {
+    "url": "https://router.project-osrm.org/route/v1/driving/127.0276,37.4979;127.0271,37.5008?overview=full&geometries=geojson",
+    "attribution": "© OpenStreetMap contributors",
+    "license": "https://www.openstreetmap.org/copyright",
+    "fullDistanceMeters": 393.8,
+    "fullPointCount": 17,
+    "segment": "last 8 returned road points",
+    "coordinates": [
+      [
+        127.027328,
+        37.498837
+      ],
+      [
+        127.027148,
+        37.499231
+      ],
+      [
+        127.026993,
+        37.499549
+      ],
+      [
+        127.027109,
+        37.499586
+      ],
+      [
+        127.02767,
+        37.49976
+      ],
+      [
+        127.027471,
+        37.500171
+      ],
+      [
+        127.027263,
+        37.500615
+      ],
+      [
+        127.027164,
+        37.50082
+      ]
+    ]
+  }
+}

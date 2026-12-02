@@ -1,0 +1,42 @@
+{
+  "observed_at": "2026-12-02T16:49:49.159349+00:00",
+  "region": "ap-northeast-2",
+  "failed_deploy_run": 46923714414,
+  "failed_source_revision": "38bd6d86f23400920c4bccbaa3566b7e50ca15e9",
+  "failure": "vehicle_launch_specs_relation_missing_during_application_seed",
+  "runtime_schema_initialization": "never",
+  "migration_result": {
+    "migration": "20261203_vehicle_launch_specs",
+    "verified": true,
+    "created": true,
+    "schema_sha256": "a9dde894f27758926e2952d7f91e848c4da6a4258ff2ccd433fe4373b6f4ed6d",
+    "account_records_modified": false,
+    "repeat_verified": true
+  },
+  "migration_source_sha256": "3fad3bc54f3e2e708119c6d97fc45781111a121b49e0e34399a9cf35287181e3",
+  "migration_task": "arn:aws:ecs:ap-northeast-2:229251310712:task/drivemate-seoul-foundation-20261202-Cluster-etZgbORPS9EC/be43b5f9c7374ad28b694b439d816632",
+  "task_exit_code": 0,
+  "migration_task_definition_deregistered": true,
+  "database_role": "drivemate_app",
+  "master_credentials_used": false,
+  "new_iam_permissions_added": false,
+  "service_after_migration": {
+    "task_definition": "arn:aws:ecs:ap-northeast-2:229251310712:task-definition/drivemate-seoul-service-20261202-api:8",
+    "previous_task_definition_unchanged": true,
+    "status": "ACTIVE",
+    "desired": 1,
+    "running": 1,
+    "pending": 0,
+    "rollout_states": [
+      "COMPLETED"
+    ]
+  },
+  "public_health": {
+    "http_status": 200,
+    "status": "ok"
+  },
+  "focused_tests_passed": 5,
+  "postgresql_18_constraint_compatibility_verified": true,
+  "first_attempt_rolled_back_on_constraint_validation": true,
+  "automatic_rollout_after_migration": "pending_final_main_ci"
+}

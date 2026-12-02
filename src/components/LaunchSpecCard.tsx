@@ -21,11 +21,11 @@ export default function LaunchSpecCard({ row, topic }: Pick<SpecHit, 'row' | 'to
   return (
     <Card style={shared.stack}>
       <Text accessibilityRole="header" style={shared.heading}>
-        현대 {row.model} · {row.year}년 국내 출시
+        현대 {row.model} · {row.year}년형
       </Text>
       <Text style={shared.muted}>{row.trim}</Text>
       {(topic === 'all' || topic === 'photo') && (
-        <VehicleArt type="EV" catalogId={row.id} caption={false} />
+        <VehicleArt type={row.powertrain === 'EV' ? 'EV' : 'ICE'} catalogId={row.id} caption={false} />
       )}
       <Text selectable style={shared.text}>
         {specSummary(row, topic)}
@@ -34,7 +34,8 @@ export default function LaunchSpecCard({ row, topic }: Pick<SpecHit, 'row' | 'to
       <View>
         {topic !== 'photo' && <Text style={shared.muted}>{row.photoNote}</Text>}
         {link('사진 원본 · ' + catalog.imageAuthor, launchVectors[row.id].imageOriginal)}
-        {link('사진 출처 · ' + catalog.imageLicense, catalog.imageSourceUrl)}
+        {link('사진 출처', catalog.imageSourceUrl)}
+        {link(catalog.imageLicense, catalog.imageLicenseUrl)}
       </View>
     </Card>
   );

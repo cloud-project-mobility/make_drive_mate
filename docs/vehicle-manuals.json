@@ -2,19 +2,83 @@
   {
     "document_id": "avante-ad-2016",
     "title": "현대 아반떼 2016 한국어 취급설명서",
-    "applicability": {"scope":"model_specific","make":"현대","model":"아반떼","year_from":2016,"year_to":2016,"fuel_types":["휘발유"]},
-    "sections": [{
-      "id": "after-collision",
-      "section": "사고 및 차량 화재 시 응급조치 · 6-26",
-      "page": 903,
-      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903",
-      "summary": "교통사고가 나면 안전한 장소에 정차한다. 부상자가 있으면 경찰과 119에 도움을 요청하고 현장 대응 인력의 지시를 따른다. 사고 후 연료가 새어 나올 수 있어 불씨를 가까이하지 않는다."
-    }]
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "아반떼",
+      "year_from": 2016,
+      "year_to": 2016,
+      "fuel_types": [
+        "휘발유"
+      ]
+    },
+    "sections": [
+      {
+        "id": "after-collision",
+        "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+        "page": 903,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903",
+        "summary": "교통사고가 나면 안전한 장소에 정차한다. 부상자가 있으면 경찰과 119에 도움을 요청하고 현장 대응 인력의 지시를 따른다. 사고 후 연료가 새어 나올 수 있어 불씨를 가까이하지 않는다."
+      },
+      {
+        "id": "dimensions",
+        "section": "차량 제원 · 8-2",
+        "page": 984,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=984",
+        "summary": "아반떼 AD의 전장은 4,570 mm, 전폭은 1,800 mm, 전고는 1,440 mm이며 축거는 2,700 mm이다. 같은 페이지의 타이어 표는 규격별로 구분되어 있다."
+      },
+      {
+        "id": "gasoline-oil",
+        "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+        "page": 924,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924",
+        "summary": "취급설명서 7-19에는 가솔린 1.6 GDi의 오일 레벨게이지가 그려져 있다. 오일량 점검 절차와 F·L 표시의 판독 방법은 바로 다음 쪽에 이어진다."
+      }
+    ],
+    "catalog_id": "avante-ad-2016",
+    "powertrain": "ICE",
+    "manual_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR"
+  },
+  {
+    "document_id": "sonata-dn8-2019",
+    "catalog_id": "sonata-dn8-2019",
+    "powertrain": "ICE",
+    "title": "현대 쏘나타 2019 한국어 취급설명서",
+    "manual_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR",
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "쏘나타",
+      "year_from": 2019,
+      "year_to": 2019,
+      "fuel_types": [
+        "휘발유"
+      ]
+    },
+    "sections": [
+      {
+        "id": "dimensions",
+        "section": "차량 제원 및 타이어 · 1-8",
+        "page": 13,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13",
+        "summary": "쏘나타 DN8은 전장 4,900 mm, 전폭 1,860 mm, 전고 1,445 mm, 축거 2,840 mm이다. 타이어 규격에 따라 윤거가 달라진다."
+      }
+    ]
   },
   {
     "document_id": "avante-cn7-2023",
     "title": "현대 아반떼 2023 한국어 취급설명서",
-    "applicability": {"scope":"model_specific","make":"현대","model":"아반떼","year_from":2023,"year_to":2023,"fuel_types":["휘발유","LPG"]},
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "아반떼",
+      "year_from": 2023,
+      "year_to": 2023,
+      "fuel_types": [
+        "휘발유",
+        "LPG"
+      ]
+    },
     "sections": [
       {
         "id": "daily-check",
@@ -37,12 +101,24 @@
         "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396",
         "summary": "타이어 공기압은 주행으로 열이 오르기 전 냉간 상태에서 확인한다. 운전석 쪽 B필러의 공기압 라벨이나 설명서 제원에서 내 차량의 권장값을 확인한다. 주행 직후 높아진 압력을 냉간 기준에 맞춰 낮추면 식은 뒤 공기압이 부족해질 수 있다."
       }
-    ]
+    ],
+    "catalog_id": "avante-cn7-pe",
+    "powertrain": "ICE",
+    "manual_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR"
   },
   {
     "document_id": "k5-dl3kh-2024",
     "title": "기아 K5 하이브리드 2024 한국어 사용 설명서",
-    "applicability": {"scope":"model_specific","make":"기아","model":"K5","year_from":2024,"year_to":2024,"fuel_types":["하이브리드"]},
+    "applicability": {
+      "scope": "model_specific",
+      "make": "기아",
+      "model": "K5",
+      "year_from": 2024,
+      "year_to": 2024,
+      "fuel_types": [
+        "하이브리드"
+      ]
+    },
     "sections": [
       {
         "id": "service-conditions",
@@ -58,12 +134,23 @@
         "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
         "summary": "엔진 오일 교환일이 남아 있어도 오일량은 정기적으로 점검한다. 주행 중 소모될 수 있기 때문이다. 교환 시기는 차량의 운행 조건에 맞는 점검표에서 거리와 기간 중 먼저 도달하는 기준으로 확인한다."
       }
-    ]
+    ],
+    "catalog_id": "k5-dl3-pe",
+    "powertrain": "HYB"
   },
   {
     "document_id": "ioniq5-ne1-2024",
     "title": "현대 아이오닉 5 2024 한국어 취급설명서",
-    "applicability": {"scope":"model_specific","make":"현대","model":"아이오닉 5","year_from":2024,"year_to":2024,"fuel_types":["전기"]},
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "아이오닉 5",
+      "year_from": 2024,
+      "year_to": 2024,
+      "fuel_types": [
+        "전기"
+      ]
+    },
     "sections": [
       {
         "id": "driving-range",
@@ -72,6 +159,8 @@
         "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html",
         "summary": "계기판의 주행가능거리는 남은 전력으로 갈 수 있는 거리의 추정치다. 겨울 외기온, 냉난방 사용, 경사와 운전 습관에 따라 같은 충전량에서도 달라진다. 표시 거리만으로 개별 차량 배터리의 열화 정도를 판단할 수 없다."
       }
-    ]
+    ],
+    "catalog_id": "ioniq5-ne",
+    "powertrain": "EV"
   }
 ]

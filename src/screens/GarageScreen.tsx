@@ -23,6 +23,12 @@ export default function GarageScreen() {
           onPress: () => router.push({ pathname: '/vehicle', params: { id: vehicle.id } }),
         },
         {
+          title: '차량 문서',
+          subtitle: '내 차의 취급설명서와 제원',
+          icon: 'book-open',
+          onPress: () => router.push('/vehicle-documents'),
+        },
+        {
           title: '주행 기록',
           subtitle: '저장한 주행 내역',
           icon: 'map',

@@ -1,5 +1,60 @@
 [
   {
+    "id": "avante-ad-2016",
+    "model": "아반떼",
+    "english": "Avante",
+    "generation": "AD (6세대, 부분변경 전)",
+    "year": 2016,
+    "launchYear": 2015,
+    "trim": "국내 AD 1.6 GDi 가솔린 대표 사양 · 2015년 9월 출시",
+    "length": 4570,
+    "width": 1800,
+    "height": 1440,
+    "wheelbase": 2700,
+    "displacementCc": 1591,
+    "powerPs": 132,
+    "rpm": 6300,
+    "source": "https://www.hyundai.com/kr/ko/brand/heritage/model/avante-history/2015-avante-ad",
+    "photoFile": "2016_Hyundai_Avante_AD_(Elantra)_1.6_GDi_(1).jpg",
+    "photoAuthor": "Avante2025",
+    "originalSHA256": "d8030c21c7193a861077df1633397896476c2c8f5432ad6762901fa17a76a04d",
+    "photoNote": "2016 아반떼 AD 1.6 GDi 대표 사진. 2025년 촬영한 원본을 그대로 사용합니다.",
+    "photoDate": "2025-02-02",
+    "photoLicense": "CC BY 4.0",
+    "photoLicenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "preserveOriginal": true,
+    "powertrain": "ICE",
+    "fuel": "휘발유",
+    "shape": "sedan"
+  },
+  {
+    "id": "sonata-dn8-2019",
+    "model": "쏘나타",
+    "english": "Sonata",
+    "generation": "DN8 국내 출시형",
+    "year": 2019,
+    "launchYear": 2019,
+    "trim": "국내 DN8 스마트스트림 가솔린 2.0 · 6단 자동",
+    "length": 4900,
+    "width": 1860,
+    "height": 1445,
+    "wheelbase": 2840,
+    "displacementCc": 1999,
+    "powerPs": 160,
+    "rpm": 6500,
+    "source": "https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2019-sonata-dn8",
+    "photoFile": "2019_Hyundai_Sonata_(DN8)_front_in_bright_red,_NYIAS_2019.jpg",
+    "photoAuthor": "Kevauto",
+    "originalSHA256": "8ee1ebc2a302727d980b954f87d833c4edf217fc04ab8f3988b4ceccf729ced2",
+    "photoNote": "2019 뉴욕 국제 오토쇼에서 촬영한 DN8 대표 사진. 국내 2.0과 전시차의 세부 트림은 다를 수 있습니다. 앱용으로 축소했습니다.",
+    "photoDate": "2019-04-23",
+    "photoLicense": "CC BY-SA 4.0",
+    "photoLicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "powertrain": "ICE",
+    "fuel": "휘발유",
+    "shape": "sedan"
+  },
+  {
     "id": "ioniq5-ne-2021",
     "model": "아이오닉 5",
     "english": "IONIQ 5",
@@ -18,7 +73,10 @@
     "originalSHA256": "034487386750db27a0d756981799d1da68e45647b4616d08f1612491ccaf2667",
     "photoNote": "2021년 7월 촬영. 원본의 개별 차량 연식·시장·트림은 미표기.",
     "shape": "crossover",
-    "photoDate": "2021-07-04"
+    "photoDate": "2021-07-04",
+    "powertrain": "EV",
+    "photoLicense": "CC0 1.0",
+    "photoLicenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
   {
     "id": "ioniq6-ce-2022",
@@ -39,6 +97,9 @@
     "originalSHA256": "50d39a4fc02ceaa0c968b2db713524992f1518e5a8f1b8edc5d688182e795589",
     "photoNote": "영국에서 촬영한 2023 아이오닉 6. 국내 롱레인지 2WD와 외관·세부 트림이 다를 수 있음.",
     "shape": "sedan",
-    "photoDate": "2023-07-14"
+    "photoDate": "2023-07-14",
+    "powertrain": "EV",
+    "photoLicense": "CC0 1.0",
+    "photoLicenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
   }
 ]

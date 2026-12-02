@@ -1,3 +1,4 @@
+import { rememberCalendarDestination } from '../services/calendarDestination';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -76,6 +77,7 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
               label: timeLabel(p.eventAt!) + ' · ' + (p.eventTitle || p.destination),
               detail: '이동 계획',
               planId: p.id,
+              location: null,
             })),
           ...(current?.events ?? [])
             .filter((e) =>
@@ -102,6 +104,7 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
                 (current?.mock ? '예시 일정' : 'Google 캘린더') +
                 (e.location ? ' · ' + e.location : ''),
               planId: '',
+              location: e.location?.trim() || null,
             })),
         ].sort((a, b) => a.order.localeCompare(b.order));
         return (
@@ -138,6 +141,21 @@ export default function WeekPlanner({ plans }: { plans: TripPlan[] }) {
                       {row.label}
                     </Text>
                     <Text style={shared.muted}>{row.detail}</Text>
+                    {row.location && session && (
+                      <Button
+                        title="일정 장소로 길안내"
+                        variant="ghost"
+                        icon="navigation"
+                        onPress={() => {
+                          const event = rememberCalendarDestination(
+                            client,
+                            session.user.id,
+                            row.location!,
+                          );
+                          router.push({ pathname: '/route', params: { mode: 'direct', event } });
+                        }}
+                      />
+                    )}
                   </View>
                 ))
               ) : (

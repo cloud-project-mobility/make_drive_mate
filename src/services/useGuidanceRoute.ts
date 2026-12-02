@@ -52,7 +52,8 @@ export function useGuidanceRoute(client: BackendClient, stops: Stops, fix: Fix, 
           cause instanceof BackendError &&
           cause.status >= 400 &&
           cause.status < 500 &&
-          cause.status !== 408;
+          cause.status !== 408 &&
+          cause.status !== 429;
         const paused = permanent || failures >= 2;
         const detail = last.route
           ? '마지막으로 받은 경로를 표시하고 있어요.'

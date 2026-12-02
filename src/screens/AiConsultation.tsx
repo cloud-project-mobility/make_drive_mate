@@ -1,4 +1,5 @@
 import { HoldingComparison } from '../components/HoldingComparison';
+import { registeredManualIdentity } from '../domain/registeredDocuments';
 import LaunchSpecCard from '../components/LaunchSpecCard';
 import {
   isSpecQuestion,
@@ -427,8 +428,9 @@ function Consultation({
     if (!messages.length) onFirstQuestion(value);
     const latest = () => current === sequence.current && isCurrentClient(client);
     try {
-      if (isSpecQuestion(value)) {
-        const hits = searchLaunchSpecs(value, consultationVehicleIdentity(vehicle, input));
+      if (isSpecQuestion(value) && !/설명서|매뉴얼|문서|원문|페이지/.test(value)) {
+        const hits = vehicle ? searchLaunchSpecs(value, consultationVehicleIdentity(vehicle)).filter(({ row }) =>
+          row.powertrain === vehicle.powertrain && (!vehicle.catalogId || row.id === vehicle.catalogId)) : [];
         setMessages((previous) => [...previous, { question: value, hits }]);
         setQuestion('');
         return;
@@ -459,7 +461,7 @@ function Consultation({
             }
           : {}),
         context: consultationContext(state, vehicle),
-        vehicle_identity: consultationVehicleIdentity(vehicle, input),
+        vehicle_identity: registeredManualIdentity(vehicle),
         ...(input ? { analysis: input } : {}),
       });
       if (!latest()) return;
@@ -612,9 +614,9 @@ function Consultation({
                   해당 차종·연식·트림에 맞는 국내 출시 제원을 확인하지 못했어요.
                 </Text>
                 <Button
-                  title="제원 목록 보기"
+                  title="내 차량 문서 보기"
                   variant="ghost"
-                  onPress={() => router.push('/vehicle-specs')}
+                  onPress={() => router.push('/vehicle-documents')}
                 />
               </Card>
             )}

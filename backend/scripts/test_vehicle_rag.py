@@ -55,6 +55,8 @@ class VehicleRagTests(unittest.TestCase):
         index = rag.reviewed_corpus(manuals)
         cases = [
             (identity(model_year=2016), "교통사고 후 부상자가 있으면 어떻게 신고하나요?", "avante-ad-2016:after-collision"),
+            (identity(model_year=2016), "가솔린 엔진 오일량 점검 방법", "avante-ad-2016:gasoline-oil"),
+            (identity(model="쏘나타", model_year=2019), "차량 전장과 축거", "sonata-dn8-2019:dimensions"),
             (identity(), "주행 직후 뜨거운 타이어 공기압을 낮춰도 돼요?", "avante-cn7-2023:cold-tires"),
             (identity(), "정체 구간에서 짧은 거리 출퇴근을 반복해요", "avante-cn7-2023:service-conditions"),
             (identity(), "출발 전 누유나 램프도 확인해야 하나요?", "avante-cn7-2023:daily-check"),
@@ -75,6 +77,17 @@ class VehicleRagTests(unittest.TestCase):
         for car in (identity(model_year=2022), identity(fuel="경유"), identity(fuel=None)):
             self.assertFalse(any(rag.applies(chunk["applicability"], car) for chunk in index["chunks"]))
 
+    def test_shipped_manual_vectors_match_the_reviewed_registration_corpus(self):
+        root = Path(__file__).resolve().parents[2]
+        folder = root / "assets/vehicle-manuals"
+        pointer = json.loads((folder / "local_collection.json").read_text())
+        index = rag.validate_public_index(json.loads((folder / pointer["index_relative_path"]).read_text()))
+        reviewed = rag.reviewed_corpus(root / "docs/vehicle-manuals.json")
+        self.assertEqual(index["corpus_sha256"], reviewed["corpus_sha256"])
+        self.assertEqual(index["collection_id"], pointer["collection_id"])
+        self.assertEqual(json.loads((folder / "links.json").read_text()), rag.manual_links(root / "docs/vehicle-manuals.json"))
+        self.assertEqual(len(index["vectors"]), pointer["chunk_count"])
+
     def test_reviewed_manuals_build_reuses_provider_vectors(self):
         manuals = Path(__file__).resolve().parents[2] / "docs/vehicle-manuals.json"
         vector = [1.0] + [0.0] * (documents.DIMENSIONS - 1)
@@ -87,8 +100,9 @@ class VehicleRagTests(unittest.TestCase):
             self.assertEqual(provider.call_count, 1)
             self.assertTrue(first["external_embedding_called"])
             self.assertFalse(second["external_embedding_called"])
+            self.assertEqual(first["pointer_sha256"], second["pointer_sha256"])
             pointer = rag.load_pointer(Path(directory) / "local_collection.json", second["pointer_sha256"])
-            self.assertEqual(pointer["chunk_count"], 7)
+            self.assertEqual(pointer["chunk_count"], 10)
 
     def test_private_collection_and_mixed_or_tabular_sources_are_rejected(self):
         index = fixture()

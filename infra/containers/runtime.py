@@ -327,4 +327,14 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
             "DRIVEMATE_VEHICLE_RAG_COLLECTION_SHA256": digest(environment["DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256"]),
             "DRIVEMATE_VEHICLE_RAG_BACKEND": "pgvector",
         })
+    else:
+        # Same approved model and source contract as pgvector, released with the application.
+        pointer = app_root / "assets/vehicle-manuals/local_collection.json"
+        if pointer.is_file() and environment.get("DRIVEMATE_VEHICLE_RAG_ENABLED", "true").lower() != "false":
+            result.update({
+                "DRIVEMATE_VEHICLE_RAG_ENABLED": "true",
+                "DRIVEMATE_VEHICLE_RAG_COLLECTION": str(pointer),
+                "DRIVEMATE_VEHICLE_RAG_COLLECTION_SHA256": hashlib.sha256(pointer.read_bytes()).hexdigest(),
+                "DRIVEMATE_VEHICLE_RAG_BACKEND": "local",
+            })
     return result

@@ -189,13 +189,31 @@
     "powertrains": [
       "ICE"
     ],
-    "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:2016_Hyundai_Avante_AD_(Elantra)_1.6_GDi_(1).jpg",
+    "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:2016_Hyundai_Avante_AD_%28Elantra%29_1.6_GDi_%281%29.jpg",
     "imageAuthor": "Avante2025",
     "imageLicense": "CC BY 4.0",
     "imageLicenseUrl": "https://creativecommons.org/licenses/by/4.0/",
     "representative": true,
-    "note": "출처가 2016 아반떼 AD 1.6 GDi로 명시한 2025년 촬영 원본 사진입니다. 변경 없이 사용했으며 배경을 제거하지 않았습니다. 2016년형 가솔린 차종 참고 이미지로, Mock 차량의 실제 사진이나 실제 소유 차량임을 뜻하지 않습니다. 2023 CN7 이미지와 구분합니다.",
+    "note": "2016 아반떼 AD 1.6 GDi 대표 사진. 2025년 촬영한 원본을 그대로 사용합니다.",
     "imageObjectKey": "data/vehicle-catalog/avante-ad-2016.jpg"
+  },
+  {
+    "id": "sonata-dn8-2019",
+    "manufacturer": "현대",
+    "model": "쏘나타",
+    "generation": "DN8 국내 출시형",
+    "yearFrom": 2019,
+    "yearTo": 2019,
+    "powertrains": [
+      "ICE"
+    ],
+    "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:2019_Hyundai_Sonata_%28DN8%29_front_in_bright_red%2C_NYIAS_2019.jpg",
+    "imageAuthor": "Kevauto",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageLicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "representative": true,
+    "note": "2019 뉴욕 국제 오토쇼에서 촬영한 DN8 대표 사진. 국내 2.0과 전시차의 세부 트림은 다를 수 있습니다. 앱용으로 축소했습니다.",
+    "imageObjectKey": "data/vehicle-catalog/sonata-dn8-2019.jpg"
   },
   {
     "id": "ioniq5-ne-2021",

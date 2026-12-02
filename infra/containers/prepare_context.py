@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -12,6 +13,7 @@ REQUIRED = (
     "backend-spring/target/drivemate-api-0.2.0.jar",
     "backend/requirements-ml.txt", "backend/requirements-rag.txt",
     "infra/aws/requirements-aws.txt", "infra/aws/cycle_worker.py",
+    "assets/vehicle-manuals/local_collection.json",
 )
 CONTAINER_FILES = ("entrypoint.py", "runtime.py", "healthcheck.py", "nginx.conf")
 
@@ -30,6 +32,13 @@ def collect(repo):
 
     for name in REQUIRED:
         add(name, "app/" + name)
+    # Package only the reviewed public manual collection named by the release pointer.
+    pointer = json.loads((repo / "assets/vehicle-manuals/local_collection.json").read_text())
+    identifier = pointer["collection_id"]
+    if not re.fullmatch(r"rag-[a-f0-9]{20}", identifier) or pointer["index_relative_path"] != f"collections/{identifier}.json":
+        raise ValueError("Invalid bundled public manual index")
+    index = "assets/vehicle-manuals/" + pointer["index_relative_path"]
+    add(index, "app/" + index)
     for source in sorted((repo / "backend/scripts").glob("*.py")):
         if not source.name.startswith("test_"):
             add(source.relative_to(repo), "app/" + source.relative_to(repo).as_posix())

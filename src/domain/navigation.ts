@@ -42,6 +42,7 @@ export function locateOnRoute(
   const scale = Math.cos((fix.latitude * Math.PI) / 180);
   let best = Infinity,
     along = 0;
+  let projected = fix;
   for (let i = 1; i < path.points.length; i++) {
     const a = path.points[i - 1],
       b = path.points[i];
@@ -71,6 +72,7 @@ export function locateOnRoute(
     ) {
       best = separation;
       along = progress;
+      projected = { latitude: a.latitude + dy * t, longitude: a.longitude + (b.longitude - a.longitude) * t };
     }
   }
   const remaining = Math.max(0, path.distance - along);
@@ -81,6 +83,7 @@ export function locateOnRoute(
     along,
     remaining,
     separation: best,
+    projected,
     arrived,
     turn,
     toTurn: turn ? Math.max(0, turn.at - along) : null,

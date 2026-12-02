@@ -286,6 +286,11 @@ class RuntimeTest(unittest.TestCase):
                 target = repo / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text("synthetic public code")
+            public = repo / "assets/vehicle-manuals"
+            relative = "collections/rag-" + "a" * 20 + ".json"
+            (public / "local_collection.json").write_text(json.dumps({"collection_id": "rag-" + "a" * 20, "index_relative_path": relative}))
+            (public / "collections").mkdir()
+            (public / relative).write_text("public manual vectors")
             for name in (".env.private", "backend/data/raw.json", "model/model_bundle.joblib"):
                 target = repo / name
                 target.parent.mkdir(parents=True, exist_ok=True)

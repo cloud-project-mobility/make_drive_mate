@@ -174,7 +174,7 @@ def canonical_make(value):
 
 def canonical_fuel(value):
     value = normalized(value)
-    return {"가솔린": "휘발유", "hev": "하이브리드", "가솔린하이브리드": "하이브리드",
+    return {"가솔린": "휘발유", "gasoline": "휘발유", "petrol": "휘발유", "hev": "하이브리드", "가솔린하이브리드": "하이브리드",
             "휘발유하이브리드": "하이브리드", "ev": "전기"}.get(value, value)
 
 
@@ -326,6 +326,12 @@ def retrieve_for_assistant(question, identity, pointer_file, expected_sha256, ba
         return empty_result("unavailable")
 
 
+def manual_links(path):
+    manuals, _ = read_json(path, 1024 * 1024)
+    return [{**manual, "sections": [{k: v for k, v in section.items() if k != "summary"}
+                                     for section in manual["sections"]]} for manual in manuals]
+
+
 def reviewed_corpus(path):
     manuals, _ = read_json(path, 1024 * 1024)
     docs, chunks = [], []
@@ -354,6 +360,7 @@ def build(prepared_index, output_dir, backend, *, manuals=None):
         index, _ = read_json(prepared_index, MAX_INDEX_BYTES)
     else:
         index = reviewed_corpus(manuals)
+        documents.write_json(output_dir / "links.json", manual_links(manuals))
         key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not key:
             raise ValueError("OPENAI_API_KEY is required to embed reviewed manuals.")
@@ -368,6 +375,10 @@ def build(prepared_index, output_dir, backend, *, manuals=None):
     pointer.update(document_count=len(index["documents"]), chunk_count=len(index["chunks"]),
                    created_at=datetime.now(timezone.utc).isoformat(), storage=storage, index_relative_path=relative)
     target = output_dir / ("active_collection.json" if backend == "pgvector" else "local_collection.json")
+    if target.is_file():
+        previous, _ = read_json(target, 65536)
+        if {k: v for k, v in previous.items() if k != "created_at"} == {k: v for k, v in pointer.items() if k != "created_at"}:
+            pointer["created_at"] = previous["created_at"]
     documents.write_json(target, pointer)
     return {"collection_id": index["collection_id"], "document_count": len(index["documents"]),
             "chunk_count": len(index["chunks"]), "pointer_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),

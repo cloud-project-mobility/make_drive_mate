@@ -1,4 +1,4 @@
-"""Build the two public DriveMate launch records and their text/photo retrieval vectors.
+"""Build the public DriveMate launch records and their text/photo retrieval vectors.
 
 Use --model-dir with the pinned ONNX files and tokenizer listed in README. Input photos
 are fetched from Wikimedia Commons. Only public catalog data enters the encoder.
@@ -28,8 +28,8 @@ MODEL_FILES = {
 }
 PROMPTS = {
     "dimensions": "What are the vehicle body dimensions, length width height and wheelbase in millimeters?",
-    "power": "What battery capacity and motor power does this electric vehicle have, in kWh and kW?",
-    "photo": "A photograph of the exterior of the Hyundai electric car.",
+    "power": "Vehicle powertrain specifications: engine displacement, fuel and peak power or battery capacity and electric motor power.",
+    "photo": "A photograph of the exterior of the Hyundai car.",
 }
 
 
@@ -53,10 +53,13 @@ def photo(row, cache):
     target = ASSETS / (row["id"] + ".jpg")
     if hashlib.sha256(original.read_bytes()).hexdigest() != row["originalSHA256"]:
         raise ValueError("Original image has changed; review the new photo and license before indexing")
-    with Image.open(original) as downloaded:
-        image = ImageOps.exif_transpose(downloaded).convert("RGB")
-        image.thumbnail((960, 960), Image.Resampling.LANCZOS)
-        image.save(target, quality=87, optimize=True)
+    if row.get("preserveOriginal"):
+        shutil.copyfile(original, target)
+    else:
+        with Image.open(original) as downloaded:
+            image = ImageOps.exif_transpose(downloaded).convert("RGB")
+            image.thumbnail((960, 960), Image.Resampling.LANCZOS)
+            image.save(target, quality=87, optimize=True)
     shutil.copyfile(target, SERVER / "images" / target.name)
     return original, target, url
 
@@ -110,10 +113,13 @@ def main():
     for row in rows:
         key = row["id"]
         original, packaged, url = photo(row, args.photo_cache)
-        identity = f'{row["year"]} Hyundai {row["english"]} electric {row["shape"]}'
+        electric = row["powertrain"] == "EV"
+        drive = "electric" if electric else "gasoline"
+        identity = f'{row["year"]} Hyundai {row["english"]} {drive} {row["shape"]}'
         descriptions = {
             "dimensions": f'{identity}. Body dimensions: length {row["length"]} mm, width {row["width"]} mm, height {row["height"]} mm, wheelbase {row["wheelbase"]} mm.',
-            "power": f'{identity}. Battery capacity {row["battery"]} kWh and maximum motor output {row["power"]} kW.',
+            "power": (f'{identity}. Battery capacity {row["battery"]} kWh and maximum motor output {row["power"]} kW.' if electric else
+                      f'{identity}. Gasoline engine displacement {row["displacementCc"]} cc, peak output {row["powerPs"]} metric horsepower at {row["rpm"]} rpm.'),
         }
         index["vehicles"][key] = {
             **{k: encode_text(v) for k, v in descriptions.items()}, "photo": encode_image(packaged),
@@ -121,10 +127,10 @@ def main():
             "packagedSHA256": hashlib.sha256(packaged.read_bytes()).hexdigest(),
         }
         catalog.append(dict(id=key, manufacturer="현대", model=row["model"], generation=row["generation"],
-                            yearFrom=row["year"], yearTo=row["year"], powertrains=["EV"],
+                            yearFrom=row["year"], yearTo=row["year"], powertrains=[row["powertrain"]],
                             imageSourceUrl="https://commons.wikimedia.org/wiki/File:" + quote(row["photoFile"]),
-                            imageAuthor=row["photoAuthor"], imageLicense="CC0 1.0",
-                            imageLicenseUrl="https://creativecommons.org/publicdomain/zero/1.0/",
+                            imageAuthor=row["photoAuthor"], imageLicense=row["photoLicense"],
+                            imageLicenseUrl=row["photoLicenseUrl"],
                             representative=True, note=row["photoNote"], imageObjectKey=f"data/vehicle-catalog/{key}.jpg"))
     dump(ASSETS / "launch-vectors.json", index, compact=True)
     dump(catalog_path, catalog)

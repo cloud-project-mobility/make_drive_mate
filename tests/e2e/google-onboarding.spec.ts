@@ -1,5 +1,7 @@
 import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import paths from '../fixtures/navigation-seoul.json';
+import { haversineMeters } from '../../src/domain/gps';
 import catalog from '../../assets/vehicles/catalog.json';
 import { readLocalSnapshot } from '../../src/services/deviceGarage';
 
@@ -48,7 +50,7 @@ function deferred() {
 
 async function fixture(
   page: Page,
-  options: { delayedCompletion?: boolean; delayedCalendar?: boolean } = {},
+  options: { delayedCompletion?: boolean; delayedCalendar?: boolean; road?: keyof typeof paths } = {},
 ) {
   const completeGate = deferred();
   const calendarGate = deferred();
@@ -263,8 +265,8 @@ async function fixture(
             id: station ? 'synthetic-seoul-station' : 'synthetic-city-hall',
             name: query,
             address: station ? '합성 주소: 서울역' : '합성 주소: 서울시청',
-            longitude: station ? 126.9706 : 126.978,
-            latitude: station ? 37.5547 : 37.5665,
+            longitude: options.road ? paths[options.road].coordinates.at(-1)![0] : station ? 126.9706 : 126.978,
+            latitude: options.road ? paths[options.road].coordinates.at(-1)![1] : station ? 37.5547 : 37.5665,
           },
         ],
       });
@@ -272,10 +274,12 @@ async function fixture(
     if (path.endsWith('/routes')) {
       const body = route.request().postDataJSON();
       calls.routes.push(body);
+      const road = options.road ? paths[options.road].coordinates.map(([longitude, latitude]) => ({longitude, latitude})) : null;
+      const distance = road?.reduce((total, point, i) => total + (i ? haversineMeters(point, road[i-1]) : 0), 0);
       return fulfill(route, {
         source: 'live',
-        distance_m: 2200,
-        geometry: [body.origin, body.destination],
+        distance_m: distance ? Math.round(distance) : 2200,
+        geometry: road ?? [body.origin, body.destination],
         duration_s: 1620,
         arrival_at: body.arrival_at,
         departure_at: new Date(
@@ -490,28 +494,22 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   );
 });
 
-test('Hyundai launch facts link to the domestic specification and credited photograph in search and chat', async ({
-  page,
-}) => {
-  await page.goto('/vehicle-specs');
-  const input = page.getByRole('textbox', { name: '차종·연식·제원 검색' });
-  await input.fill('2021 아이오닉 5 전장');
-  await expect(page.getByText(/전장 4,635 mm/)).toBeVisible();
-  await expect(page.getByRole('link', { name: /사진 원본 · crash71100/ })).toHaveAttribute('href', /^https:\/\/upload\.wikimedia\.org\//);
-  await input.fill('2022 IONIQ 6 배터리 용량');
-  await expect(page.getByText('배터리 77.4 kWh · 최고출력 168 kW')).toBeVisible();
-  await expect(page.getByText(/영국에서 촬영한 2023/)).toBeVisible();
-  await input.fill('2023 아이오닉 6 전장');
-  await expect(page.getByText(/이 조건으로 확인한 출시 제원이 없어요/)).toBeVisible();
+test('registered vehicle opens its own manual and sourced engine specification', async ({ page }) => {
   const setup = await fixture(page);
   await signIn(page);
   await registerOfficialSample(page, setup.calls);
+  await page.getByRole('tab', { name: '내 차', exact: true }).click();
+  await page.getByRole('button', { name: '차량 문서', exact: true }).click();
+  await expect(page.getByRole('link', { name: /취급설명서 PDF 열기/ })).toHaveAttribute('href',
+    'https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR');
+  await expect(page.getByRole('link', { name: /엔진 오일량 점검/ })).toHaveAttribute('href', /AD\/2016\/ko_KR#page=924$/);
+  await expect(page.getByText(/쏘나타|아이오닉/)).toHaveCount(0);
+  await page.getByRole('button', { name: '뒤로', exact: true }).first().click();
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
-  await page.getByRole('textbox', { name: 'AI 상담 질문' }).fill('2022 아이오닉 6 배터리 용량은?');
+  await page.getByRole('textbox', { name: 'AI 상담 질문' }).fill('내 차 배기량과 최고출력은?');
   await page.getByRole('button', { name: 'AI에게 보내기' }).click();
-  await expect(page.getByText('배터리 77.4 kWh · 최고출력 168 kW')).toBeVisible();
-  await expect(page.getByRole('link', { name: /현대자동차 국내 제원 원문/ })).toHaveAttribute('href',
-    'https://www.hyundai.com/kr/ko/brand/brandstory/heritage/2022-ioniq6');
+  await expect(page.getByText('휘발유 · 배기량 1,591 cc · 최고출력 132 PS')).toBeVisible();
+  await expect(page.getByRole('link', { name: /현대자동차 국내 제원 원문/ })).toHaveAttribute('href', /2015-avante-ad$/);
 });
 
 test('direct directions show emergency GPS and only save a drive after confirmation', async ({
@@ -582,6 +580,78 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   expect(setup.calls.calendar).toBe(0);
   expect(setup.calls.calendarWeeks).toBe(0);
 });
+
+for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
+  test(`GPS stream follows the ${road} road and saves on confirmation`, async ({ page }) => {
+    const calendar = road === 'seoulStationCityHall';
+    const coordinates = paths[road].coordinates.map(([longitude, latitude]) => ({ longitude, latitude }));
+    const initial = coordinates[0];
+    const setup = await fixture(page, { road });
+    await signIn(page);
+    await registerOfficialSample(page, setup.calls);
+    await page.clock.install();
+    await page.evaluate((origin) => {
+      const listeners = new Map<number, PositionCallback>();
+      const sample = (at: typeof origin) => ({
+        coords: { ...at, accuracy: 6, speed: null, altitude: null, altitudeAccuracy: null, heading: null },
+        timestamp: Date.now(),
+      }) as GeolocationPosition;
+      let sequence = 0;
+      Object.defineProperties(navigator.geolocation, {
+        getCurrentPosition: { configurable: true, value: (cb: PositionCallback) => cb(sample(origin)) },
+        watchPosition: { configurable: true, value: (cb: PositionCallback) => {
+          listeners.set(++sequence, cb);
+          return sequence;
+        } },
+        clearWatch: { configurable: true, value: (id: number) => listeners.delete(id) },
+      });
+      window.addEventListener('drivemate-test-location', (e) => {
+        for (const cb of listeners.values()) cb(sample((e as CustomEvent).detail));
+      });
+    }, initial);
+    if (calendar) {
+      await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
+      await page.getByRole('button', { name: '일정 장소로 길안내', exact: true }).click();
+      await expect(page.getByRole('textbox', { name: '도착지', exact: true })).toHaveValue('서울시청');
+    } else {
+      await page.getByRole('button', { name: '길안내', exact: true }).click();
+      await page.getByRole('textbox', { name: '도착지', exact: true }).fill('강남역 인근');
+    }
+    const destination = calendar ? '서울시청' : '강남역 인근';
+    await page.getByRole('button', { name: `도착지로 ${destination} 선택`, exact: true }).click();
+    await page.getByRole('button', { name: '이 경로로 안내 시작', exact: true }).click();
+    await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+    await expect.poll(() => setup.calls.routes.length).toBe(1);
+    const frame = page.frameLocator('iframe[title="DriveMate 경로 지도"]');
+    // Capture the messages actually delivered to the map, with the external SDK offline.
+    await frame.locator('body').evaluate(() => {
+      window.addEventListener('message', (e) => {
+        if (e.data?.type === 'position' && e.data.data) {
+          document.body.dataset.testPosition = JSON.stringify(e.data.data);
+        }
+      });
+    });
+    for (const point of coordinates) {
+      await page.clock.fastForward(4500);
+      await page.evaluate((p) => window.dispatchEvent(new CustomEvent('drivemate-test-location', { detail: p })), point);
+      await expect.poll(async () => {
+        const raw = await frame.locator('body').getAttribute('data-test-position');
+        return raw ? haversineMeters(JSON.parse(raw), point) : Infinity;
+      }).toBeLessThan(5);
+    }
+    await expect(page.getByRole('heading', { name: '목적지에 도착했어요' })).toBeVisible();
+    expect(setup.calls.routes).toHaveLength(1);
+    await page.getByRole('button', { name: '안내 종료', exact: true }).click();
+    await page.getByRole('button', { name: '주행 종료 · 기록 저장', exact: true }).click();
+    await expect.poll(async () => {
+      const result = readLocalSnapshot(await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')!)).parsed;
+      if (!result.ok) return false;
+      const trip = result.state.trips.find((t) => t.destination === destination);
+      return !!trip && trip.distanceKm > 0.1 && !trip.planId && !result.state.plans.length;
+    }).toBe(true);
+    expect(setup.calls.calendarWeeks > 0).toBe(calendar);
+  });
+}
 
 test('cancelling synthetic Google completion cannot install a late session or import any Hyundai data', async ({
   page,

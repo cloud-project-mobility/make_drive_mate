@@ -1,0 +1,43 @@
+{
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "sections": 10,
+  "corpus_sha256": "ec64e05aac3e8f6224d73ef0be6f7e8cfbefaa0531ee8c23cfdf6ef51650b0dd",
+  "method": "bm25+local-cosine-rrf",
+  "cases": [
+    {
+      "model": "아반떼",
+      "year": 2016,
+      "fuel": "휘발유",
+      "question": "가솔린 엔진 오일량 점검 방법은?",
+      "status": "matched",
+      "sources": [
+        {
+          "id": "avante-ad-2016:gasoline-oil",
+          "url": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924"
+        }
+      ]
+    },
+    {
+      "model": "쏘나타",
+      "year": 2019,
+      "fuel": "휘발유",
+      "question": "차량 전장과 축거는 얼마인가요?",
+      "status": "matched",
+      "sources": [
+        {
+          "id": "sonata-dn8-2019:dimensions",
+          "url": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13"
+        }
+      ]
+    },
+    {
+      "model": "아반떼",
+      "year": 2016,
+      "fuel": "경유",
+      "question": "엔진 오일량을 어디서 확인하나요?",
+      "status": "no_match",
+      "sources": []
+    }
+  ]
+}

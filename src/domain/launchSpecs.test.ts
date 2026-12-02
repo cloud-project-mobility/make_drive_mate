@@ -27,3 +27,10 @@ test('launch spec search filters exact model year and trim before vector ranking
   );
   assert.equal(searchLaunchSpecs('아이오닉 6 사진')[0].topic, 'photo');
 });
+
+test('registered combustion model never borrows an electric, diesel or another model’s specifications', () => {
+  const owner = { make: '현대', model: '아반떼', model_year: 2016, fuel: '휘발유' };
+  assert.equal(searchLaunchSpecs('내 차 배기량', owner)[0].row.displacementCc, 1591);
+  assert.deepEqual(searchLaunchSpecs('2022 아이오닉 6 사진', owner), []);
+  assert.deepEqual(searchLaunchSpecs('배기량', { ...owner, fuel: '경유' }), []);
+});

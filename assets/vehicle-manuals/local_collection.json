@@ -1,0 +1,15 @@
+{
+  "schema_version": "vehicle-rag-v1",
+  "purpose": "public_vehicle",
+  "collection_id": "rag-ec64e05aac3e8f6224d7",
+  "corpus_sha256": "ec64e05aac3e8f6224d73ef0be6f7e8cfbefaa0531ee8c23cfdf6ef51650b0dd",
+  "embedding_model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "document_count": 10,
+  "chunk_count": 10,
+  "created_at": "2026-12-02T16:23:21.706535+00:00",
+  "storage": {
+    "backend": "local"
+  },
+  "index_relative_path": "collections/rag-ec64e05aac3e8f6224d7.json"
+}

@@ -9,6 +9,7 @@ type Matches = { source: ProviderSource; places: Place[] };
 
 export function PlaceSearchField({
   kind,
+  initialQuery,
   value,
   error,
   active,
@@ -18,6 +19,7 @@ export function PlaceSearchField({
   onSelect,
 }: {
   kind: 'origin' | 'destination';
+  initialQuery?: string;
   value: string;
   error?: string;
   active: boolean;
@@ -28,7 +30,7 @@ export function PlaceSearchField({
 }) {
   const label = kind === 'origin' ? '출발지' : '도착지';
   const { client, session } = useBackend();
-  const [search, setSearch] = useState<Search | null>(null);
+  const [search, setSearch] = useState<Search | null>(() => initialQuery?.trim() ? { query: initialQuery.trim(), immediate: true } : null);
   const [response, setResponse] = useState<{
     search: Search;
     matches?: Matches;

@@ -119,7 +119,7 @@ function SelectStops({
     origin: plan.originPoint,
     destination: plan.destinationPoint,
   });
-  const [active, setActive] = useState<'origin' | 'destination' | null>(null);
+  const [active, setActive] = useState<'origin' | 'destination' | null>(direct && plan.destination ? 'destination' : null);
   const locating = useRef<AbortController | null>(null);
   const [gpsMessage, setGpsMessage] = useState(
     direct && !plan.originPoint ? '출발 위치를 확인하고 있어요…' : '',
@@ -168,6 +168,7 @@ function SelectStops({
         <PlaceSearchField
           key={kind}
           kind={kind}
+          initialQuery={kind === 'destination' && direct ? plan.destination : undefined}
           value={names[kind]}
           active={active === kind}
           onActivate={() => setActive(kind)}
@@ -423,7 +424,7 @@ function Guidance({
           <Text style={s.secondary}>약 {distanceLabel(match.toTurn)} 앞</Text>
         )}
       </View>
-      <NavigationMap data={mapData} position={visible ? fix : null} />
+      <NavigationMap data={mapData} position={visible && fix ? (match && match.separation <= 20 ? match.projected : fix) : null} />
       <View style={s.bottom}>
         <View style={s.row}>
           <Icon name="map-pin" color={C.primary} />

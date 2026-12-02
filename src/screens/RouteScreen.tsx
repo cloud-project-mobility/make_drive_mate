@@ -1,3 +1,4 @@
+import { calendarDestination } from '../services/calendarDestination';
 import React, { useRef, useState } from 'react';
 import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -26,7 +27,7 @@ import LiveLocationCard from '../components/LiveLocationCard';
 import NavigationView, { type NavigationStops } from './NavigationView';
 
 export default function RouteScreen() {
-  const { id, mode } = useLocalSearchParams<{ id?: string; mode?: string }>();
+  const { id, mode, event } = useLocalSearchParams<{ id?: string; mode?: string; event?: string }>();
   const { state, getCurrentState } = useApp();
   const { session, client } = useBackend();
   const now = useNow();
@@ -270,7 +271,7 @@ export default function RouteScreen() {
             key={`${session.user.id}:${navigationId}`}
             direct={!plan}
             vehicleId={vehicle?.id}
-            plan={plan ?? directRoute ?? { origin: '', destination: '' }}
+            plan={plan ?? directRoute ?? { origin: '', destination: calendarDestination(client, session.user.id, event) }}
             onEnd={endNavigation}
             onStartLocation={startNavigationLocation}
             locationError={feedback || recorder.error}

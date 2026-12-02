@@ -1,0 +1,156 @@
+[
+  {
+    "document_id": "avante-ad-2016",
+    "title": "현대 아반떼 2016 한국어 취급설명서",
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "아반떼",
+      "year_from": 2016,
+      "year_to": 2016,
+      "fuel_types": [
+        "휘발유"
+      ]
+    },
+    "sections": [
+      {
+        "id": "after-collision",
+        "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+        "page": 903,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903"
+      },
+      {
+        "id": "dimensions",
+        "section": "차량 제원 · 8-2",
+        "page": 984,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=984"
+      },
+      {
+        "id": "gasoline-oil",
+        "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+        "page": 924,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924"
+      }
+    ],
+    "catalog_id": "avante-ad-2016",
+    "powertrain": "ICE",
+    "manual_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR"
+  },
+  {
+    "document_id": "sonata-dn8-2019",
+    "catalog_id": "sonata-dn8-2019",
+    "powertrain": "ICE",
+    "title": "현대 쏘나타 2019 한국어 취급설명서",
+    "manual_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR",
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "쏘나타",
+      "year_from": 2019,
+      "year_to": 2019,
+      "fuel_types": [
+        "휘발유"
+      ]
+    },
+    "sections": [
+      {
+        "id": "dimensions",
+        "section": "차량 제원 및 타이어 · 1-8",
+        "page": 13,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13"
+      }
+    ]
+  },
+  {
+    "document_id": "avante-cn7-2023",
+    "title": "현대 아반떼 2023 한국어 취급설명서",
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "아반떼",
+      "year_from": 2023,
+      "year_to": 2023,
+      "fuel_types": [
+        "휘발유",
+        "LPG"
+      ]
+    },
+    "sections": [
+      {
+        "id": "daily-check",
+        "section": "일상 점검 · 9-6",
+        "page": 374,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374"
+      },
+      {
+        "id": "service-conditions",
+        "section": "정기 점검 · 9-7",
+        "page": 375,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375"
+      },
+      {
+        "id": "cold-tires",
+        "section": "타이어 및 휠 점검 · 9-28",
+        "page": 396,
+        "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396"
+      }
+    ],
+    "catalog_id": "avante-cn7-pe",
+    "powertrain": "ICE",
+    "manual_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR"
+  },
+  {
+    "document_id": "k5-dl3kh-2024",
+    "title": "기아 K5 하이브리드 2024 한국어 사용 설명서",
+    "applicability": {
+      "scope": "model_specific",
+      "make": "기아",
+      "model": "K5",
+      "year_from": 2024,
+      "year_to": 2024,
+      "fuel_types": [
+        "하이브리드"
+      ]
+    },
+    "sections": [
+      {
+        "id": "service-conditions",
+        "section": "정기 점검 · 가혹 조건",
+        "page": null,
+        "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html"
+      },
+      {
+        "id": "oil-check",
+        "section": "정기 점검 · 통상 조건과 엔진 오일",
+        "page": null,
+        "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html"
+      }
+    ],
+    "catalog_id": "k5-dl3-pe",
+    "powertrain": "HYB"
+  },
+  {
+    "document_id": "ioniq5-ne1-2024",
+    "title": "현대 아이오닉 5 2024 한국어 취급설명서",
+    "applicability": {
+      "scope": "model_specific",
+      "make": "현대",
+      "model": "아이오닉 5",
+      "year_from": 2024,
+      "year_to": 2024,
+      "fuel_types": [
+        "전기"
+      ]
+    },
+    "sections": [
+      {
+        "id": "driving-range",
+        "section": "전기차 시작하기 · 주행가능거리",
+        "page": null,
+        "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html"
+      }
+    ],
+    "catalog_id": "ioniq5-ne",
+    "powertrain": "EV"
+  }
+]

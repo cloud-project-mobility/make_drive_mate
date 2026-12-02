@@ -1,0 +1,20 @@
+{
+  "provider": "Kakao Mobility",
+  "input": "공개 실험 좌표",
+  "results": [
+    {
+      "name": "서울역에서 서울시청",
+      "meters": 2720,
+      "sections": 1,
+      "roads": 9,
+      "url": "https://apis-navi.kakaomobility.com/v1/directions?origin=126.9706,37.5547&destination=126.9780,37.5665&priority=RECOMMEND&summary=false&alternatives=false"
+    },
+    {
+      "name": "강남역 인근",
+      "meters": 1269,
+      "sections": 1,
+      "roads": 7,
+      "url": "https://apis-navi.kakaomobility.com/v1/directions?origin=127.0276,37.4979&destination=127.0271,37.5008&priority=RECOMMEND&summary=false&alternatives=false"
+    }
+  ]
+}

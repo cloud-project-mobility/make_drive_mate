@@ -1,0 +1,61 @@
+{
+  "account_id": "229251310712",
+  "target_region": "ap-northeast-2",
+  "preserved_cloudfront_id": "E3JRLPFJORCDT7",
+  "preserved_https_origin": "https://d3p5p0ti3es5d7.cloudfront.net",
+  "source_region": "ap-southeast-2",
+  "stage": "seoul_serving_cleanup_pending",
+  "database_migration": {
+    "phase": "restore",
+    "verified": true,
+    "all_row_digests_match": true,
+    "table_count": 14,
+    "row_count": 27,
+    "archive_sha256": "163a3d7a936b6212c6e2c3da1d404b6ce475f56c380841bda7752145b981509e",
+    "rehearsal": false
+  },
+  "source_writes_frozen": true,
+  "oauth_encryption_key_preserved": true,
+  "app_db_password_preserved": true,
+  "cloudfront_replacement": false,
+  "app_image": {
+    "source_revision": "db7c92b823901ef1ee896227578c25ee671455e3",
+    "image_tag": "google-onboarding-20261202-092826",
+    "image_digest": "sha256:8ef5eaa9c87428069a16f58209f2a83dc0996517d17b52e85b76a818bc52939c",
+    "linux_amd64_digest": "sha256:fa89a06abe55941059169c9eabb24b3d5cd6ed4b28bde83bf546d70c1c89b3d7",
+    "image_manifest_sha256": "319136829f9c376bfc74b41dc4f0b3b93d2cd26628c064a329440cb243019bb0",
+    "ecr_scan_status": "COMPLETE",
+    "finding_severity_counts": {},
+    "jar_sha256": "44e269b51078bc69933729135d6fd590cce4570c7bf088401c42dae496d7934d",
+    "web_entry": "entry-ba24a7a83cb19aabbf9b6deaf8b56473.js"
+  },
+  "resources": {
+    "cluster": "drivemate-seoul-foundation-20261202-Cluster-etZgbORPS9EC",
+    "repository": "drivemate-seoul-foundation-20261202-repository-nenj4sic00uq",
+    "service": "drivemate-seoul-service-20261202-Service-7JKq9olls0nF",
+    "database_id": "drivemate-seoul-database-20261202-database-6oijagwwj1nt",
+    "vpc_origin": "vo_3HfbupeIJJ5BJnT2xGNxue",
+    "deployment_role": "arn:aws:iam::229251310712:role/drivemate-seoul-cicd-20261202-DeployRole-b9p7zdD1tNpm"
+  },
+  "unrelated_board_study_preserved": true,
+  "sydney_cleanup_complete": false,
+  "temporary_migration_roles_removed": false,
+  "actual_oidc_workflow_verified": false,
+  "cloudfront_status": "Deployed",
+  "seoul_api_health_http": 200,
+  "seoul_alb_healthy": true,
+  "api_and_nginx_healthy": true,
+  "github_oidc_role_enabled": true,
+  "public_smoke": {
+    "passed": 5,
+    "checks": [
+      "health200_live",
+      "unauthenticated401",
+      "vehicle_catalog_image",
+      "google_secure_cookie_pkce",
+      "invalid_callback400"
+    ],
+    "server_secret_leaks_detected": 0
+  },
+  "sydney_compute_cleanup_started": true
+}

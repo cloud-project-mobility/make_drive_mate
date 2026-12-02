@@ -1,0 +1,42 @@
+{
+  "account_id": "229251310712",
+  "region": "ap-northeast-2",
+  "hours_per_month": 730,
+  "pricing_effective_date": "2026-11-01",
+  "currency": "USD",
+  "items": {
+    "fargate_vcpu_hour": 0.04656,
+    "fargate_gib_hour": 0.00511,
+    "fargate_1vcpu_3gib_month": 45.1797,
+    "rds_t4g_micro_single_az_hour": 0.025,
+    "rds_compute_month": 18.25,
+    "rds_gp3_gb_month": 0.131,
+    "rds_20gb_month": 2.62,
+    "alb_hour": 0.0225,
+    "alb_base_month": 16.425,
+    "public_ipv4_hour": 0.005,
+    "one_task_ipv4_month": 3.65
+  },
+  "baseline_monthly_usd": 86.1247,
+  "excluded": [
+    "ALB LCU",
+    "CloudFront",
+    "S3",
+    "ECR",
+    "Secrets Manager",
+    "logs",
+    "data transfer",
+    "external APIs",
+    "tax",
+    "RDS surplus CPU credits",
+    "temporary overlap during migration",
+    "retained backup storage"
+  ],
+  "sources": [
+    "https://aws.amazon.com/fargate/pricing/",
+    "https://aws.amazon.com/rds/postgresql/pricing/",
+    "https://aws.amazon.com/elasticloadbalancing/pricing/",
+    "https://aws.amazon.com/vpc/pricing/"
+  ],
+  "verification": "AWS Price List API read-only by independent agent"
+}

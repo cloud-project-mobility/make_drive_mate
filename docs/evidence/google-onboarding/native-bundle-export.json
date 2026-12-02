@@ -1,0 +1,30 @@
+{
+  "source_revision": "db7c92b823901ef1ee896227578c25ee671455e3",
+  "app_version": "1.1.0",
+  "android_version_code": 7,
+  "bundles": [
+    {
+      "platform": "android",
+      "bundle": "android/_expo/static/js/android/entry-aa5fff5c5470c046f820f4577969b8fc.hbc",
+      "bytes": 3661324,
+      "sha256": "b13aa7f78794a03aea94ab2abf148cc58feb676b10cde287f034a1b6ecff1d72",
+      "api_origin_present": true,
+      "background_task_present": true,
+      "oauth_return_route_present": true,
+      "server_secret_keys_present": [],
+      "source_maps": 0
+    },
+    {
+      "platform": "ios",
+      "bundle": "ios/_expo/static/js/ios/entry-7fff81e1a53e15d85636de60e57ee52a.hbc",
+      "bytes": 3357848,
+      "sha256": "55e489f3cd0040924e3491b3555ce13973837c052454fb7e2fa715ae405fbf3f",
+      "api_origin_present": true,
+      "background_task_present": true,
+      "oauth_return_route_present": true,
+      "server_secret_keys_present": [],
+      "source_maps": 0
+    }
+  ],
+  "native_device_tested": false
+}

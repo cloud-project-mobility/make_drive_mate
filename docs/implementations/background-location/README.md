@@ -28,6 +28,8 @@
 
 [네이티브 기록 로직 테스트](../../evidence/google-onboarding/native-recorder-tests.json)는 25개가 통과했다. 실제 저장·기록 제어 코드를 대상으로 위치·알림 등 플랫폼 API를 모의 처리해 종료·취소·실패 재시도·중복 방지·계정 격리를 확인했다. 실제 기기의 GPS나 전경 서비스가 실행됐다는 의미는 아니다.
 
+[Android 1.1.0 APK 감사](../../evidence/google-onboarding/android-apk-1.1.0.json)는 다운로드 해시, 버전 코드 7, 위치·알림 권한, 위치 전경 서비스, 작업 이름, Google 복귀 경로와 배포 API 주소를 확인했다. 워크플로의 서명·ABI 검사도 통과했다. [Android·iOS 번들 감사](../../evidence/google-onboarding/native-bundle-export.json)는 서버 비밀 값과 소스맵이 포함되지 않았음을 확인한다. 내부 테스트용 APK이며 기기 주행 검증 결과와 구분한다.
+
 실기기 또는 명시적으로 합성 좌표를 사용하는 에뮬레이터에서는 다음을 별도로 확인한다.
 
 1. 출발 전에는 위치 권한 요청과 기록 서비스가 없고, 출발 시 요청 이유가 표시된다.

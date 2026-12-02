@@ -248,6 +248,12 @@ async function openServiceAccount(page: Page, baseURL: string, successfulRegistr
   await page.route('**/api/v1/**', async (route) => {
     const requested = new URL(route.request().url());
     expect(requested.origin).toBe(origin);
+    // This password-account fixture explicitly disables Google sign-in; the availability
+    // read is independent of the account actions asserted below.
+    if (requested.pathname === '/api/v1/auth/google/status' && route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, json: { configured: false } });
+      return;
+    }
     // The public reference catalog is read on mount, independently of account actions.
     if (requested.pathname !== '/api/v1/vehicle-catalog') calls.push(requested.pathname);
     if (requested.pathname.endsWith('/auth/login')) {
@@ -351,7 +357,13 @@ test('HTTPS service account hides server settings and explains account-specific 
   });
   const { calls } = await openServiceAccount(page, baseURL!);
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible();
-  await expect(page.getByText(/Google·AWS·현대 계정 로그인과는 별개/)).toBeVisible();
+  await expect(
+    page.getByText(
+      '기존 DriveMate 계정은 아래 이메일·비밀번호로 로그인한 뒤 Google 계정을 연결할 수 있어요.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByTestId('google-sign-in')).toBeDisabled();
   await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '서버 설정 펼치기', exact: true })).toHaveCount(0);
   expect(calls).toEqual([]);

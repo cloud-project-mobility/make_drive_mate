@@ -1,0 +1,155 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Recheck upcoming DriveMate journeys on a minute timer using the application's authenticated traffic endpoint.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: infra/aws/TRAFFIC-REMINDERS.md
+Parameters:
+  ScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Enable after the application accepts the Lambda credential.
+Resources:
+  TriggerSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: DriveMate route recheck trigger
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+        IncludeSpace: false
+  TickLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}
+      RetentionInDays: 7
+  TickRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SendTrafficTick
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref TriggerSecret
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt TickLogs.Arn
+  Tick:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.13
+      Handler: index.handler
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 45
+      Role: !GetAtt TickRole.Arn
+      Environment:
+        Variables:
+          TRIGGER_SECRET: !Ref TriggerSecret
+      Code:
+        ZipFile: |
+          import hashlib
+          import http.client
+          import os
+          import time
+
+          import boto3
+
+          secrets = boto3.client("secretsmanager")
+          cached_token = None
+          expires = 0.0
+
+
+          def token():
+              global cached_token, expires
+              now = time.monotonic()
+              if cached_token is None or now >= expires:
+                  cached_token = secrets.get_secret_value(SecretId=os.environ["TRIGGER_SECRET"])["SecretString"]
+                  expires = now + 300
+              return cached_token
+
+
+          def handler(event, context):
+              if event == {"operation": "fingerprint"}:
+                  # The SHA-256 verifier can be installed on the API without distributing the token.
+                  digest = hashlib.sha256(token().encode("ascii")).hexdigest()
+                  return {"sha256": digest}
+              if event not in ({"operation": "tick"}, {"operation": "tick", "source": "schedule"}):
+                  raise ValueError("unknown operation")
+              connection = http.client.HTTPSConnection("d3p5p0ti3es5d7.cloudfront.net", timeout=35)
+              try:
+                  connection.request("POST", "/api/v1/web-push/traffic-tick",
+                                     headers={"X-DriveMate-Trigger": token()})
+                  status = connection.getresponse().status
+              finally:
+                  connection.close()
+              print("traffic_tick origin=%s http_status=%d" % (event.get("source", "manual"), status))
+              if not 200 <= status < 300:
+                  raise RuntimeError("traffic tick HTTP %d" % status)
+              return {"status": status}
+  TickDelivery:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref Tick
+      Qualifier: '$LATEST'
+      MaximumRetryAttempts: 0
+      MaximumEventAgeInSeconds: 60
+  TimerGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: !Ref AWS::StackName
+  TimerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !GetAtt TimerGroup.Arn
+      Policies:
+        - PolicyName: InvokeTrafficTick
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Tick.Arn
+  Timer:
+    Type: AWS::Scheduler::Schedule
+    DependsOn: TickDelivery
+    Properties:
+      Name: traffic-recheck
+      GroupName: !Ref TimerGroup
+      State: !Ref ScheduleState
+      ScheduleExpression: rate(1 minute)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: !GetAtt Tick.Arn
+        RoleArn: !GetAtt TimerRole.Arn
+        Input: '{"operation":"tick","source":"schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+Outputs:
+  TickFunction:
+    Description: IAM-only function for scheduled ticks and fingerprint verification.
+    Value: !Ref Tick

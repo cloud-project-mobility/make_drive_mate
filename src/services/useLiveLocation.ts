@@ -109,25 +109,37 @@ export function useLiveLocation() {
     window.addEventListener('pagehide', pageHide);
     document.addEventListener('visibilitychange', hide);
     if (!navigator.onLine) offline();
-    const expiry = setInterval(() => {
-      const now = Date.now();
-      setPeerPositions((previous) =>
-        previous.filter((point) => now - Date.parse(point.received_at) < LOCATION_TTL_MS),
-      );
-      setOwnPosition((previous) =>
-        previous && now - Date.parse(previous.received_at) < LOCATION_TTL_MS ? previous : null,
-      );
-    }, 1_000);
     return () => {
       mounted.current = false;
       disconnect();
-      clearInterval(expiry);
       window.removeEventListener('offline', offline);
       window.removeEventListener('online', online);
       window.removeEventListener('pagehide', pageHide);
       document.removeEventListener('visibilitychange', hide);
     };
   }, [disconnect]);
+
+  const nextExpiry = Math.min(
+    ownPosition ? Date.parse(ownPosition.received_at) + LOCATION_TTL_MS : Infinity,
+    ...peerPositions.map((point) => Date.parse(point.received_at) + LOCATION_TTL_MS),
+  );
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = setTimeout(
+      () => {
+        const cutoff = Date.now() - LOCATION_TTL_MS;
+        setPeerPositions((points) => {
+          const current = points.filter((point) => Date.parse(point.received_at) > cutoff);
+          return current.length === points.length ? points : current;
+        });
+        setOwnPosition((point) =>
+          point && Date.parse(point.received_at) <= cutoff ? null : point,
+        );
+      },
+      Math.max(0, nextExpiry - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [nextExpiry]);
 
   const connect = useCallback(async () => {
     if (capability !== 'enabled') return;

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import closing
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import sqlite3
 import tempfile
 import zipfile
 
@@ -260,6 +262,27 @@ def prepare_artifacts(client, environment, runtime, mode):
     return artifact_root, hashes
 
 
+def prepare_auction(client, environment, artifacts, manifest_path):
+    """Load the code-reviewed immutable snapshot; data and credentials stay out of the image."""
+    manifest = strict_json(Path(manifest_path).read_bytes())
+    expected = digest(manifest.get("sha256"))
+    key = f"data/auction/{expected}/awards.sqlite3"
+    if (manifest.get("schema_version") != "auction-evidence-v1" or manifest.get("key") != key
+            or type(manifest.get("records")) is not int or manifest["records"] <= 0):
+        raise ValueError("Invalid auction release manifest")
+    destination = artifacts / "auction/awards.sqlite3"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    download_archive(client, bucket_from_env(environment), key, expected, destination)
+    with closing(sqlite3.connect(destination.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        metadata = strict_json(db.execute("SELECT document FROM metadata").fetchone()[0])
+        if (metadata.get("schema_version") != manifest["schema_version"]
+                or metadata.get("records") != manifest["records"]
+                or metadata.get("data_as_of") != manifest.get("data_as_of")
+                or db.execute("SELECT COUNT(*) FROM awards").fetchone()[0] != manifest["records"]):
+            raise ValueError("Auction release metadata mismatch")
+    return expected
+
+
 def publish_web(app_root, web_root):
     source = app_root / "dist"
     manifest = strict_json((app_root / "image-manifest.json").read_bytes())
@@ -319,6 +342,13 @@ def api_environment(environment, app_root, artifacts, hashes, runtime):
     })
     for key, value in {"DRIVEMATE_PROVIDER_MODE": "mock", "DRIVEMATE_ALLOW_LLM": "true" if result.get("OPENAI_API_KEY") else "false", "DRIVEMATE_LLM_DAILY_LIMIT": "20", "OPENAI_MODEL": "gpt-6-astra"}.items():
         result.setdefault(key, value)
+    if "auction/awards.sqlite3" in hashes:
+        result.update({
+            "DRIVEMATE_AUCTION_DB": str(artifacts / "auction/awards.sqlite3"),
+            "DRIVEMATE_AUCTION_DB_SHA256": hashes["auction/awards.sqlite3"],
+            "DRIVEMATE_AUCTION_WORKER": str(app_root / "backend/scripts/auction_evidence.py"),
+            "DRIVEMATE_RESIDENT_PRICE": "false",
+        })
     result.pop("LOGGING_FILE_NAME", None)
     if environment.get("DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256"):
         result.update({

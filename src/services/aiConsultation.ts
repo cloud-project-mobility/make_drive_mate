@@ -3,6 +3,7 @@ import { requestWithValuation } from './valuationRequest';
 import { isAuctionResult, type AuctionResult } from './onbidValuation';
 import type { AuctionAnalysisInput } from './auctionCache';
 import type { ConsultationContext, ConsultationVehicleIdentity } from '../domain/aiConsultation';
+import { isAuctionEvidence, type AuctionEvidence } from './auctionEvidence';
 
 export interface VehicleDocumentSource {
   source_id: string;
@@ -40,6 +41,7 @@ export interface AssistantResult {
   provider: { returned_model?: string; status?: string };
   price_generation_by_llm: false;
   vehicle_rag?: VehicleRagResult;
+  auction_evidence?: AuctionEvidence | null;
 }
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -148,7 +150,8 @@ export function isAssistantResult(value: unknown): value is AssistantResult {
     (value.valuation !== null && !isAuctionResult(value.valuation)) ||
     !Array.isArray(value.facts) ||
     value.facts.length > 100 ||
-    (value.vehicle_rag !== undefined && !isVehicleRagResult(value.vehicle_rag))
+    (value.vehicle_rag !== undefined && !isVehicleRagResult(value.vehicle_rag)) ||
+    (value.auction_evidence != null && !isAuctionEvidence(value.auction_evidence))
   )
     return false;
   const ids = new Set<string>();
@@ -174,6 +177,7 @@ export async function queryAssistant(
     previous_question?: string;
     history?: { question: string; answer: string }[];
     analysis?: AuctionAnalysisInput;
+    auction_analysis?: AuctionAnalysisInput;
     vehicle_identity?: ConsultationVehicleIdentity;
   },
 ): Promise<AssistantResult> {

@@ -10,7 +10,7 @@ import sys
 import threading
 
 from runtime import (api_environment, bucket_from_env, client_from_env,
-                     prepare_artifacts, publish_web, refresh_analytics, refresh_freshness, safe_key)
+                     prepare_artifacts, prepare_auction, publish_web, refresh_analytics, refresh_freshness, safe_key)
 
 APP = Path("/opt/drivemate")
 RUNTIME = APP / "runtime"
@@ -78,6 +78,8 @@ def main():
         if mode == "api":
             client = client_from_env(environment)
             artifacts, hashes = prepare_artifacts(client, environment, RUNTIME, mode)
+            hashes["auction/awards.sqlite3"] = prepare_auction(
+                client, environment, artifacts, APP / "container/auction-release.json")
             publish_web(APP, WEB)
             environment = api_environment(environment, APP, artifacts, hashes, RUNTIME)
             log("runtime_artifacts_verified", model_embedded_in_image=False)

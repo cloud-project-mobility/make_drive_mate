@@ -1,4 +1,4 @@
-"""Vehicle consultation: untrusted questions, bounded local facts, model-only numbers."""
+"""Vehicle consultation from bounded records, retrieved awards and public documents."""
 from __future__ import annotations
 
 import argparse
@@ -63,7 +63,10 @@ INSTRUCTIONS = (
     "직접 관련된 근거만 최대 여섯 개 선택합니다. answer는 짧은 자연스러운 설명입니다. "
     "answer에는 숫자, 금액, 수량, 연식, 기간, 수치 계산을 절대 쓰지 마세요. 차량명에 숫자가 "
     "있어도 '선택한 차량'이라고 지칭하고 모든 수치는 선택한 fact의 원문에 맡기세요. "
-    "가격/매도 시점/경제성/주행 예측은 analysis 사실이 없으면 유보하세요. 소비자 시세, 미래 "
+    "auction_ 근거는 실제 낙찰 사례의 검색·집계입니다. 내 차 예상 가격으로 바꾸지 마세요. "
+    "entered_cost_ 근거는 사용자가 입력한 유지비의 단순 계산입니다. "
+    "낙찰 사례가 없더라도 확인 가능한 차량 조건과 추가 확인 항목은 설명하세요. "
+    "가격 예측/최적 매도 시점은 실제 낙찰 사례만으로 알 수 없습니다. 소비자 시세, 미래 "
     "시장가격, 사고/차량 건강, 거래 보장, 최적 매도 시점은 알 수 없습니다. 무조건 팔거나 보유하라고 "
     "단정하지 마세요. 정비는 제조사 매뉴얼과 실물 점검을 권하고 안전을 진단하지 마세요. "
     "예시 데이터와 사용자 기록은 실제 연동/검증된 차량 상태로 표현하지 마세요. 정비 완료, 시점, 부품이 새것이라는 "
@@ -107,7 +110,9 @@ def parse_request(raw):
         request = json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_unique_object)
     except (ValueError, UnicodeError, RecursionError):
         raise WorkerError("INVALID_JSON", "Invalid consultation JSON.") from None
-    fields(request, {"question", "context"}, {"previous_question", "analysis", "vehicle_identity", "history"})
+    fields(request, {"question", "context"}, {"previous_question", "analysis", "auction_analysis", "vehicle_identity", "history"})
+    if "analysis" in request and "auction_analysis" in request:
+        raise WorkerError("INVALID_INPUT", "Choose one analysis mode.")
     request["question"] = text(request["question"])
     if "previous_question" in request:
         request["previous_question"] = text(request["previous_question"])
@@ -154,6 +159,13 @@ def parse_request(raw):
         if not isinstance(request["analysis"], dict) or "use_llm" in request["analysis"]:
             raise WorkerError("INVALID_INPUT", "Invalid analysis input.")
         request["analysis"] = parse_valuation(json.dumps(request["analysis"], allow_nan=False).encode())
+    if "auction_analysis" in request:
+        value = request["auction_analysis"]
+        if not isinstance(value, dict) or "use_llm" in value:
+            raise WorkerError("INVALID_INPUT", "Invalid auction search input.")
+        request["auction_analysis"] = parse_valuation(json.dumps(value, allow_nan=False).encode())
+        if "model_year" not in request["auction_analysis"]["vehicle"]:
+            raise WorkerError("INVALID_INPUT", "A confirmed model year is required.")
     return request
 
 
@@ -231,7 +243,7 @@ def validate_answer(value, facts):
     return answer, [lookup[i] for i in ids]
 
 
-def respond(request, selector, valuation=None, retrieval=None):
+def respond(request, selector, valuation=None, retrieval=None, auction=None):
     history = maintenance_history(request)
     facts = context_facts(request["context"])
     retrieval = empty_result("not_used") if history is not None else retrieval or empty_result("disabled")
@@ -249,7 +261,10 @@ def respond(request, selector, valuation=None, retrieval=None):
         "matched": "공개 제조사 문서의 검토된 요약입니다. 표시된 적용 차종·연식·연료와 실제 차량을 대조하세요. 원문 직접 인용, 실제 차량 상태 진단 또는 가격 근거가 아닙니다.",
     }
     facts.append({"id": "vehicle_rag_scope", "kind": "caution", "statement": scope_messages[retrieval["status"]]})
-    if valuation is not None:
+    if auction is not None:
+        from auction_evidence import fact_cards
+        facts += fact_cards(auction)
+    elif valuation is not None:
         facts += make_fact_cards(valuation["evidence"])
     else:
         facts.append({"id": "analysis_missing", "kind": "caution", "statement": "가격 분석 입력을 확인하지 않아 가격·보유비용 비교값이 없습니다. 차량 조건과 월 유지비를 확인한 뒤 분석하세요."})
@@ -294,12 +309,14 @@ def respond(request, selector, valuation=None, retrieval=None):
     return {"ok": True, "api_version": "assistant-v1", "status": status, "answer": answer,
             "facts": [{k: f[k] for k in ("id", "kind", "statement")} for f in selected if f["id"] not in source_lookup],
             "valuation": valuation, "provider": ({} if history is not None else _safe_llm_metadata(getattr(selector, "last_call", {}))),
-            "price_generation_by_llm": False, "vehicle_rag": vehicle_rag}
+            "price_generation_by_llm": False, "vehicle_rag": vehicle_rag, "auction_evidence": auction}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-bundle")
+    parser.add_argument("--auction-db")
+    parser.add_argument("--auction-db-sha256")
     parser.add_argument("--allow-llm", action="store_true")
     parser.add_argument("--vehicle-rag-enabled", action="store_true")
     parser.add_argument("--vehicle-collection")
@@ -326,13 +343,20 @@ def main(argv=None):
                 raise WorkerError("MODEL_UNAVAILABLE", "Server model unavailable.", 3)
             from onbid_model import load_bundle
             valuation = run_valuation(request["analysis"], load_bundle(path), allow_llm=False)
+        auction = None
+        if "auction_analysis" in request:
+            from auction_evidence import retrieve
+            try:
+                auction = retrieve(args.auction_db, request["auction_analysis"], args.auction_db_sha256)
+            except ValueError:
+                raise WorkerError("AUCTION_EVIDENCE_UNAVAILABLE", "Auction evidence unavailable.", 3) from None
         embedding_usage = {"embedding_input_tokens": 0}
         retrieval = empty_result("disabled")
         if args.vehicle_rag_enabled and needs_model:
             retrieval = retrieve_for_assistant(request["question"], request.get("vehicle_identity"),
                 args.vehicle_collection, args.vehicle_collection_sha256, args.vehicle_rag_backend,
                 os.environ.get("OPENAI_API_KEY", ""), usage=embedding_usage)
-        result = respond(request, selector, valuation, retrieval)
+        result = respond(request, selector, valuation, retrieval, auction)
         result["provider"].update(embedding_usage)
         if not needs_model:
             result["provider"]["status"] = "not_called"

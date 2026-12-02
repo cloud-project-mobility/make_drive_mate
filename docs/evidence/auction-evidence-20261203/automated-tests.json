@@ -1,0 +1,17 @@
+{
+  "native_device": "not_run",
+  "frontend_tests": 180,
+  "playwright_completed": 18,
+  "java": {
+    "errors": 0,
+    "failures": 0,
+    "suites": 31,
+    "tests": 146,
+    "skipped": 0
+  },
+  "expo_web_export": "passed",
+  "eslint": "passed",
+  "typescript": "passed",
+  "gpt_failure_retry": "passed_desktop_and_mobile",
+  "python_tests": 31
+}

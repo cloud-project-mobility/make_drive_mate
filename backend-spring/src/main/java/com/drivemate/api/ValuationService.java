@@ -17,7 +17,7 @@ public class ValuationService {
     static final int MAX_OUTPUT_BYTES = JsonWorkerProcess.MAX_OUTPUT_BYTES;
     private final JsonWorkerProcess runner;
     private final ResidentPriceWorker resident;
-    @Value("${DRIVEMATE_RESIDENT_PRICE:true}")
+    @Value("${DRIVEMATE_RESIDENT_PRICE:false}")
     private boolean useResident;
     private final String python;
     private final String worker;

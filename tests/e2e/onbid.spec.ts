@@ -112,8 +112,8 @@ async function login(page: Page, destination: 'analysis' | 'documents' = 'analys
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '로컬 테스트 계정 만들기', exact: true }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
-  await page.getByRole('button', { name: '가격 분석 상세', exact: true }).click();
+  // Archived ML analytics remain available by their explicit route, not in the new consultation.
+  await page.goto('/analysis');
   if (destination === 'documents') {
     await page.getByRole('button', { name: '분석 자료 보기', exact: true }).click();
   }

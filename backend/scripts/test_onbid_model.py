@@ -40,6 +40,29 @@ def fixture_data(count=400):
 
 
 class ModelContractTests(unittest.TestCase):
+    def test_explicit_dates_keep_recent_rows_in_train_and_purge_repeated_cars(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.csv"
+            data = fixture_data()
+            data.loc[350, "vehicle_group_id"] = data.loc[200, "vehicle_group_id"]
+            data.to_csv(path, index=False)
+            frame = load_data(path)
+        edges = ["2024-10-01", "2024-11-01", "2024-12-01"]
+        splits, dropped, info = chronological_group_split(frame, boundaries=edges)
+        self.assertEqual(len(dropped), 2)
+        self.assertEqual(info["method"], "explicit_calendar_boundaries_purge_crossing_groups")
+        self.assertEqual(splits["train"].sold_at.max(), pd.Timestamp("2024-09-30", tz="UTC"))
+        self.assertEqual(splits["validation"].sold_at.min(), pd.Timestamp(edges[0], tz="UTC"))
+        seen = set()
+        for part in splits.values():
+            self.assertFalse(seen.intersection(part.vehicle_group_id))
+            seen.update(part.vehicle_group_id)
+        for invalid in ([edges[1], edges[0], edges[2]], edges[:2],
+                        [edges[0], edges[1], "2026-01-01"],
+                        ["2024-01-01", edges[1], edges[2]]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                chronological_group_split(frame, boundaries=invalid)
+
     def test_calendar_split_drops_both_sides_of_repeated_vehicle(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.csv"

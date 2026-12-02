@@ -2,6 +2,11 @@ name: Build internal Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: Public HTTPS API origin (blank uses DRIVEMATE_GOOGLE_API_BASE_URL)
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -22,11 +27,42 @@ jobs:
       CI: '1'
       EXPO_NO_DOTENV: '1'
       EXPO_NO_TELEMETRY: '1'
-      EXPO_PUBLIC_API_BASE_URL: https://d2a3l7qimjk3ir.cloudfront.net
+      REQUESTED_API_BASE_URL: ${{ inputs.api_base_url || vars.DRIVEMATE_GOOGLE_API_BASE_URL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Validate and select the public API origin
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from urllib.parse import urlsplit
+
+          value = os.environ.get('REQUESTED_API_BASE_URL', '').strip()
+          message = 'Set api_base_url or DRIVEMATE_GOOGLE_API_BASE_URL to a public HTTPS origin without credentials, path, query or fragment.'
+          if not value or any(ord(character) < 33 or ord(character) > 126 for character in value):
+              raise SystemExit(message)
+          try:
+              parsed = urlsplit(value)
+              host = parsed.hostname or ''
+              valid = (
+                  parsed.scheme == 'https' and parsed.port in (None, 443)
+                  and parsed.username is None and parsed.password is None
+                  and parsed.path in ('', '/') and not parsed.query and not parsed.fragment
+                  and '.' in host and all(
+                      re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label)
+                      for label in host.split('.')
+                  )
+              )
+          except ValueError:
+              valid = False
+          if not valid:
+              raise SystemExit(message)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+              output.write(f'EXPO_PUBLIC_API_BASE_URL=https://{host}\n')
+          PY
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'

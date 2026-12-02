@@ -8,7 +8,7 @@ export interface RecorderContextValue {
   distanceKm: number;
   durationSeconds: number;
   accuracy: number | null;
-  position: { latitude: number; longitude: number } | null;
+  position: { latitude: number; longitude: number; timestamp: number } | null;
   error: string | null;
   backgroundActive: boolean;
   backgroundNotice: string | null;

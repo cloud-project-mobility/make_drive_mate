@@ -33,7 +33,11 @@ export function NativeTripRecorderProvider({ children }: { children: React.React
   const [distanceKm, setDistanceKm] = useState(0);
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [accuracy, setAccuracy] = useState<number | null>(null);
-  const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [position, setPosition] = useState<{
+    latitude: number;
+    longitude: number;
+    timestamp: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [backgroundActive, setBackgroundActive] = useState(false);
   const [backgroundNotice, setBackgroundNotice] = useState<string | null>(null);
@@ -123,7 +127,11 @@ export function NativeTripRecorderProvider({ children }: { children: React.React
       const point = record.accumulator.lastPoint;
       if (mounted.current) {
         setAccuracy(point?.accuracy ?? null);
-        setPosition(point ? { latitude: point.latitude, longitude: point.longitude } : null);
+        setPosition(
+          point
+            ? { latitude: point.latitude, longitude: point.longitude, timestamp: point.timestamp }
+            : null,
+        );
       }
     },
     [dispatch, display, getCurrentState, getGarageScope],
@@ -428,8 +436,9 @@ export function NativeTripRecorderProvider({ children }: { children: React.React
             });
             accumulator.current = result.accumulator;
             setAccuracy(location.coords.accuracy);
-            if (result.accepted) {
+            if (result.accepted || result.reason === 'noise') {
               setPosition({
+                timestamp: location.timestamp,
                 latitude: location.coords.latitude,
                 longitude: location.coords.longitude,
               });

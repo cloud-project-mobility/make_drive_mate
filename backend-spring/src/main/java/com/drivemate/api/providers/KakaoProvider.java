@@ -111,7 +111,17 @@ public class KakaoProvider {
                 String priority = text(summary.get("priority"), 20, false);
                 if (!Set.of("RECOMMEND", "TIME", "DISTANCE").contains(priority) || sections == null || !sections.isArray() || sections.size() != 1) throw new IllegalArgumentException();
                 List<Map<String, Object>> geometry = new ArrayList<>(), normalizedSections = new ArrayList<>();
+                List<Map<String, Object>> guidance = new ArrayList<>();
                 for (JsonNode section : sections) {
+                    JsonNode guides = section.path("guides");
+                    if (guides.isArray()) {
+                        for (JsonNode guide : guides) {
+                            Map<String, Object> point = providerPoint(guide);
+                            guidance.add(map("longitude", point.get("longitude"), "latitude", point.get("latitude"),
+                                "instruction", text(guide.get("guidance"), 1000, true), "type", integer(guide.get("type")),
+                                "distance_m", integer(guide.get("distance"))));
+                        }
+                    }
                     normalizedSections.add(map("distance_m", integer(section.get("distance")), "duration_s", integer(section.get("duration"))));
                     JsonNode roads = section.path("roads");
                     if (!roads.isMissingNode() && !roads.isArray()) throw new IllegalArgumentException();
@@ -122,7 +132,7 @@ public class KakaoProvider {
                     }
                 }
                 Map<String, Object> result = meta();
-                result.putAll(map("distance_m", distance, "duration_s", duration, "priority", priority, "origin", providerPoint(summary.get("origin")), "destination", providerPoint(summary.get("destination")), "sections", normalizedSections, "geometry", geometry, "computed_at", now(), "rejected_result_codes", rejected)); return result;
+                result.putAll(map("distance_m", distance, "duration_s", duration, "priority", priority, "origin", providerPoint(summary.get("origin")), "destination", providerPoint(summary.get("destination")), "sections", normalizedSections, "geometry", geometry, "guides", guidance, "computed_at", now(), "rejected_result_codes", rejected)); return result;
             }
             throw new ProviderException("route_unavailable", "해당 구간의 자동차 경로를 찾을 수 없습니다.", 422);
         } catch (IllegalArgumentException | NullPointerException error) { throw malformed(); }

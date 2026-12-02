@@ -23,6 +23,7 @@ import { dateLabel, durationLabel, RouteStops, TimeBreakdown, timeLabel } from '
 import { useNow } from './useNow';
 import { mapsUrl } from '../domain/routing';
 import LiveLocationCard from '../components/LiveLocationCard';
+import NavigationView from './NavigationView';
 
 export default function RouteScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -32,8 +33,9 @@ export default function RouteScreen() {
   const recorder = useTripRecorder();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<'finish' | 'cancel' | null>(null);
+  const [confirm, setConfirm] = useState<'finish' | 'navigation' | 'cancel' | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [navigationId, setNavigationId] = useState<string | null>(null);
   const [savedTrip, setSavedTrip] = useState<ActiveTrip | null>(null);
   const [settling, setSettling] = useState(false);
   const settlingRef = useRef(false);
@@ -175,6 +177,21 @@ export default function RouteScreen() {
       setFeedback('카카오맵을 열지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
     }
   }
+  function startNavigationLocation() {
+    if (recording || requesting) return;
+    if (active) void resume();
+    else void start();
+  }
+  function endNavigation() {
+    setNavigationId(null);
+    if (active) {
+      if (recording) recorder.pause();
+      setFinishError(null);
+      setConfirm('navigation');
+    } else if (requesting) {
+      void cancel();
+    }
+  }
   const footer = completed ? (
     <Button
       title="저장한 주행 기록 보기"
@@ -234,6 +251,15 @@ export default function RouteScreen() {
       subtitle={active ? '이동한 만큼, 정확하게 남겨요.' : '계획을 확인하고 편안하게 출발하세요.'}
       footer={footer}
     >
+      {session && plan && navigationId === plan.id && (
+        <NavigationView
+          key={`${session.user.id}:${plan.id}`}
+          plan={plan}
+          onEnd={endNavigation}
+          onStartLocation={startNavigationLocation}
+          locationError={feedback || recorder.error}
+        />
+      )}
       {requesting && (
         <Button title="위치 요청 취소" variant="ghost" onPress={cancel} loading={settling} />
       )}
@@ -295,10 +321,10 @@ export default function RouteScreen() {
       >
         <View style={s.modalBackdrop} testID="trip-confirmation">
           <Card style={s.modalCard}>
-            {confirm === 'finish' ? (
+            {confirm === 'finish' || confirm === 'navigation' ? (
               <>
                 <Text accessibilityRole="header" style={shared.heading}>
-                  주행을 마칠까요?
+                  {confirm === 'navigation' ? '이번 주행을 기록으로 남길까요?' : '주행을 마칠까요?'}
                 </Text>
                 <Text style={shared.muted}>
                   {vehicle?.name}에 {recorder.distanceKm.toFixed(2)} km와{' '}
@@ -316,7 +342,17 @@ export default function RouteScreen() {
                   testID="confirm-save-trip"
                 />
                 <Button
-                  title={finishError ? '일시 정지 화면으로 돌아가기' : '계속 기록하기'}
+                  title="저장하지 않고 종료"
+                  variant="secondary"
+                  onPress={cancel}
+                  disabled={settling}
+                />
+                <Button
+                  title={
+                    finishError || confirm === 'navigation'
+                      ? '일시 정지 화면으로 돌아가기'
+                      : '계속 기록하기'
+                  }
                   variant="ghost"
                   onPress={() => setConfirm(null)}
                   disabled={settling}
@@ -347,48 +383,27 @@ export default function RouteScreen() {
       </Modal>
       <View style={s.columns}>
         <View style={s.main}>
-          <LiveLocationCard />
           {origin && destination ? (
             <Card style={s.routeCard}>
-              <View style={s.diagram}>
-                <View style={s.gridLineOne} />
-                <View style={s.gridLineTwo} />
-                <View style={s.gridLineThree} />
-                <View style={s.diagramLabel}>
-                  <Icon name="map" size={14} color={C.muted} />
-                  <Text style={s.diagramLabelText}>경로 개요 · 실제 지도 아님</Text>
-                </View>
-                <View style={s.routeLine} />
-                <View style={s.pointStart}>
-                  <View style={s.pointCircle}>
-                    <View style={s.pointInner} />
-                  </View>
-                  <View style={s.pointTag}>
-                    <Text style={s.pointLabel}>출발</Text>
-                    <Text style={s.pointText} numberOfLines={2}>
-                      {origin}
-                    </Text>
-                  </View>
-                </View>
-                <View style={s.pointEnd}>
-                  <View style={s.destinationPin}>
-                    <Icon name="map-pin" size={22} color="#FFF" />
-                  </View>
-                  <View style={s.pointTag}>
-                    <Text style={s.pointLabel}>도착</Text>
-                    <Text style={s.pointText} numberOfLines={2}>
-                      {destination}
-                    </Text>
-                  </View>
-                </View>
-                <View style={s.schematicNote}>
-                  <Text style={s.schematicNoteText}>
-                    실제 도로·거리·교통 정보는 지도 앱에서 확인
-                  </Text>
-                </View>
-              </View>
               <View style={s.routeBody}>
                 <RouteStops origin={origin} destination={destination} />
+                {session && plan && !completed && (
+                  <>
+                    <Button
+                      title="앱에서 길안내 시작"
+                      icon="navigation"
+                      onPress={() => {
+                        setNavigationId(plan.id);
+                        if (plan.originPoint && plan.destinationPoint) startNavigationLocation();
+                      }}
+                      disabled={requesting || settling}
+                    />
+                    <Text style={shared.muted}>
+                      현재 위치로 지도와 음성 안내를 갱신해요. 주행 기록은 안내를 마칠 때 저장할 수
+                      있어요.
+                    </Text>
+                  </>
+                )}
                 <Button
                   title={hasMapDirections ? '카카오맵에서 길안내' : '카카오맵에서 목적지 검색'}
                   variant="secondary"
@@ -429,6 +444,7 @@ export default function RouteScreen() {
               />
             </Card>
           )}
+          <LiveLocationCard />
           {plan && (
             <Card style={shared.stack}>
               <View style={[shared.between, { flexWrap: 'wrap' }]}>
@@ -613,114 +629,6 @@ const s = StyleSheet.create({
   side: { flex: 1, minWidth: 280, gap: 20 },
   routeCard: { padding: 0, overflow: 'hidden' },
   routeBody: { gap: 18, padding: 22 },
-  diagram: { height: 270, backgroundColor: '#EAF1EA', overflow: 'hidden' },
-  gridLineOne: {
-    position: 'absolute',
-    width: '170%',
-    height: 26,
-    left: '-20%',
-    top: 108,
-    backgroundColor: '#FBFCF8',
-    transform: [{ rotate: '-28deg' }],
-  },
-  gridLineTwo: {
-    position: 'absolute',
-    width: 20,
-    height: 390,
-    backgroundColor: '#FBFCF8',
-    left: '57%',
-    top: -60,
-    transform: [{ rotate: '-28deg' }],
-  },
-  gridLineThree: {
-    position: 'absolute',
-    width: '120%',
-    height: 15,
-    left: '-10%',
-    top: 194,
-    backgroundColor: '#FBFCF8',
-    transform: [{ rotate: '-28deg' }],
-  },
-  diagramLabel: {
-    alignSelf: 'flex-start',
-    margin: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    backgroundColor: '#FFFFFFE8',
-    borderRadius: 9,
-    flexDirection: 'row',
-    gap: 6,
-    alignItems: 'center',
-  },
-  diagramLabelText: { color: C.muted, fontSize: 10, fontWeight: '600' },
-  routeLine: {
-    position: 'absolute',
-    height: 92,
-    width: '54%',
-    left: '20%',
-    top: 100,
-    borderLeftWidth: 5,
-    borderBottomWidth: 5,
-    borderColor: C.primary,
-    borderBottomLeftRadius: 26,
-  },
-  pointStart: {
-    position: 'absolute',
-    top: 77,
-    left: '14%',
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    maxWidth: '75%',
-  },
-  pointCircle: {
-    height: 32,
-    width: 32,
-    borderRadius: 16,
-    backgroundColor: 'white',
-    borderWidth: 2,
-    borderColor: C.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pointInner: { width: 11, height: 11, borderRadius: 6, backgroundColor: C.primary },
-  pointTag: {
-    backgroundColor: '#FFFFFFF0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    maxWidth: 170,
-    flexShrink: 1,
-  },
-  pointLabel: { fontSize: 9, color: C.muted, marginBottom: 3 },
-  pointText: { fontSize: 12, color: C.ink, fontWeight: '700', lineHeight: 17 },
-  pointEnd: {
-    position: 'absolute',
-    top: 158,
-    left: '55%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    maxWidth: '44%',
-  },
-  destinationPin: {
-    width: 37,
-    height: 42,
-    backgroundColor: C.primary,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  schematicNote: {
-    position: 'absolute',
-    bottom: 12,
-    alignSelf: 'center',
-    backgroundColor: '#F9FCF5E8',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  schematicNoteText: { fontSize: 9, color: C.muted },
   freeDrive: { alignItems: 'center', gap: 20, paddingVertical: 42 },
   freeIcon: {
     width: 90,

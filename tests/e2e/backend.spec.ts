@@ -156,6 +156,47 @@ test('changing a confirmed destination ignores the old reply and leaving a route
   }
 });
 
+test('DriveMate opens the in-app road map, follows GPS, and discards a trip on request', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.5547, longitude: 126.9726, accuracy: 5 });
+  await openSelectedRoute(page);
+  await page.getByRole('button', { name: '계획 저장하고 확인', exact: true }).click();
+  const before = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).trips.length,
+  );
+  await page.route('**/api/v1/routes', async (request) => {
+    const response = await request.fetch();
+    const route = await response.json();
+    route.guides = [
+      { ...route.geometry[1], type: 2, instruction: '시청 방면으로 우회전', distance_m: 1000 },
+      { ...route.geometry.at(-1), type: 101, instruction: '목적지', distance_m: 1400 },
+    ];
+    await request.fulfill({ response, json: route });
+  });
+  await page.getByRole('button', { name: '앱에서 길안내 시작', exact: true }).click();
+  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: '시청 방면으로 우회전', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '안내 종료', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '이번 주행을 기록으로 남길까요?', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '저장하지 않고 종료', exact: true }).click();
+  await expect(page.getByRole('button', { name: '앱에서 길안내 시작', exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('@drivemate/state:v1')!);
+        return [saved.activeTrip, saved.trips.length];
+      }),
+    )
+    .toEqual([null, before]);
+});
+
 test('saved route polling ignores GPS observations and stops after navigation', async ({
   page,
   context,

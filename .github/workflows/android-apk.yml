@@ -28,6 +28,7 @@ jobs:
       EXPO_NO_DOTENV: '1'
       EXPO_NO_TELEMETRY: '1'
       REQUESTED_API_BASE_URL: ${{ inputs.api_base_url || vars.DRIVEMATE_GOOGLE_API_BASE_URL }}
+      EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY: ${{ vars.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY || secrets.DRIVEMATE_KAKAO_JAVASCRIPT_KEY }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

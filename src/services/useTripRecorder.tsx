@@ -31,7 +31,11 @@ function ForegroundTripRecorderProvider({ children }: { children: React.ReactNod
   const [distanceKm, setDistanceKm] = useState(0);
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [accuracy, setAccuracy] = useState<number | null>(null);
-  const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [position, setPosition] = useState<{
+    latitude: number;
+    longitude: number;
+    timestamp: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const statusRef = useRef<RecorderStatus>('idle');
   const activeRef = useRef<ActiveTrip | null>(null);
@@ -178,8 +182,9 @@ function ForegroundTripRecorderProvider({ children }: { children: React.ReactNod
                 timestamp: location.timestamp,
               });
               accumulatorRef.current = result.accumulator;
-              if (result.accepted) {
+              if (result.accepted || result.reason === 'noise') {
                 setPosition({
+                  timestamp: location.timestamp,
                   latitude: location.coords.latitude,
                   longitude: location.coords.longitude,
                 });

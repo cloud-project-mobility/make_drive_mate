@@ -36,6 +36,8 @@ export interface Place {
   latitude: number;
 }
 export interface RouteEstimate {
+  geometry?: { longitude: number; latitude: number }[];
+  guides?: RouteGuide[];
   source: ProviderSource;
   distance_m: number;
   duration_s: number;
@@ -43,6 +45,13 @@ export interface RouteEstimate {
   arrival_at: string;
   computed_at: string;
   expires_at: string;
+}
+export interface RouteGuide {
+  longitude: number;
+  latitude: number;
+  instruction: string;
+  type: number;
+  distance_m: number;
 }
 export interface CalendarEvent {
   id: string;
@@ -125,6 +134,9 @@ function day(value: unknown): value is string {
 }
 function source(value: unknown): value is ProviderSource {
   return value === 'mock' || value === 'live';
+}
+function validRoutePoint(value: unknown): value is Record<string, unknown> {
+  return object(value) && number(value.longitude, 180, -180) && number(value.latitude, 90, -90);
 }
 function validPlace(value: unknown): value is Place {
   return (
@@ -381,6 +393,18 @@ export class BackendClient {
         source(value.source) &&
         number(value.distance_m, 10_000_000) &&
         number(value.duration_s, 86400, 1) &&
+        (value.geometry === undefined ||
+          (Array.isArray(value.geometry) && value.geometry.every(validRoutePoint))) &&
+        (value.guides === undefined ||
+          (Array.isArray(value.guides) &&
+            value.guides.every(
+              (guide) =>
+                validRoutePoint(guide) &&
+                typeof guide.instruction === 'string' &&
+                guide.instruction.length <= 1000 &&
+                Number.isInteger(guide.type) &&
+                number(guide.distance_m, 10_000_000),
+            ))) &&
         instant(value.departure_at) &&
         instant(value.arrival_at) &&
         instant(value.computed_at) &&

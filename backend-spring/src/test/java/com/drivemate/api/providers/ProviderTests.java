@@ -115,7 +115,8 @@ class ProviderTests {
     }
     @Test void fixedKakaoEndpointAndMetricValidation() {
         Object response = map("routes", List.of(map("result_code", 0, "summary", map("distance", 1234, "duration", 567, "priority", "RECOMMEND", "origin", map("x", 126.9726, "y", 37.5547), "destination", map("x", 126.9784, "y", 37.5666)),
-            "sections", List.of(map("distance", 1234, "duration", 560, "roads", List.of(map("vertexes", List.of(126.9726, 37.5547, 126.9784, 37.5666))))))));
+            "sections", List.of(map("distance", 1234, "duration", 560, "roads", List.of(map("vertexes", List.of(126.9726, 37.5547, 126.9784, 37.5666))),
+                "guides", List.of(map("x", 126.9784, "y", 37.5666, "guidance", "우회전", "type", 2, "distance", 1234)))))));
         ProviderHttp http = new ProviderHttp(mapper, request -> {
             assertEquals("apis-navi.kakaomobility.com", request.uri().getHost());
             assertEquals("KakaoAK synthetic-provider-key", request.headers().firstValue("Authorization").orElseThrow());
@@ -124,6 +125,7 @@ class ProviderTests {
         });
         Map<String, Object> result = new KakaoProvider(settings("live"), http).route(KakaoProvider.coordinate(126.9726, 37.5547), KakaoProvider.coordinate(126.9784, 37.5666));
         assertEquals(567L, result.get("duration_s")); assertEquals("mock", result.get("source"));
+        assertEquals(List.of(map("longitude", 126.9784, "latitude", 37.5666, "instruction", "우회전", "type", 2L, "distance_m", 1234L)), result.get("guides"));
         ProviderHttp malformed = fixture(map("routes", List.of(map("result_code", true))));
         assertEquals("provider_malformed_response", assertThrows(ProviderException.class,
             () -> new KakaoProvider(settings("live"), malformed).route(KakaoProvider.coordinate(126, 37), KakaoProvider.coordinate(127, 38))).code());

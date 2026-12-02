@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>DriveMate 경로 지도</title>
+  <style>
+    * { box-sizing: border-box }
+    html,body,#map { margin:0; height:100%; width:100% }
+    body { background:#eef2f8; color:#10203b; font:600 14px system-ui,sans-serif }
+    #status { position:absolute; inset:0; display:grid; place-content:center; padding:22px; text-align:center; background:#eef2f8; z-index:2 }
+    #status[hidden], #controls[hidden] { display:none }
+    #controls { position:absolute; right:10px; top:10px; display:flex; gap:4px; z-index:1 }
+    button { min-height:44px; border:1px solid #dbe2eb; border-radius:9px; background:white; color:#10203b; padding:0 10px; font:inherit }
+    .pin { background:#fff; border:2px solid #2452e5; border-radius:20px; padding:3px 9px; }
+    .current { color:white; background:#2452e5; box-shadow:0 0 0 4px #2452e533 }
+  </style>
+</head>
+<body>
+  <div id="map" aria-label="자동차 경로 지도"></div>
+  <div id="status" role="status">카카오 지도를 불러오는 중이에요.</div>
+  <div id="controls" hidden><button id="overview">전체 경로</button><button id="follow" disabled>내 위치</button></div>
+  <script>
+    'use strict';
+    const statusBox = document.getElementById('status');
+    let maps, map, line, bounds, own, route, position, following = true, zoomed = false;
+    let stops = [];
+    function point(value) { return new maps.LatLng(value.latitude, value.longitude); }
+    function marker(location, label, current) {
+      const node = document.createElement('span');
+      node.textContent = label;
+      node.className = current ? 'pin current' : 'pin';
+      return new maps.CustomOverlay({map, position: point(location), content:node, yAnchor:1.1, zIndex:current ? 3 : 1});
+    }
+    function drawPosition() {
+      if (!map) return;
+      document.getElementById('follow').disabled = !position;
+      if (!position) {
+        if (own) own.setMap(null);
+        own = null;
+        return;
+      }
+      const p = point(position);
+      if (own) own.setPosition(p);
+      else own = marker(position, '내 위치', true);
+      if (following) {
+        if (!zoomed) map.setLevel(4);
+        zoomed = true;
+        map.setCenter(p);
+      }
+    }
+    function drawRoute() {
+      if (!maps || !route) return;
+      if (!map) {
+        map = new maps.Map(document.getElementById('map'), {center:point(route.origin), level:5});
+        maps.event.addListener(map, 'dragstart', () => { following = false; });
+      }
+      if (line) line.setMap(null);
+      stops.forEach(item => item.setMap(null));
+      stops = [marker(route.origin, '출발', false), marker(route.destination, '도착', false)];
+      const path = route.geometry.map(point);
+      bounds = new maps.LatLngBounds();
+      [point(route.origin), ...path, point(route.destination)].forEach(p => bounds.extend(p));
+      if (path.length >= 2) line = new maps.Polyline({map, path, strokeWeight:6, strokeColor:'#2452e5', strokeOpacity:0.88, strokeStyle:'solid'});
+      if (!position || !following) map.setBounds(bounds);
+      drawPosition();
+      statusBox.hidden = true;
+      document.getElementById('controls').hidden = false;
+    }
+    function receive(message) {
+      if (message?.type === 'route') { route = message.data; drawRoute(); }
+      if (message?.type === 'position') { position = message.data; drawPosition(); }
+    }
+    window.driveMateMap = receive;
+    window.addEventListener('message', event => {
+      if (window.parent !== window && event.source === window.parent && event.origin === location.origin) receive(event.data);
+    });
+    document.getElementById('overview').onclick = () => { following = false; zoomed = false; map.setBounds(bounds); };
+    document.getElementById('follow').onclick = () => { following = true; zoomed = false; drawPosition(); };
+    window.addEventListener('resize', () => { if (map) { map.relayout(); if (!following || !position) map.setBounds(bounds); else drawPosition(); } });
+    function failed() { statusBox.textContent = '카카오 지도를 불러오지 못했어요. 네트워크와 지도 연결을 확인해 주세요.'; }
+    const key = location.hash.slice(1);
+    if (!key) failed();
+    else {
+      const script = document.createElement('script');
+      const timer = setTimeout(failed, 15000);
+      script.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent(key);
+      script.onerror = () => { clearTimeout(timer); failed(); };
+      script.onload = () => {
+        if (!window.kakao?.maps) return failed();
+        window.kakao.maps.load(() => { clearTimeout(timer); maps = window.kakao.maps; drawRoute(); });
+      };
+      document.head.appendChild(script);
+    }
+  </script>
+</body>
+</html>

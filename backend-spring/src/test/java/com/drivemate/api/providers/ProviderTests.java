@@ -60,7 +60,7 @@ class ProviderTests {
         assertEquals("disconnected", new KakaoProvider(settings("disconnected"), forbidden).status().get("reason"));
         Map<String, Object> hyundai = new HyundaiProvider(settings("live"), mapper).status();
         assertEquals(false, hyundai.get("configured")); assertEquals(false, hyundai.get("live_verified"));
-        assertEquals(true, hyundai.get("requires_user_consent")); assertEquals("implementation_pending", hyundai.get("reason"));
+        assertEquals(true, hyundai.get("requires_user_consent")); assertEquals("hyundai_owner_unconfigured", hyundai.get("reason"));
     }
     @Test void kakaoVerificationRequiresValidatedProductionResponseAndClearsAfterFailure() {
         Object response = map("meta", map("total_count", 0, "pageable_count", 0, "is_end", true), "documents", List.of());

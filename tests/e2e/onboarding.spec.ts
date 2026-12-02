@@ -87,6 +87,7 @@ test('account registration is followed by one vehicle step and only successful s
   await page.getByRole('button', { name: '회원가입', exact: true }).click();
   await expect(page).toHaveURL(/\/vehicle\?onboarding=1$/);
   expect(accounts).toEqual(['/api/v1/auth/register']);
+  await page.getByRole('button', { name: '수기로 차량 등록', exact: true }).click();
   await expect(
     page.getByText('등록하면 로그인한 계정에도 저장돼요.', { exact: true }),
   ).toBeVisible();
@@ -120,6 +121,175 @@ test('account registration is followed by one vehicle step and only successful s
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
+});
+
+for (const mode of ['sample', 'owner'] as const) {
+  test(`Hyundai registration uses the server-selected ${mode} identity and opens the registered garage`, async ({
+    page,
+    baseURL,
+  }) => {
+    await mockService(page, baseURL!);
+    const requested: string[] = [];
+    const vehicle = {
+      id: 'linked-vehicle',
+      name: mode === 'sample' ? '현대 샘플 차량' : '계정의 현대 차량',
+      model: '아이오닉 5',
+      powertrain: 'EV',
+      odometerKm: 12345,
+      createdAt: '2026-11-07T00:00:00Z',
+    };
+    await page.route(/\/api\/v1\/(?:vehicles\/hyundai-|integrations\/hyundai\/)/, async (route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+      requested.push(path);
+      expect(route.request().headers().authorization).toBe('Bearer synthetic-onboarding-session');
+      if (path === '/vehicles/hyundai-registration') return route.fulfill({ json: { mode } });
+      if (mode === 'owner' && path === '/integrations/hyundai/vehicles')
+        return route.fulfill({
+          json: {
+            vehicles: [
+              {
+                id: 'owner-ref',
+                name: vehicle.name,
+                model: vehicle.model,
+                powertrain: vehicle.powertrain,
+              },
+            ],
+          },
+        });
+      if (mode === 'owner' && path === '/integrations/hyundai/vehicles/owner-ref/import') {
+        expect(route.request().method()).toBe('POST');
+        return route.fulfill({ json: { vehicle } });
+      }
+      expect(mode).toBe('sample');
+      expect(path).toBe('/vehicles/hyundai-sample');
+      expect(route.request().method()).toBe('POST');
+      expect(new URL(route.request().url()).searchParams.get('powertrain')).toBe('EV');
+      return route.fulfill({
+        json: {
+          vehicle,
+          status: {
+            source: 'hyundai_sample',
+            is_mock: true,
+            is_sample: true,
+            odometer_km: 12345,
+            received_at: vehicle.createdAt,
+            observed_at: null,
+            vehicle_profile_source: 'user_selected_app_category',
+          },
+        },
+      });
+    });
+    await enterAccount(page, 'login');
+    await page.getByRole('button', { name: '로그인', exact: true }).click();
+    async function registerVehicle() {
+      await page.getByRole('button', { name: '현대 차량 불러오기', exact: true }).click();
+      if (mode === 'sample') {
+        await page.getByText('전기차', { exact: true }).click();
+        await page.getByRole('button', { name: '샘플 차량 가져와 등록', exact: true }).click();
+      } else {
+        await page.getByRole('button', { name: vehicle.name + ' 가져와 등록', exact: true }).click();
+      }
+    }
+    await registerVehicle();
+    await expect(page.getByRole('tab', { name: '내 차', exact: true })).toBeVisible();
+    await expect(page.getByText(vehicle.name, { exact: true }).first()).toBeVisible();
+    expect(requested).toEqual(
+      mode === 'sample'
+        ? ['/vehicles/hyundai-registration', '/vehicles/hyundai-sample']
+        : [
+            '/vehicles/hyundai-registration',
+            '/integrations/hyundai/vehicles',
+            '/integrations/hyundai/vehicles/owner-ref/import',
+          ],
+    );
+    await page.getByRole('tab', { name: '내 차', exact: true }).click();
+    await page.getByRole('button', { name: '차량 등록', exact: true }).click();
+    await registerVehicle();
+    await expect(page).toHaveURL(origin + '/');
+    const garage = await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!));
+    expect(garage.vehicles).toHaveLength(1);
+    expect(garage.selectedVehicleId).toBe(vehicle.id);
+  });
+}
+
+test('an old server still allows manual registration without guessing the account mode', async ({
+  page,
+  baseURL,
+}) => {
+  await mockService(page, baseURL!);
+  await enterAccount(page, 'login');
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await page.getByRole('button', { name: '현대 차량 불러오기', exact: true }).click();
+  await expect(page.getByRole('button', { name: '다시 확인', exact: true })).toBeVisible();
+  await expect(page.getByText('현대 샘플 차량', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '수기로 차량 등록', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '차량 이름', exact: true })).toBeVisible();
+});
+
+test('an owner completes consent in the Hyundai window and refreshes only their own vehicles', async ({
+  page,
+  baseURL,
+  context,
+}) => {
+  await mockService(page, baseURL!);
+  let confirmed = false;
+  const consentUrl =
+    'https://prd.kr-ccapi.hyundai.com/api/v1/user/oauth2/authorize?response_type=code&client_id=test&state=example&redirect_uri=https%3A%2F%2Fdrivemate-onboarding.test%2Fcallback';
+  await context.route('https://prd.kr-ccapi.hyundai.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<button onclick="this.textContent=\'01234567\'">Test consent</button>',
+    }),
+  );
+  await page.route('**/api/v1/vehicles/hyundai-registration', (route) =>
+    route.fulfill({ json: { mode: 'owner' } }),
+  );
+  await page.route('**/api/v1/integrations/hyundai/vehicles', (route) =>
+    confirmed
+      ? route.fulfill({
+          json: {
+            vehicles: [{ id: 'my-car', name: '동의한 차량', model: '코나', powertrain: 'ICE' }],
+          },
+        })
+      : route.fulfill({
+          status: 409,
+          json: { error: { code: 'hyundai_consent_required', message: '동의 필요' } },
+        }),
+  );
+  await page.route('**/api/v1/integrations/hyundai/authorize', (route) =>
+    route.fulfill({ json: { authorization_url: consentUrl } }),
+  );
+  await page.route('**/api/v1/integrations/hyundai/confirm', (route) => {
+    expect(route.request().method()).toBe('POST');
+    confirmed = route.request().postDataJSON().code === '01234567';
+    return confirmed
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          status: 422,
+          json: { error: { code: 'hyundai_invalid_confirmation', message: '확인 코드 오류' } },
+        });
+  });
+  await enterAccount(page, 'login');
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await page.getByRole('button', { name: '현대 차량 불러오기', exact: true }).click();
+  await expect(page.getByRole('button', { name: '동의한 차량 가져와 등록' })).toHaveCount(0);
+  await page.getByRole('button', { name: '현대 계정 연결 시작' }).click();
+  const [consent] = await Promise.all([
+    context.waitForEvent('page'),
+    page.getByRole('button', { name: '현대 계정 로그인·동의' }).click(),
+  ]);
+  await consent.getByRole('button', { name: 'Test consent' }).click();
+  const code = await consent.getByRole('button', { name: '01234567' }).innerText();
+  await consent.close();
+  const field = page.getByRole('textbox', { name: '현대 연결 확인 코드' });
+  await field.fill('11111111');
+  await page.getByRole('button', { name: '코드 확인하고 차량 불러오기' }).click();
+  await expect(page.getByText(/확인 코드를 다시 확인해 주세요/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '동의한 차량 가져와 등록' })).toHaveCount(0);
+  await field.fill(code);
+  await page.getByRole('button', { name: '코드 확인하고 차량 불러오기' }).click();
+  await expect(page.getByRole('button', { name: '동의한 차량 가져와 등록' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '샘플 차량 가져와 등록' })).toHaveCount(0);
 });
 
 test('returning account login reaches registration but a reload cannot silently save as a signed-out account', async ({

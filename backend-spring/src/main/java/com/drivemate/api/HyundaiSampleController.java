@@ -12,26 +12,37 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/vehicles/hyundai-sample")
+@RequestMapping("/api/v1/vehicles")
 public class HyundaiSampleController {
     private final Auth auth;
     private final HyundaiSampleService samples;
+    private final HyundaiRegistrationMode registration;
 
-    public HyundaiSampleController(Auth auth, HyundaiSampleService samples) {
+    public HyundaiSampleController(Auth auth, HyundaiSampleService samples, HyundaiRegistrationMode registration) {
         this.auth = auth;
         this.samples = samples;
+        this.registration = registration;
     }
 
-    @PostMapping
+    @GetMapping("/hyundai-registration")
+    public Map<String, String> registration(HttpServletRequest request) {
+        String userId = (String) auth.require(request).get("id");
+        return Map.of("mode", registration.isSample(userId) ? "sample" : "owner");
+    }
+
+    @PostMapping("/hyundai-sample")
     public Map<String, Object> refresh(@RequestParam(name = "powertrain", required = false) String powertrain,
             @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
         String userId = (String) auth.requireProvider(request).get("id");
+        registration.requireSample(userId);
         if (body != null || powertrain == null || !Set.of("ICE", "HYB", "EV").contains(powertrain)) throw ApiException.invalid();
         return samples.refresh(userId, powertrain);
     }
 
-    @GetMapping
+    @GetMapping("/hyundai-sample")
     public Map<String, Object> get(HttpServletRequest request) {
-        return samples.get((String) auth.require(request).get("id"));
+        String userId = (String) auth.require(request).get("id");
+        registration.requireSample(userId);
+        return samples.get(userId);
     }
 }

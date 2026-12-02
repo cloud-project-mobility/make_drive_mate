@@ -491,13 +491,13 @@ export default function BackendSettings({
             {!mobileForm && <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>}
           </>
         )}
-        <Button
+        {backend.editableServer && <Button
           title={mobileForm ? (showServerSettings ? '연결 설정 닫기' : '연결 설정') : (showServerSettings ? '서버 설정 접기' : '서버 설정 펼치기')}
           onPress={() => setShowServerSettings(!showServerSettings)}
           disabled={busy}
           variant="ghost"
-        />
-        {showServerSettings && (
+        />}
+        {backend.editableServer && showServerSettings && (
           <View style={shared.stack}>
             <Text style={shared.muted}>
               안내받은 경우에만 주소를 변경해 주세요. 주소가 바뀌면 계정과 데이터도 달라져요.
@@ -539,7 +539,9 @@ export default function BackendSettings({
       </Card>
       {backend.session && (
         <View key={backend.url + ':' + backend.session.user.id} style={shared.stack}>
-          <SettingsDisclosure title="계정 보안" description="비밀번호 변경">
+          <SettingsDisclosure title="계정 보안" description="계정 ID 확인 · 비밀번호 변경">
+            <Text style={shared.muted}>DriveMate 계정 ID</Text>
+            <Text selectable style={shared.text}>{backend.session.user.id}</Text>
             <AccountPasswordChange
               onChanged={async () => {
                 setPassword('');

@@ -63,6 +63,34 @@ class EcsDeployTests(unittest.TestCase):
             with self.subTest(enabled=enabled, arn=arn), self.assertRaises(ValueError):
                 deploy.hyundai_sample_configuration(enabled, arn)
 
+    def test_sample_accounts_are_explicit_uuids_only(self):
+        account = "d5d04807-fc1e-4079-bd94-4ebe87340a9e"
+        config = deploy.hyundai_sample_configuration("true", SAMPLE_SECRET, account.upper() + ", " + account)
+        self.assertEqual(config["account_ids"], account)
+        for flag, secret, ids in [("true", SAMPLE_SECRET, "demo"), ("true", SAMPLE_SECRET, account + ","),
+                                  ("false", "", account), ("", "", account)]:
+            with self.subTest(ids=ids, flag=flag), self.assertRaises(ValueError):
+                deploy.hyundai_sample_configuration(flag, secret, ids)
+
+    def test_owner_setup_is_repeatable_and_independent_of_sample_and_google(self):
+        account = "d5d04807-fc1e-4079-bd94-4ebe87340a9e"
+        sample = deploy.hyundai_sample_configuration("true", SAMPLE_SECRET, account)
+        owner = deploy.hyundai_configuration("true", SAMPLE_SECRET, "OWNER")
+        clone = deploy.clone_task(task_definition(), IMAGE, "drivemate-api", sample, SAMPLE_SECRET, owner)
+        api, nginx = clone["containerDefinitions"]
+        self.assertIn({"name": "DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS", "value": account}, api["environment"])
+        self.assertIn({"name": "DRIVEMATE_HYUNDAI_OWNER_ENABLED", "value": "true"}, api["environment"])
+        fields = {"HYUNDAI_CLIENT_ID", "HYUNDAI_CLIENT_SECRET", "HYUNDAI_REDIRECT_URI", "HYUNDAI_TOKEN_ENCRYPTION_KEY"}
+        for name in fields:
+            self.assertIn({"name": name, "valueFrom": f"{SAMPLE_SECRET}:{name}::"}, api["secrets"])
+        self.assertFalse(any(x["name"] in fields for x in nginx["secrets"] + api["environment"]))
+        self.assertEqual(clone, deploy.clone_task({**clone, "status": "ACTIVE"}, IMAGE, "drivemate-api",
+                                                  sample, SAMPLE_SECRET, owner))
+        disabled = deploy.clone_task({**clone, "status": "ACTIVE"}, IMAGE, "drivemate-api",
+                                     hyundai_owner={"enabled": False})["containerDefinitions"][0]
+        self.assertEqual(disabled["secrets"], [x for x in api["secrets"] if x["name"] not in fields])
+        self.assertIn({"name": "DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS", "value": account}, disabled["environment"])
+
     def test_sample_secrets_are_only_references_in_api_and_preserve_other_settings(self):
         original = task_definition()
         original["containerDefinitions"][0]["environment"].extend([

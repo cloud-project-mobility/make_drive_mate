@@ -23,10 +23,10 @@ import { dateLabel, durationLabel, RouteStops, TimeBreakdown, timeLabel } from '
 import { useNow } from './useNow';
 import { mapsUrl } from '../domain/routing';
 import LiveLocationCard from '../components/LiveLocationCard';
-import NavigationView from './NavigationView';
+import NavigationView, { type NavigationStops } from './NavigationView';
 
 export default function RouteScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, mode } = useLocalSearchParams<{ id?: string; mode?: string }>();
   const { state, getCurrentState } = useApp();
   const { session, client } = useBackend();
   const now = useNow();
@@ -35,7 +35,10 @@ export default function RouteScreen() {
   const [finishError, setFinishError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'finish' | 'navigation' | 'cancel' | null>(null);
   const [completed, setCompleted] = useState(false);
-  const [navigationId, setNavigationId] = useState<string | null>(null);
+  const [navigationId, setNavigationId] = useState<string | null>(() =>
+    mode === 'direct' && !recorder.activeTrip ? 'direct' : null,
+  );
+  const [directRoute, setDirectRoute] = useState<NavigationStops | null>(null);
   const [savedTrip, setSavedTrip] = useState<ActiveTrip | null>(null);
   const [settling, setSettling] = useState(false);
   const settlingRef = useRef(false);
@@ -57,15 +60,17 @@ export default function RouteScreen() {
   const vehicle = state.vehicles.find(
     (item) => item.id === (boundTrip?.vehicleId || plan?.vehicleId || state.selectedVehicleId),
   );
-  const origin = boundTrip ? boundTrip.origin : plan?.origin;
-  const destination = boundTrip ? boundTrip.destination : plan?.destination;
+  const origin = boundTrip ? boundTrip.origin : (plan?.origin ?? directRoute?.origin);
+  const destination = boundTrip
+    ? boundTrip.destination
+    : (plan?.destination ?? directRoute?.destination);
   const mapLink =
     origin && destination
       ? mapsUrl({
           origin,
           destination,
-          originPoint: plan?.originPoint,
-          destinationPoint: plan?.destinationPoint,
+          originPoint: plan?.originPoint ?? directRoute?.originPoint,
+          destinationPoint: plan?.destinationPoint ?? directRoute?.destinationPoint,
         })
       : null;
   const hasMapDirections = mapLink?.startsWith('https://map.kakao.com/link/by/car/') ?? false;
@@ -109,7 +114,7 @@ export default function RouteScreen() {
   const departure = latest ? new Date(latest.departure_at) : plan ? departureAt(plan) : null;
   const recording = recorder.status === 'recording';
   const requesting = recorder.status === 'requesting';
-  async function start() {
+  async function start(selected?: NavigationStops) {
     if (!vehicle) {
       setFeedback('주행을 기록할 차량을 먼저 등록해 주세요.');
       return;
@@ -118,8 +123,8 @@ export default function RouteScreen() {
     setCompleted(false);
     setSavedTrip(null);
     const result = await recorder.start(vehicle.id, {
-      origin,
-      destination,
+      origin: selected?.origin ?? origin,
+      destination: selected?.destination ?? destination,
       ...(plan ? { planId: plan.id } : {}),
     });
     if (!result.ok) setFeedback(result.error);
@@ -182,10 +187,12 @@ export default function RouteScreen() {
       setFeedback('카카오맵을 열지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
     }
   }
-  function startNavigationLocation() {
+  function startNavigationLocation(selected?: NavigationStops) {
+    if (!plan && selected) setDirectRoute(selected);
+    if (!vehicle) return;
     if (recording || requesting) return;
     if (active) void resume();
-    else void start();
+    else void start(plan ? undefined : selected);
   }
   function endNavigation() {
     setNavigationId(null);
@@ -232,7 +239,7 @@ export default function RouteScreen() {
     <Button
       title={vehicle ? `${vehicle.name} · 출발하기` : '차량 등록하고 시작'}
       icon="play"
-      onPress={vehicle ? start : () => router.push('/vehicle')}
+      onPress={vehicle ? () => void start() : () => router.push('/vehicle')}
       loading={requesting}
       disabled={settling}
       testID="start-trip"
@@ -256,14 +263,39 @@ export default function RouteScreen() {
       subtitle={active ? '이동한 만큼, 정확하게 남겨요.' : '계획을 확인하고 편안하게 출발하세요.'}
       footer={footer}
     >
-      {session && plan && navigationId === plan.id && (
-        <NavigationView
-          key={`${session.user.id}:${plan.id}`}
-          plan={plan}
-          onEnd={endNavigation}
-          onStartLocation={startNavigationLocation}
-          locationError={feedback || recorder.error}
+      {session &&
+        ((plan && navigationId === plan.id) ||
+          (navigationId === 'direct' && !plan && (!active || !!directRoute))) && (
+          <NavigationView
+            key={`${session.user.id}:${navigationId}`}
+            direct={!plan}
+            vehicleId={vehicle?.id}
+            plan={plan ?? directRoute ?? { origin: '', destination: '' }}
+            onEnd={endNavigation}
+            onStartLocation={startNavigationLocation}
+            locationError={feedback || recorder.error}
+          />
+        )}
+      {mode === 'direct' && !session && (
+        <Notice
+          title="길안내는 Google 로그인 후 사용할 수 있어요"
+          body="로그인하면 도착지를 검색하고 현재 위치에서 경로를 찾을 수 있어요."
         />
+      )}
+      {session && !plan && !active && navigationId === null && (
+        <Button
+          title="바로 길안내"
+          icon="navigation"
+          onPress={() => {
+            setDirectRoute(null);
+            setCompleted(false);
+            setSavedTrip(null);
+            setNavigationId('direct');
+          }}
+        />
+      )}
+      {session && !plan && directRoute && active && navigationId === null && (
+        <Button title="길안내 다시 열기" onPress={() => setNavigationId('direct')} />
       )}
       {requesting && (
         <Button title="위치 요청 취소" variant="ghost" onPress={cancel} loading={settling} />

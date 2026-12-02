@@ -129,6 +129,27 @@ class CoreApiTest {
         store.rateLimit(bucket, 1, 60);
     }
 
+    @Test void concurrentFirstRequestsShareOneRateLimit() throws Exception {
+        String bucket = "test:" + UUID.randomUUID();
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var calls = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < 16; i++) calls.add(pool.submit(() -> {
+                gate.await();
+                try { store.rateLimit(bucket, 3, 60); return 1; }
+                catch (ApiException error) {
+                    org.junit.jupiter.api.Assertions.assertEquals(429, error.status());
+                    return 0;
+                }
+            }));
+            gate.countDown();
+            int admitted = 0;
+            for (var call : calls) admitted += call.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            org.junit.jupiter.api.Assertions.assertEquals(3, admitted);
+        } finally { pool.shutdownNow(); }
+    }
+
     @Test void oversizedBodiesAndUnknownFieldsAreRejected() throws Exception {
         http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("x".repeat(RequestLimits.LIMIT + 1)))
                 .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.error.code").value("body_too_large"));

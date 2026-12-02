@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class AssistantController {
+    private final AnalysisGroup group = new AnalysisGroup("assistant", 2);
+    @jakarta.annotation.PreDestroy void close() { group.close(); }
     private final Auth auth;
     private final Store store;
     private final AssistantService assistant;
@@ -27,6 +29,6 @@ public class AssistantController {
         assistant.requireConfigured(request);
         store.rateLimit("assistant:" + userId, 12, 60);
         // Same global UTC daily budget as price explanation and document Q&A.
-        return budget.run("assistant", userId, () -> assistant.query(request));
+        return group.run(userId, request, () -> budget.run("assistant", userId, () -> assistant.query(request)));
     }
 }

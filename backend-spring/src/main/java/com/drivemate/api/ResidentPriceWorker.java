@@ -30,6 +30,14 @@ final class ResidentPriceWorker implements AutoCloseable {
 
     ResidentPriceWorker(ObjectMapper json) { this.json = json; }
 
+    synchronized void prepare(List<String> command, JsonWorkerProcess.Starter starter) throws IOException {
+        if (closed) throw new IOException("Closed");
+        if (process == null || !process.isAlive()) {
+            process = starter.start(command);
+            responses = new BufferedInputStream(process.getInputStream());
+        }
+    }
+
     JsonWorkerProcess.Result run(List<String> command, JsonNode request, int timeout, JsonWorkerProcess.Starter starter) {
         if (!slot.tryAcquire()) throw new ApiException("prediction_busy", "다른 가격을 분석하고 있어요. 잠시 후 다시 시도해 주세요.", 429);
         Future<JsonWorkerProcess.Result> frame = null;
@@ -37,11 +45,7 @@ final class ResidentPriceWorker implements AutoCloseable {
             final Process worker;
             final BufferedInputStream input;
             synchronized (this) {
-                if (closed) throw new IOException("Closed");
-                if (process == null || !process.isAlive()) {
-                    process = starter.start(command);
-                    responses = new BufferedInputStream(process.getInputStream());
-                }
+                prepare(command, starter);
                 worker = process;
                 input = responses;
             }

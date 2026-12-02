@@ -38,7 +38,7 @@ public class Store {
         this.settings = settings;
     }
 
-    public void health() { jdbc.queryForObject("SELECT COUNT(*) FROM accounts", Long.class); }
+    public void health() { jdbc.queryForList("SELECT id FROM accounts WHERE 1=0"); }
 
     public static String digest(String value) {
         try {
@@ -137,13 +137,20 @@ public class Store {
 
     public Map<String, Object> authenticate(String token) {
         List<Map<String, Object>> users = jdbc.queryForList(
-                "SELECT a.id,a.email,s.auth_provider FROM accounts a JOIN sessions s ON a.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
+                "SELECT a.id,CASE WHEN s.auth_provider='google' THEN g.email ELSE a.email END AS email," +
+                "s.auth_provider,g.subject AS google_sub,g.name,g.given_name,g.family_name,g.picture " +
+                "FROM sessions s JOIN accounts a ON a.id=s.user_id LEFT JOIN google_identities g " +
+                "ON s.auth_provider='google' AND g.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
                 digest(token), System.currentTimeMillis());
         if (users.isEmpty()) {
             throw new ApiException("unauthorized", "로그인이 필요하거나 세션이 만료됐어요.", 401);
         }
         Map<String, Object> user = users.get(0);
-        return "google".equals(user.get("auth_provider")) ? googleUser((String) user.get("id")) : user;
+        if ("google".equals(user.get("auth_provider"))) {
+            if (user.get("google_sub") == null) throw new ApiException("unauthorized", "Google 계정 연결을 확인할 수 없어요.", 401);
+            return user;
+        }
+        return Map.of("id", user.get("id"), "email", user.get("email"), "auth_provider", user.get("auth_provider"));
     }
 
     /** Called only with a server-verified Google identity. Email alone never links an existing account. */
@@ -270,26 +277,16 @@ public class Store {
         if (now - lastCleanup > 3_600_000 && lastRateCleanup.compareAndSet(lastCleanup, now)) {
             jdbc.update("DELETE FROM rate_limits WHERE reset_at<?", now - 3_600_000);
         }
-        // Create outside the locking transaction: a concurrent insert can fail without poisoning PostgreSQL's transaction.
-        try {
-            jdbc.update("INSERT INTO rate_limits (bucket,attempts,reset_at) VALUES (?,0,?)",
-                    bucket, System.currentTimeMillis() + windowSeconds * 1000L);
-        } catch (DuplicateKeyException ignored) {
-            // The existing bucket is locked below.
-        }
-        boolean allowed = Boolean.TRUE.equals(transactions.execute(status -> {
-            Map<String, Object> row = jdbc.queryForMap("SELECT attempts,reset_at FROM rate_limits WHERE bucket=? FOR UPDATE", bucket);
-            long current = System.currentTimeMillis();
-            int attempts = ((Number) row.get("attempts")).intValue();
-            long reset = ((Number) row.get("reset_at")).longValue();
-            if (reset <= current) {
-                attempts = 0;
-                reset = current + windowSeconds * 1000L;
-            }
-            if (attempts >= limit) return false;
-            jdbc.update("UPDATE rate_limits SET attempts=?,reset_at=? WHERE bucket=?", attempts + 1, reset, bucket);
-            return true;
-        }));
-        if (!allowed) throw new ApiException("rate_limited", "요청이 많아요. 잠시 후 다시 시도해 주세요.", 429);
+        if (takeRateSlot(bucket, limit, now, windowSeconds)) return;
+        int inserted = jdbc.update("INSERT INTO rate_limits (bucket,attempts,reset_at) VALUES (?,1,?) ON CONFLICT DO NOTHING",
+                bucket, now + windowSeconds * 1000L);
+        if (inserted == 1 || takeRateSlot(bucket, limit, System.currentTimeMillis(), windowSeconds)) return;
+        throw new ApiException("rate_limited", "요청이 많아요. 잠시 후 다시 시도해 주세요.", 429);
+    }
+
+    private boolean takeRateSlot(String bucket, int limit, long now, int seconds) {
+        return jdbc.update("UPDATE rate_limits SET attempts=CASE WHEN reset_at<=? THEN 1 ELSE attempts+1 END," +
+                "reset_at=CASE WHEN reset_at<=? THEN ? ELSE reset_at END WHERE bucket=? AND (reset_at<=? OR attempts<?)",
+                now, now, now + seconds * 1000L, bucket, now, limit) == 1;
     }
 }

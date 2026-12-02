@@ -1,5 +1,17 @@
 [
   {
+    "document_id": "avante-ad-2016",
+    "title": "현대 아반떼 2016 한국어 취급설명서",
+    "applicability": {"scope":"model_specific","make":"현대","model":"아반떼","year_from":2016,"year_to":2016,"fuel_types":["휘발유"]},
+    "sections": [{
+      "id": "after-collision",
+      "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+      "page": 903,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903",
+      "summary": "교통사고가 나면 안전한 장소에 정차한다. 부상자가 있으면 경찰과 119에 도움을 요청하고 현장 대응 인력의 지시를 따른다. 사고 후 연료가 새어 나올 수 있어 불씨를 가까이하지 않는다."
+    }]
+  },
+  {
     "document_id": "avante-cn7-2023",
     "title": "현대 아반떼 2023 한국어 취급설명서",
     "applicability": {"scope":"model_specific","make":"현대","model":"아반떼","year_from":2023,"year_to":2023,"fuel_types":["휘발유","LPG"]},

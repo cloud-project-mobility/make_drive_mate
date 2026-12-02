@@ -50,6 +50,15 @@ public class ValuationService {
         }
     }
 
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void prepareModel() {
+        if (!useResident || model.isBlank() || worker.isBlank() || python.isBlank()) return;
+        try { resident.prepare(List.of(python, worker, "--model-bundle", model, "--resident"), this::start); }
+        catch (IOException error) {
+            org.slf4j.LoggerFactory.getLogger(ValuationService.class).warn("Price worker unavailable at startup; next request will retry");
+        }
+    }
+
     public JsonNode simulate(JsonNode request) {
         validate(request);
         boolean useLlm = request.path("use_llm").asBoolean(false);

@@ -55,6 +55,12 @@ export default function HomeScreen() {
   }
   return (
     <Screen>
+      <Button
+        title="긴급 도움"
+        icon="phone"
+        variant="secondary"
+        onPress={() => router.push('/emergency')}
+      />
       {!vehicle ? (
         <Card style={s.empty}>
           <Text accessibilityRole="header" style={s.heading}>
@@ -62,6 +68,14 @@ export default function HomeScreen() {
           </Text>
           <Text style={shared.text}>차량 정보로 가격을 비교하고 이동 계획을 관리할 수 있어요.</Text>
           <Button title="내 차 등록" icon="plus" onPress={() => router.push('/vehicle')} />
+          {session && (
+            <Button
+              title="길안내"
+              icon="navigation"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/route', params: { mode: 'direct' } })}
+            />
+          )}
         </Card>
       ) : (
         <Card style={[s.home, native && s.nativeHome]}>
@@ -79,9 +93,7 @@ export default function HomeScreen() {
                 {
                   label: '길안내',
                   icon: 'navigation',
-                  route: nextPlan
-                    ? { pathname: '/route', params: { id: nextPlan.id } }
-                    : { pathname: '/plan' },
+                  route: { pathname: '/route', params: { mode: 'direct' } },
                 },
                 {
                   label: '주행 기록',

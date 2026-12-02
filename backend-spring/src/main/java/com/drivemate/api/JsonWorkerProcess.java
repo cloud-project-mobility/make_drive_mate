@@ -13,10 +13,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
-/** Shared process budget for price and document analysis. */
+/** Per-service process guard, independent of other worker groups. */
 final class JsonWorkerProcess implements AutoCloseable {
     static final int MAX_OUTPUT_BYTES = 512 * 1024;
-    private static final Semaphore CAPACITY = new Semaphore(2);
+    private final Semaphore capacity = new Semaphore(2);
     private final ObjectMapper json;
     private final Set<Process> processes = ConcurrentHashMap.newKeySet();
     private final ExecutorService readers = Executors.newFixedThreadPool(2, runnable -> {
@@ -31,7 +31,7 @@ final class JsonWorkerProcess implements AutoCloseable {
     JsonWorkerProcess(ObjectMapper json) { this.json = json; }
 
     Result run(List<String> command, JsonNode request, int timeoutSeconds, Starter starter, String prefix) {
-        if (!CAPACITY.tryAcquire()) {
+        if (!capacity.tryAcquire()) {
             throw new ApiException(prefix + "_busy", "다른 분석을 처리하고 있어요. 잠시 후 다시 시도해 주세요.", 429);
         }
         Process process = null;
@@ -70,7 +70,7 @@ final class JsonWorkerProcess implements AutoCloseable {
                 processes.remove(process);
             }
             if (output != null) output.cancel(true);
-            CAPACITY.release();
+            capacity.release();
         }
     }
 

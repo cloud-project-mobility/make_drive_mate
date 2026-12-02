@@ -422,15 +422,21 @@ export class BackendClient {
       },
     );
   }
-  calendar() {
+  calendar(window?: { start: string; end: string }, signal?: AbortSignal) {
     return this.validated(
-      '/calendar/events',
+      window
+        ? '/calendar/events?time_min=' +
+            encodeURIComponent(window.start) +
+            '&time_max=' +
+            encodeURIComponent(window.end)
+        : '/calendar/events',
       (value): value is { source: ProviderSource; events: CalendarEvent[] } =>
         object(value) &&
         source(value.source) &&
         Array.isArray(value.events) &&
         value.events.length <= 50000 &&
         value.events.every(validEvent),
+      { signal },
     );
   }
   vehicleStatus(powertrain: Powertrain) {

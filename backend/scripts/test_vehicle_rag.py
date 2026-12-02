@@ -54,6 +54,7 @@ class VehicleRagTests(unittest.TestCase):
         manuals = Path(__file__).resolve().parents[2] / "docs/vehicle-manuals.json"
         index = rag.reviewed_corpus(manuals)
         cases = [
+            (identity(model_year=2016), "교통사고 후 부상자가 있으면 어떻게 신고하나요?", "avante-ad-2016:after-collision"),
             (identity(), "주행 직후 뜨거운 타이어 공기압을 낮춰도 돼요?", "avante-cn7-2023:cold-tires"),
             (identity(), "정체 구간에서 짧은 거리 출퇴근을 반복해요", "avante-cn7-2023:service-conditions"),
             (identity(), "출발 전 누유나 램프도 확인해야 하나요?", "avante-cn7-2023:daily-check"),
@@ -87,7 +88,7 @@ class VehicleRagTests(unittest.TestCase):
             self.assertTrue(first["external_embedding_called"])
             self.assertFalse(second["external_embedding_called"])
             pointer = rag.load_pointer(Path(directory) / "local_collection.json", second["pointer_sha256"])
-            self.assertEqual(pointer["chunk_count"], 6)
+            self.assertEqual(pointer["chunk_count"], 7)
 
     def test_private_collection_and_mixed_or_tabular_sources_are_rejected(self):
         index = fixture()

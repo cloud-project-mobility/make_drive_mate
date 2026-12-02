@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class KnowledgeController {
+    private final AnalysisGroup group = new AnalysisGroup("knowledge", 2);
+    @jakarta.annotation.PreDestroy void close() { group.close(); }
     private final Auth auth;
     private final Store store;
     private final KnowledgeService knowledge;
@@ -39,6 +41,7 @@ public class KnowledgeController {
         store.rateLimit("knowledge:" + user.get("id"), 12, 60);
         knowledge.requireConfigured(request.path("use_llm").asBoolean(false));
         // Retrieval-only requests also call the paid embedding API.
-        return budget.run("knowledge", (String) user.get("id"), () -> knowledge.query(request));
+        String userId = (String) user.get("id");
+        return group.run(userId, request, () -> budget.run("knowledge", userId, () -> knowledge.query(request)));
     }
 }

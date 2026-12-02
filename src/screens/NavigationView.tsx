@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Speech from 'expo-speech';
+import * as Location from 'expo-location';
 import { Button, C, Icon, Notice, shared } from '../components/ui';
 import NavigationMap from '../components/NavigationMap';
 import { GPS_MAX_ACCURACY_METERS } from '../domain/gps';
@@ -11,12 +12,21 @@ import { useGuidanceRoute } from '../services/useGuidanceRoute';
 import { useTripRecorder } from '../services/useTripRecorder';
 import { useBackend } from '../state/BackendProvider';
 import { PlaceSearchField } from './PlaceSearchField';
+import EmergencyHelp from './EmergencyHelp';
+import { currentDeviceLocation, type DeviceFix } from '../services/currentDeviceLocation';
+import { watchForegroundPosition } from '../services/locationWatcher';
 
 type Stops = { origin: Coordinates; destination: Coordinates };
+export type NavigationStops = Pick<
+  TripPlan,
+  'origin' | 'destination' | 'originPoint' | 'destinationPoint'
+>;
 type Props = {
-  plan: TripPlan;
+  plan: NavigationStops;
+  vehicleId?: string;
+  direct?: boolean;
   onEnd: () => void;
-  onStartLocation: () => void;
+  onStartLocation: (selected?: NavigationStops) => void;
   locationError: string | null;
 };
 const emptyPath: Coordinates[] = [];
@@ -26,33 +36,67 @@ const voiceAvailable =
     'speechSynthesis' in window &&
     'SpeechSynthesisUtterance' in window);
 
-export default function NavigationView({ plan, onEnd, onStartLocation, locationError }: Props) {
+export default function NavigationView({
+  plan,
+  vehicleId,
+  direct = false,
+  onEnd,
+  onStartLocation,
+  locationError,
+}: Props) {
   const insets = useSafeAreaInsets();
+  const [emergency, setEmergency] = useState(false);
+  const [name, setName] = useState(plan.destination);
   const [stops, setStops] = useState<Stops | null>(() =>
     plan.originPoint && plan.destinationPoint
       ? { origin: plan.originPoint, destination: plan.destinationPoint }
       : null,
   );
   return (
-    <Modal visible animationType="slide" onRequestClose={onEnd}>
+    <Modal
+      visible
+      animationType="slide"
+      onRequestClose={emergency ? () => setEmergency(false) : onEnd}
+    >
       <View style={[s.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        {stops ? (
-          <Guidance
-            stops={stops}
-            destination={plan.destination}
-            onEnd={onEnd}
-            onStartLocation={onStartLocation}
-            locationError={locationError}
-          />
-        ) : (
-          <SelectStops
-            plan={plan}
-            onEnd={onEnd}
-            onConfirm={(next) => {
-              setStops(next);
-              onStartLocation();
-            }}
-          />
+        <View style={{ flex: 1, display: emergency ? 'none' : 'flex' }}>
+          {stops ? (
+            <Guidance
+              stops={stops}
+              vehicleId={vehicleId}
+              destination={name}
+              suspended={emergency}
+              onEmergency={() => setEmergency(true)}
+              onEnd={onEnd}
+              onStartLocation={onStartLocation}
+              locationError={locationError}
+            />
+          ) : (
+            <SelectStops
+              plan={plan}
+              direct={direct}
+              onEnd={onEnd}
+              onConfirm={(next, names) => {
+                setStops(next);
+                setName(names.destination);
+                onStartLocation(names);
+              }}
+            />
+          )}
+        </View>
+        {emergency && (
+          <ScrollView contentContainerStyle={s.setup}>
+            <Button
+              title="길안내로 돌아가기"
+              icon="arrow-left"
+              variant="secondary"
+              onPress={() => setEmergency(false)}
+            />
+            <Text accessibilityRole="header" style={shared.heading}>
+              긴급 도움
+            </Text>
+            <EmergencyHelp vehicleId={vehicleId} />
+          </ScrollView>
         )}
       </View>
     </Modal>
@@ -61,12 +105,14 @@ export default function NavigationView({ plan, onEnd, onStartLocation, locationE
 
 function SelectStops({
   plan,
+  direct,
   onEnd,
   onConfirm,
 }: {
-  plan: TripPlan;
+  plan: NavigationStops;
+  direct: boolean;
   onEnd: () => void;
-  onConfirm: (stops: Stops) => void;
+  onConfirm: (stops: Stops, names: NavigationStops) => void;
 }) {
   const [names, setNames] = useState({ origin: plan.origin, destination: plan.destination });
   const [points, setPoints] = useState({
@@ -74,11 +120,50 @@ function SelectStops({
     destination: plan.destinationPoint,
   });
   const [active, setActive] = useState<'origin' | 'destination' | null>(null);
+  const locating = useRef<AbortController | null>(null);
+  const [gpsMessage, setGpsMessage] = useState(
+    direct && !plan.originPoint ? '출발 위치를 확인하고 있어요…' : '',
+  );
+  const locate = useCallback(() => {
+    locating.current?.abort();
+    const controller = new AbortController();
+    locating.current = controller;
+    void currentDeviceLocation(controller.signal)
+      .then((fix) => {
+        if (controller.signal.aborted) return;
+        setNames((old) => ({ ...old, origin: '현재 위치' }));
+        setPoints((old) => ({
+          ...old,
+          origin: { latitude: fix.latitude, longitude: fix.longitude },
+        }));
+        setGpsMessage('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setGpsMessage(error.message + ' 출발지를 직접 검색할 수도 있어요.');
+      });
+  }, []);
+  useEffect(() => {
+    if (direct && !plan.originPoint) locate();
+    return () => locating.current?.abort();
+  }, [direct, plan.originPoint, locate]);
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.setup}>
       <Text accessibilityRole="header" style={shared.heading}>
-        안내할 장소를 확인해 주세요
+        {direct ? '바로 길안내' : '안내할 장소를 확인해 주세요'}
       </Text>
+      {direct && (
+        <Button
+          title="현재 위치를 출발지로"
+          icon="crosshair"
+          variant="secondary"
+          onPress={() => {
+            setGpsMessage('출발 위치를 확인하고 있어요…');
+            locate();
+          }}
+        />
+      )}
+      {!!gpsMessage && <Text style={shared.muted}>{gpsMessage}</Text>}
       {(['origin', 'destination'] as const).map((kind) => (
         <PlaceSearchField
           key={kind}
@@ -88,10 +173,18 @@ function SelectStops({
           onActivate={() => setActive(kind)}
           onDismiss={() => setActive(null)}
           onChange={(name) => {
+            if (kind === 'origin') {
+              locating.current?.abort();
+              setGpsMessage('');
+            }
             setNames((old) => ({ ...old, [kind]: name }));
             setPoints((old) => ({ ...old, [kind]: undefined }));
           }}
           onSelect={(place) => {
+            if (kind === 'origin') {
+              locating.current?.abort();
+              setGpsMessage('');
+            }
             setNames((old) => ({ ...old, [kind]: place.name }));
             setPoints((old) => ({
               ...old,
@@ -106,7 +199,10 @@ function SelectStops({
         disabled={!points.origin || !points.destination}
         onPress={() => {
           if (points.origin && points.destination)
-            onConfirm({ origin: points.origin, destination: points.destination });
+            onConfirm(
+              { origin: points.origin, destination: points.destination },
+              { ...names, originPoint: points.origin, destinationPoint: points.destination },
+            );
         }}
       />
       <Button title="닫기" onPress={onEnd} variant="ghost" />
@@ -116,16 +212,25 @@ function SelectStops({
 
 function Guidance({
   stops,
+  vehicleId,
   destination,
   onEnd,
   onStartLocation,
   locationError,
-}: Omit<Props, 'plan'> & { stops: Stops; destination: string }) {
+  suspended,
+  onEmergency,
+}: Omit<Props, 'plan'> & {
+  stops: Stops;
+  destination: string;
+  suspended: boolean;
+  onEmergency: () => void;
+}) {
   const { client } = useBackend();
   const recorder = useTripRecorder();
   const [sound, setSound] = useState(true);
   const [now, setNow] = useState(Date.now);
-  const [visible, setVisible] = useState(true);
+  const [foreground, setVisible] = useState(true);
+  const visible = foreground && !suspended;
   const [online, setOnline] = useState(
     () => Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine !== false,
   );
@@ -135,6 +240,9 @@ function Guidance({
   const stopVoice = useCallback(() => {
     void Speech.stop().catch(() => {});
   }, []);
+  useEffect(() => {
+    if (suspended) stopVoice();
+  }, [suspended, stopVoice]);
   useEffect(() => {
     const sync = () => {
       const active =
@@ -164,13 +272,62 @@ function Guidance({
       stopVoice();
     };
   }, [stopVoice]);
-  const fix =
+  const [guestFix, setGuestFix] = useState<DeviceFix | null>(null);
+  const [guestError, setGuestError] = useState('');
+  const [gpsAttempt, setGpsAttempt] = useState(0);
+  useEffect(() => {
+    if (vehicleId || !visible) return;
+    let closed = false;
+    let subscription: Location.LocationSubscription | undefined;
+    async function watch() {
+      if (Platform.OS !== 'web' && !(await Location.requestForegroundPermissionsAsync()).granted)
+        throw Error();
+      if (closed) return;
+      const sub = await watchForegroundPosition(
+        ({ coords, timestamp }) => {
+          if (!closed) {
+            setGuestError('');
+            setGuestFix({
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              accuracy: coords.accuracy,
+              timestamp,
+            });
+          }
+        },
+        () => {
+          if (!closed) {
+            setGuestFix(null);
+            setGuestError('위치 권한과 GPS 신호를 확인해 주세요.');
+          }
+        },
+      );
+      if (closed) sub.remove();
+      else subscription = sub;
+    }
+    void watch().catch(() => {
+      if (!closed) setGuestError('현재 위치를 확인할 수 없어요. 위치 권한을 허용해 주세요.');
+    });
+    return () => {
+      closed = true;
+      subscription?.remove();
+    };
+  }, [vehicleId, visible, gpsAttempt]);
+  const recorderFix =
     recorder.status === 'recording' &&
     recorder.position &&
     recorder.accuracy !== null &&
     recorder.accuracy <= GPS_MAX_ACCURACY_METERS &&
     Math.abs(now - recorder.position.timestamp) < 30000
       ? recorder.position
+      : null;
+  const fix = vehicleId
+    ? recorderFix
+    : guestFix &&
+        guestFix.accuracy !== null &&
+        guestFix.accuracy <= GPS_MAX_ACCURACY_METERS &&
+        Math.abs(now - guestFix.timestamp) < 30_000
+      ? guestFix
       : null;
   const { reading, refresh } = useGuidanceRoute(client, stops, fix, visible && online);
   const { route, error, origin } = reading;
@@ -253,7 +410,12 @@ function Guidance({
   return (
     <>
       <View style={s.banner}>
-        <Text style={s.eyebrow}>{route?.source === 'mock' ? '예시 경로' : 'DriveMate 길안내'}</Text>
+        <View style={shared.between}>
+          <Text style={s.eyebrow}>
+            {route?.source === 'mock' ? '예시 경로' : 'DriveMate 길안내'}
+          </Text>
+          <Button title="긴급 도움" icon="phone" variant="danger" onPress={onEmergency} />
+        </View>
         <Text accessibilityRole="header" style={s.headline}>
           {headline}
         </Text>
@@ -296,8 +458,16 @@ function Guidance({
             disabled={loading}
           />
         )}
-        {recorder.status !== 'recording' && recorder.status !== 'requesting' && (
-          <Button title="현재 위치 연결" variant="secondary" onPress={onStartLocation} />
+        {!vehicleId && (
+          <Text style={shared.muted}>
+            {guestError || '차량을 등록하면 다음 주행부터 기록을 저장할 수 있어요.'}
+          </Text>
+        )}
+        {!vehicleId && !!guestError && (
+          <Button title="현재 위치 다시 연결" onPress={() => setGpsAttempt((n) => n + 1)} />
+        )}
+        {vehicleId && recorder.status !== 'recording' && recorder.status !== 'requesting' && (
+          <Button title="현재 위치 연결" variant="secondary" onPress={() => onStartLocation()} />
         )}
         <View style={s.row}>
           <View style={s.flex}>

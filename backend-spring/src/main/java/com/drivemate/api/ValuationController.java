@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class ValuationController {
+    private final AnalysisGroup prices = new AnalysisGroup("prediction", 1);
+    private final AnalysisGroup explanations = new AnalysisGroup("price_explanation", 2);
+    @jakarta.annotation.PreDestroy void close() { prices.close(); explanations.close(); }
     private final Auth auth;
     private final Store store;
     private final ValuationService valuation;
@@ -28,8 +31,8 @@ public class ValuationController {
         ValuationService.validate(request);
         if (request.path("use_llm").asBoolean(false)) {
             valuation.requireConfigured(true);
-            return budget.run("valuation", userId, () -> valuation.simulate(request));
+            return explanations.run(userId, request, () -> budget.run("valuation", userId, () -> valuation.simulate(request)));
         }
-        return valuation.simulate(request);
+        return prices.run(userId, request, () -> valuation.simulate(request));
     }
 }

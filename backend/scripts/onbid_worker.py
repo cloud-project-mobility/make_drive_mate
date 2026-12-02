@@ -221,6 +221,12 @@ def main(argv=None):
     if args.resident and (args.allow_llm or args.env_file):
         parser.error("Resident price inference requires offline mode.")
     bundle = None
+    if args.resident:
+        try:
+            bundle = verified_bundle(args)
+        except WorkerError:
+            # Preserve the structured error contract on the first actual request.
+            pass
     while True:
         request_id = ""
         exit_code = 0

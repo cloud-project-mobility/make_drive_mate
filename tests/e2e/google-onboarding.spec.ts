@@ -60,6 +60,7 @@ async function fixture(
     sampleSave: 0,
     hyundaiRequests: [] as string[],
     calendar: 0,
+    calendarWeeks: 0,
     logout: 0,
     googlePopup: 0,
     browserWarnings: [] as string[],
@@ -231,10 +232,24 @@ async function fixture(
         },
       });
     if (path.endsWith('/calendar/events')) {
-      calls.calendar++;
+      const week = new URL(route.request().url()).searchParams.get('time_min');
+      if (week) calls.calendarWeeks++;
+      else calls.calendar++;
       expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
       if (options.delayedCalendar) await calendarGate.promise;
-      return fulfill(route, { source: 'live', events: [event] });
+      return fulfill(route, {
+        source: 'live',
+        events: week
+          ? [
+              {
+                ...event,
+                title: '주간 일정 검증',
+                start_at: new Date(Date.parse(week) + 12 * 3600000).toISOString(),
+                end_at: new Date(Date.parse(week) + 13 * 3600000).toISOString(),
+              },
+            ]
+          : [event],
+      });
     }
     if (path.endsWith('/vehicles/hyundai-registration')) return fulfill(route, { mode: 'sample' });
     if (path.endsWith('/places')) {
@@ -260,6 +275,7 @@ async function fixture(
       return fulfill(route, {
         source: 'live',
         distance_m: 2200,
+        geometry: [body.origin, body.destination],
         duration_s: 1620,
         arrival_at: body.arrival_at,
         departure_at: new Date(
@@ -412,6 +428,8 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
     page.getByText('합성 검증: 실제 가격 모델은 호출하지 않았어요.', { exact: true }),
   ).toBeVisible();
   await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '주간 이동 계획표' })).toBeVisible();
+  await expect(page.getByText(/· 주간 일정 검증/)).toBeVisible();
   await page.getByRole('button', { name: '일정으로 계획', exact: true }).click();
   await expect(
     page.getByRole('button', { name: `${setup.event.title} 일정 선택`, exact: true }),
@@ -470,6 +488,75 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
     true,
   );
+});
+
+test('direct directions show emergency GPS and only save a drive after confirmation', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90000);
+  const setup = await fixture(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.5547, longitude: 126.9706, accuracy: 7 });
+  // Chromium's emulated coordinate keeps the instant setGeolocation was called.
+  // A new one-shot device reading has its own observation time, even at the same coordinates.
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      configurable: true,
+      value: (accept: PositionCallback) =>
+        accept({
+          coords: { latitude: 37.5547, longitude: 126.9706, accuracy: 7 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+    }),
+  );
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  const snapshot = async () => {
+    const parsed = readLocalSnapshot(
+      await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')!),
+    ).parsed;
+    if (!parsed.ok) throw Error('Invalid test garage');
+    return parsed.state;
+  };
+  const initial = await snapshot();
+  for (const save of [false, true]) {
+    await page.getByRole('tab', { name: '홈', exact: true }).click();
+    await page.getByRole('button', { name: '길안내', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '바로 길안내', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: '출발지', exact: true })).toHaveValue(
+      '현재 위치',
+    );
+    await page.getByRole('textbox', { name: '도착지', exact: true }).fill('서울시청');
+    await page.getByRole('button', { name: '도착지로 서울시청 선택', exact: true }).click();
+    await page.getByRole('button', { name: '이 경로로 안내 시작', exact: true }).click();
+    await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+    await expect.poll(async () => (await snapshot()).activeTrip?.destination).toBe('서울시청');
+    await page.getByRole('button', { name: '긴급 도움', exact: true }).click();
+    await expect(page.getByText('위도 37.55470, 경도 126.97060', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: '2016 아반떼 사고 시 조치 · 6-26' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '의도치 않은 가속', exact: true }).click();
+    await expect(page.getByText(/브레이크 페달을 강하게 계속/)).toBeVisible();
+    await page.getByRole('button', { name: '길안내로 돌아가기', exact: true }).click();
+    await page.getByRole('button', { name: '안내 종료', exact: true }).click();
+    expect((await snapshot()).trips).toEqual(initial.trips);
+    await page
+      .getByRole('button', {
+        name: save ? '주행 종료 · 기록 저장' : '저장하지 않고 종료',
+        exact: true,
+      })
+      .click();
+    await expect.poll(async () => (await snapshot()).activeTrip).toBeNull();
+    const after = await snapshot();
+    expect(after.plans).toEqual(initial.plans);
+    expect(after.trips).toHaveLength(initial.trips.length + Number(save));
+    if (save) expect(after.trips.find((t) => t.destination === '서울시청')?.planId).toBeUndefined();
+    await page.getByRole('button', { name: '뒤로', exact: true }).first().click();
+  }
+  expect(setup.calls.calendar).toBe(0);
+  expect(setup.calls.calendarWeeks).toBe(0);
 });
 
 test('cancelling synthetic Google completion cannot install a late session or import any Hyundai data', async ({

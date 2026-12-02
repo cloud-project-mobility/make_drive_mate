@@ -36,6 +36,7 @@ import {
 } from '../services/notifications';
 import { dateLabel, durationLabel, localDateValue, timeLabel } from './tripParts';
 import { useNow } from './useNow';
+import WeekPlanner from './WeekPlanner';
 
 export default function TripsScreen() {
   const { state, dispatch } = useApp();
@@ -344,6 +345,7 @@ export default function TripsScreen() {
       {message && <Notice title="알림 설정" body={message} />}
       {tab === 'plans' ? (
         <View style={s.list}>
+          <WeekPlanner plans={plans} />
           {upcoming.length ? (
             renderPlans(upcoming)
           ) : (

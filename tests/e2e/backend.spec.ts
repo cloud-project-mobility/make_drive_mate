@@ -167,9 +167,35 @@ test('DriveMate opens the in-app road map, follows GPS, and discards a trip on r
   const before = await page.evaluate(
     () => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).trips.length,
   );
+  await page.clock.install();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.geolocation, 'watchPosition', {
+      configurable: true,
+      value: (accept: PositionCallback) => {
+        const publish = () =>
+          accept({
+            timestamp: Date.now(),
+            coords: { latitude: 37.5547, longitude: 126.9726, accuracy: 5 },
+          } as GeolocationPosition);
+        window.addEventListener('navigation-test-fix', publish);
+        publish();
+        return 1;
+      },
+    });
+  });
+  let requests = 0;
   await page.route('**/api/v1/routes', async (request) => {
+    requests++;
+    if (requests === 2) {
+      await request.fulfill({
+        status: 429,
+        json: { error: { code: 'provider_rate_limited', message: '요청 한도' } },
+      });
+      return;
+    }
     const response = await request.fetch();
     const route = await response.json();
+    route.source = 'live';
     route.guides = [
       { ...route.geometry[1], type: 2, instruction: '시청 방면으로 우회전', distance_m: 1000 },
       { ...route.geometry.at(-1), type: 101, instruction: '목적지', distance_m: 1400 },
@@ -181,6 +207,20 @@ test('DriveMate opens the in-app road map, follows GPS, and discards a trip on r
   await expect(
     page.getByRole('heading', { name: '시청 방면으로 우회전', exact: true }),
   ).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    await page.clock.fastForward(25_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('navigation-test-fix')));
+  }
+  expect(requests).toBe(1);
+  await page.clock.fastForward(21_000);
+  await expect(page.getByText(/마지막으로 받은 경로를 표시하고 있어요/)).toBeVisible();
+  expect(requests).toBe(2);
+  await page.clock.fastForward(150_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('navigation-test-fix')));
+  await expect(
+    page.getByRole('heading', { name: '시청 방면으로 우회전', exact: true }),
+  ).toBeVisible();
+  expect(requests).toBe(2);
   await page.getByRole('button', { name: '안내 종료', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '이번 주행을 기록으로 남길까요?', exact: true }),

@@ -9,7 +9,12 @@ interface RouteReading {
   apply?: (estimate: RouteEstimate) => void;
 }
 
-export function useRoutePolling(client: BackendClient, key: string, reading: RouteReading) {
+export function useRoutePolling(
+  client: BackendClient,
+  key: string,
+  reading: RouteReading,
+  enabled = true,
+) {
   const callbacks = useRef(reading);
   useLayoutEffect(() => {
     callbacks.current = reading;
@@ -68,7 +73,7 @@ export function useRoutePolling(client: BackendClient, key: string, reading: Rou
           Platform.OS === 'web'
             ? typeof document !== 'undefined' && document.visibilityState !== 'hidden'
             : AppState.currentState === 'active';
-        setVisible(active);
+        setVisible(enabled && active);
       };
       const hide = () => setVisible(false);
       sync();
@@ -87,7 +92,7 @@ export function useRoutePolling(client: BackendClient, key: string, reading: Rou
           window.removeEventListener('pageshow', sync);
         }
       };
-    }, []),
+    }, [enabled]),
   );
   return {
     value: view?.scope === scope ? view.value : null,

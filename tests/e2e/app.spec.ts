@@ -181,7 +181,9 @@ test('a cross-midnight plan keeps its previous-day departure after saving and re
   await expect(page.getByRole('heading', { name: '강남역으로 이동', exact: true })).toBeVisible();
   await expect(page.getByText('23:20', { exact: true })).toBeVisible();
   await expect(page.getByText('00:30', { exact: true })).toBeVisible();
-  await expect(page.getByText('경로 개요 · 실제 지도 아님', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '카카오맵에서 목적지 검색', exact: true }),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: '자정 이후 미팅', exact: true })).toBeVisible();
   await expect(page.getByText('23:20', { exact: true })).toBeVisible();

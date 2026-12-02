@@ -7,7 +7,7 @@ import NavigationMap from '../components/NavigationMap';
 import { GPS_MAX_ACCURACY_METERS } from '../domain/gps';
 import { distanceLabel, locateOnRoute, navigationPath } from '../domain/navigation';
 import type { Coordinates, TripPlan } from '../domain/types';
-import { backendMessage, type RouteEstimate } from '../services/backend';
+import { useGuidanceRoute } from '../services/useGuidanceRoute';
 import { useTripRecorder } from '../services/useTripRecorder';
 import { useBackend } from '../state/BackendProvider';
 import { PlaceSearchField } from './PlaceSearchField';
@@ -123,20 +123,13 @@ function Guidance({
 }: Omit<Props, 'plan'> & { stops: Stops; destination: string }) {
   const { client } = useBackend();
   const recorder = useTripRecorder();
-  const [query, setQuery] = useState({ origin: stops.origin });
-  const [reading, setReading] = useState<{
-    query: typeof query;
-    route?: RouteEstimate;
-    error?: string;
-  } | null>(null);
-  const loading = reading?.query !== query;
-  const route = !loading ? reading?.route : undefined;
-  const error = !loading ? reading?.error : undefined;
   const [sound, setSound] = useState(true);
   const [now, setNow] = useState(Date.now);
   const [visible, setVisible] = useState(true);
+  const [online, setOnline] = useState(
+    () => Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine !== false,
+  );
   const lastSpoken = useRef('');
-  const lastReplan = useRef(0);
   const offSince = useRef<number | null>(null);
   const announced = useRef(false);
   const stopVoice = useCallback(() => {
@@ -153,44 +146,24 @@ function Guidance({
     };
     sync();
     const sub = AppState.addEventListener('change', sync);
-    if (Platform.OS === 'web') document.addEventListener('visibilitychange', sync);
+    const network = () => setOnline(navigator.onLine !== false);
+    if (Platform.OS === 'web') {
+      document.addEventListener('visibilitychange', sync);
+      window.addEventListener('online', network);
+      window.addEventListener('offline', network);
+    }
     const timer = setInterval(() => setNow(Date.now()), 3000);
     return () => {
       clearInterval(timer);
       sub.remove();
-      if (Platform.OS === 'web') document.removeEventListener('visibilitychange', sync);
+      if (Platform.OS === 'web') {
+        document.removeEventListener('visibilitychange', sync);
+        window.removeEventListener('online', network);
+        window.removeEventListener('offline', network);
+      }
       stopVoice();
     };
   }, [stopVoice]);
-  useEffect(() => {
-    const abort = new AbortController();
-    stopVoice();
-    lastSpoken.current = '';
-    offSince.current = null;
-    client
-      .route(query.origin, stops.destination, new Date().toISOString(), 0, 0, abort.signal)
-      .then((next) => {
-        if (abort.signal.aborted) return;
-        if (!next.geometry || next.geometry.length < 2) {
-          setReading({ query, error: '도로 경로를 받지 못했어요. 다시 조회해 주세요.' });
-        } else {
-          setReading({ query, route: next });
-        }
-      })
-      .catch((cause) => {
-        if (!abort.signal.aborted) setReading({ query, error: backendMessage(cause) });
-      });
-    return () => abort.abort();
-  }, [query, stops.destination, client, stopVoice]);
-  const routePath = useMemo(() => (route ? navigationPath(route) : null), [route]);
-  const mapData = useMemo(
-    () => ({
-      origin: query.origin,
-      destination: stops.destination,
-      geometry: route?.geometry ?? emptyPath,
-    }),
-    [query, stops, route],
-  );
   const fix =
     recorder.status === 'recording' &&
     recorder.position &&
@@ -199,6 +172,14 @@ function Guidance({
     Math.abs(now - recorder.position.timestamp) < 30000
       ? recorder.position
       : null;
+  const { reading, refresh } = useGuidanceRoute(client, stops, fix, visible && online);
+  const { route, error, origin } = reading;
+  const loading = !route && !error;
+  const routePath = useMemo(() => (route ? navigationPath(route) : null), [route]);
+  const mapData = useMemo(
+    () => ({ origin, destination: stops.destination, geometry: route?.geometry ?? emptyPath }),
+    [origin, stops.destination, route],
+  );
   const [tracking, setTracking] = useState<{
     path: typeof routePath;
     fix: typeof fix;
@@ -217,25 +198,20 @@ function Guidance({
   }
   const match = tracking.match;
   const off = !!match && match.separation > 65;
-  const reroute = useCallback((point: Coordinates) => {
-    lastReplan.current = Date.now();
-    setQuery({ origin: { longitude: point.longitude, latitude: point.latitude } });
-  }, []);
   useEffect(() => {
     if (!off || !visible || !fix || route?.source !== 'live') {
       offSince.current = null;
       return;
     }
     offSince.current ??= fix.timestamp;
-    if (fix.timestamp - offSince.current >= 6000 && Date.now() - lastReplan.current >= 30000)
-      reroute(fix);
-  }, [off, visible, fix, route, reroute]);
+    if (fix.timestamp - offSince.current >= 6000) refresh(false);
+  }, [off, visible, fix, route, refresh]);
   const next = match?.turn;
   const arrived = !!match?.arrived && !off;
   const remaining = match && !off ? match.remaining : route?.distance_m;
   const headline = loading
     ? '경로를 찾고 있어요'
-    : error
+    : error && !route
       ? '경로를 확인해 주세요'
       : arrived
         ? '목적지에 도착했어요'
@@ -264,7 +240,7 @@ function Guidance({
       phrase = '경로에서 벗어났습니다.';
     } else if (next && match?.toTurn != null && match.toTurn <= 300) {
       const near = match.toTurn <= 55;
-      key = next.at + ':' + next.guide.instruction + ':' + near;
+      key = [next.guide.longitude, next.guide.latitude, next.guide.instruction, near].join(':');
       phrase =
         (near ? '잠시 후 ' : '약 ' + Math.round(match.toTurn / 10) * 10 + '미터 앞에서 ') +
         (next.guide.type === 101 ? '목적지에 도착합니다.' : next.guide.instruction);
@@ -307,13 +283,16 @@ function Guidance({
             분
           </Text>
         )}
+        {!online && (
+          <Text style={shared.muted}>오프라인이에요. 연결이 돌아오면 경로 갱신을 재개해요.</Text>
+        )}
         {error && <Notice title={error} tone="error" />}
         {!!locationError && !fix && <Text style={shared.muted}>{locationError}</Text>}
         {(off || error) && (
           <Button
             title={fix ? '현재 위치에서 경로 다시 찾기' : '경로 다시 찾기'}
             variant="secondary"
-            onPress={() => reroute(fix ?? query.origin)}
+            onPress={() => refresh(true)}
             disabled={loading}
           />
         )}

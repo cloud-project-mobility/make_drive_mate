@@ -185,6 +185,9 @@ jobs:
               bundle = archive.read('assets/index.android.bundle')
               if os.environ['EXPO_PUBLIC_API_BASE_URL'].encode() not in bundle:
                   raise SystemExit('Bundled app is missing the expected public HTTPS API address.')
+              map_key = os.environ.get('EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY', '').strip()
+              if map_key and (b'/assets/navigation/' not in bundle or map_key.encode() not in bundle):
+                  raise SystemExit('Bundled app is missing its configured in-app navigation map.')
           output = Path('apk-artifacts')
           output.mkdir(exist_ok=True)
           destination = output / 'drivemate-internal-release.apk'

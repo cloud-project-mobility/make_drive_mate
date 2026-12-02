@@ -2,6 +2,50 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRoutePoller, ROUTE_REFRESH_MS } from './routePolling';
 
+test('navigation streams fixes between traffic checks and limits off-route requests, including after quota or hide', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  let calls = 0;
+  const poller = createRoutePoller(
+    async () => {
+      if (++calls === 3) throw Error('quota');
+    },
+    () => 'pause',
+    { intervalMs: 120_000, minimumIntervalMs: 30_000 },
+  );
+  poller.setVisible(true);
+  poller.start();
+  await Promise.resolve();
+  for (let i = 0; i < 29; i++) {
+    t.mock.timers.tick(1000);
+    poller.request(false);
+  }
+  assert.equal(calls, 1);
+  t.mock.timers.tick(1000);
+  poller.request(false);
+  await Promise.resolve();
+  assert.equal(calls, 2);
+  t.mock.timers.tick(119_999);
+  assert.equal(calls, 2);
+  t.mock.timers.tick(1);
+  await Promise.resolve();
+  assert.equal(calls, 3);
+  t.mock.timers.tick(120_000);
+  poller.request(false);
+  poller.start();
+  assert.equal(calls, 3);
+  poller.request(true);
+  await Promise.resolve();
+  assert.equal(calls, 4);
+  poller.setVisible(false);
+  t.mock.timers.tick(240_000);
+  assert.equal(calls, 4);
+  poller.setVisible(true);
+  poller.start();
+  t.mock.timers.tick(0);
+  assert.equal(calls, 5);
+  poller.setVisible(false);
+});
+
 test('a confirmed visible route refreshes at ten seconds; GPS renders and duplicate clicks do not request', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
   let calls = 0;

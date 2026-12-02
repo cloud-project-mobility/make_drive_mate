@@ -86,20 +86,25 @@ export default function RouteScreen() {
     plan?.walkMinutes,
     plan?.bufferMinutes,
   ]);
-  const polling = useRoutePolling(client, routeKey, {
-    request(signal) {
-      if (!canRefresh || !plan?.originPoint || !plan.destinationPoint || !plan.eventAt)
-        throw new Error('저장한 출발지·도착지와 도착 시간을 확인해 주세요.');
-      return client.route(
-        plan.originPoint,
-        plan.destinationPoint,
-        plan.eventAt,
-        plan.walkMinutes,
-        plan.bufferMinutes,
-        signal,
-      );
+  const polling = useRoutePolling(
+    client,
+    routeKey,
+    {
+      request(signal) {
+        if (!canRefresh || !plan?.originPoint || !plan.destinationPoint || !plan.eventAt)
+          throw new Error('저장한 출발지·도착지와 도착 시간을 확인해 주세요.');
+        return client.route(
+          plan.originPoint,
+          plan.destinationPoint,
+          plan.eventAt,
+          plan.walkMinutes,
+          plan.bufferMinutes,
+          signal,
+        );
+      },
     },
-  });
+    navigationId === null,
+  );
   const latest = canRefresh ? polling.value : null;
   const departure = latest ? new Date(latest.departure_at) : plan ? departureAt(plan) : null;
   const recording = recorder.status === 'recording';

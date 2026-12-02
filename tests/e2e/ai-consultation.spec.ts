@@ -39,42 +39,47 @@ const assistantResponse = {
   price_generation_by_llm: false,
   vehicle_rag: vehicleRag,
 };
-const auction = {
-  ok: true,
-  evidence: {
-    status: 'supported_exploratory',
-    price_kind: 'auction_award',
-    selected_model: 'synthetic',
-    training_same_model_count: 8,
-    test_mae_krw: 2400000,
-    test_interval_coverage_pct: 75,
-    defer_reasons: [],
-    limitations: ['합성 UI 검증 자료'],
-    warnings: ['similar_model_training_rows_below_10'],
-    prediction_krw: 8000000,
-    interval_low_krw: 6000000,
-    interval_high_krw: 10000000,
-    scenarios: [6, 12].map((months) => ({
-      months,
-      status: 'conditional_scenario',
-      prediction_krw: months === 6 ? 7500000 : 7000000,
-      interval_low_krw: 5000000,
-      interval_high_krw: 10000000,
-      assumed_combined_cost_krw: 1000000,
-    })),
-    comparable_cases: [
-      {
-        evidence_id: 'comparison_1',
-        event_date: '2026-01-10',
-        model: 'K5',
-        age_years: 6,
-        odometer_km: 12000,
-        auction_award_krw: 8200000,
-        selection: 'same_model_nearest_age_and_mileage_training_only',
-      },
-    ],
+const auctionEvidence = {
+  schema_version: 'auction-evidence-v1',
+  status: 'matched',
+  method: 'structured-filter-retrieval',
+  price_kind: 'auction_award',
+  data_version: 'a'.repeat(64),
+  data_as_of: '2026-12-02',
+  source_from: '2010-01-04',
+  total_records: 100,
+  source_url: 'https://www.data.go.kr/data/15157252/openapi.do',
+  filters: {
+    make: '기아',
+    model: 'K5',
+    model_year: 2024,
+    fuel: '하이브리드',
+    year_min: 2022,
+    year_max: 2026,
+    mileage_min: 0,
+    mileage_max: 42000,
+    from_date: '2023-12-04',
+    through_date: '2026-12-02',
   },
-  explanation: { mode: 'template', text: '합성 근거', price_generation_by_llm: false },
+  same_model_archive_count: 10,
+  matched_count: 1,
+  displayed_count: 1,
+  cases: [
+    {
+      source_ref: 'a'.repeat(24),
+      event_date: '2026-11-20',
+      make: '기아',
+      model: 'K5',
+      model_year: 2024,
+      odometer_km: 12000,
+      fuel: '하이브리드',
+      auction_award_krw: 8200000,
+    },
+  ],
+  summary: null,
+  monthly: [],
+  costs: [{ months: 6, assumed_upkeep_krw: 900000, odometer_km: 18000 }],
+  warnings: ['합성 UI 검증 자료이며 실제 낙찰 내역이 아닙니다.'],
 };
 
 async function setup(
@@ -279,98 +284,126 @@ test('URL question initially fills the composer without sending or logging in', 
   expect(calls).toBe(0);
 });
 
-test('confirmed inputs produce numeric model cards and actual comparable counts; deferred inputs never display a price', async ({
+test('actual award graph and GPT explanation work without an ML request and isolate changed vehicles', async ({
   page,
-}) => {
-  let analysisCount = 0;
+}, testInfo) => {
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
   await setup(page, (path, body) => {
-    if (path.endsWith('/valuation/simulations')) {
-      analysisCount += 1;
-      expect(body.use_llm).toBe(false);
-      expect(body.monthly_upkeep_krw).toBe(150000);
-      if (analysisCount === 1) return auction;
-      return {
-        ...auction,
-        evidence: {
-          ...auction.evidence,
-          status: 'deferred',
-          prediction_krw: undefined,
-          interval_low_krw: undefined,
-          interval_high_krw: undefined,
-          training_same_model_count: 0,
-          scenarios: [],
-          comparable_cases: [],
-          defer_reasons: ['unseen_model_or_make_model_combination'],
-        },
-      };
-    }
+    calls.push({ path, body });
+    if (path.endsWith('/auction/evidence')) return { ok: true, evidence: auctionEvidence };
+    if (path.endsWith('/assistant/query'))
+      return { ...assistantResponse, auction_evidence: auctionEvidence };
     return null;
   });
   await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
-  await page.getByLabel('실제 모델명', { exact: true }).fill('K5');
+  await page.getByLabel('연료 (미상이면 비움)', { exact: true }).fill('하이브리드');
   await page.getByLabel('월 유지비 (만원)', { exact: true }).fill('15');
-  await page.getByRole('button', { name: '입력 확인하고 공매 가격 분석', exact: true }).click();
-  await expect(page.getByText('800만원', { exact: true })).toBeVisible();
-  await expect(page.getByText('700만원', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText(/같은 모델 학습 자료 8건 · 표시 가능한 실제 비교 사례 1건/),
-  ).toBeVisible();
-  await expect(page.getByText('같은 모델 표본이 적어요', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '가격 근거와 출처 보기', exact: true }).click();
-  await expect(page.getByText('K5 · 820만원', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '차량 분석 시작', exact: true }).click();
+  await expect(page.getByText('820만원', { exact: true })).toBeVisible();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
+  expect(calls.some(({ path }) => path.includes('/valuation/'))).toBe(false);
+  expect(calls.find(({ path }) => path.endsWith('/assistant/query'))?.body).toMatchObject({
+    auction_analysis: { monthly_upkeep_krw: 150000 },
+  });
+  expect(calls.find(({ path }) => path.endsWith('/assistant/query'))?.body).not.toHaveProperty(
+    'analysis',
+  );
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+      .toBeLessThanOrEqual(1);
+    await page.screenshot({
+      path: testInfo.outputPath(`auction-graph-${width}.png`),
+      fullPage: true,
+    });
+  }
   await page.getByRole('tab', { name: '홈', exact: true }).click();
-  await expect(page.getByTestId('home-auction-summary')).toContainText('800');
-  await expect(page.getByTestId('home-auction-summary')).toContainText('같은 모델 학습 자료 8건');
+  await expect(page.getByTestId('home-auction-summary')).not.toContainText('800');
   await page.getByRole('button', { name: / · 차량 선택$/ }).click();
   await page.getByRole('button', { name: '다른 합성 차량', exact: true }).click();
-  await expect(page.getByTestId('home-auction-summary')).toContainText('아직 분석한 가격이 없어요');
-  await expect(page.getByTestId('home-auction-summary')).not.toContainText('800');
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
-  await expect(page.getByText('800만원', { exact: true })).toHaveCount(0);
-  await page.getByRole('tab', { name: '홈', exact: true }).click();
-  await page.getByRole('button', { name: / · 차량 선택$/ }).click();
-  await page.getByRole('button', { name: 'private-nickname', exact: true }).click();
-  await expect(page.getByTestId('home-auction-summary')).toContainText('800');
-  await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
+  await expect(page.getByText('820만원', { exact: true })).toHaveCount(0);
+});
+
+test('no comparable awards still permits GPT guidance without fabricated prices', async ({
+  page,
+}) => {
+  const empty = {
+    ...auctionEvidence,
+    status: 'no_match',
+    matched_count: 0,
+    displayed_count: 0,
+    cases: [],
+  };
+  await setup(page, (path) => {
+    if (path.endsWith('/auction/evidence')) return { ok: true, evidence: empty };
+    if (path.endsWith('/assistant/query')) return { ...assistantResponse, auction_evidence: empty };
+    return null;
+  });
   await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
-  await page.getByLabel('실제 모델명', { exact: true }).fill('지원하지 않는 합성 모델');
   await page.getByLabel('월 유지비 (만원)', { exact: true }).fill('15');
-  await page.getByRole('button', { name: '입력 확인하고 공매 가격 분석', exact: true }).click();
+  await page.getByRole('button', { name: '차량 분석 시작', exact: true }).click();
   await expect(
-    page.getByText('표본 또는 지원 범위가 부족해 가격을 보류했어요', { exact: true }),
+    page.getByText('입력 조건에 맞는 낙찰 사례가 없어요', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('800만원', { exact: true })).toHaveCount(0);
-  await page.getByRole('tab', { name: '홈', exact: true }).click();
-  await expect(page.getByTestId('home-auction-summary')).toContainText(
-    '가격을 제시할 근거가 부족해요',
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
+  await expect(page.getByText('820만원', { exact: true })).toHaveCount(0);
+});
+
+test('a GPT service failure preserves the actual award graph and allows retry', async ({
+  page,
+}) => {
+  await setup(page, (path) =>
+    path.endsWith('/auction/evidence') ? { ok: true, evidence: auctionEvidence } : null,
   );
-  await page.getByRole('button', { name: '계정 및 설정', exact: true }).click();
-  await page.getByRole('button', { name: '로그아웃', exact: true }).click();
-  await page.getByRole('tab', { name: '홈', exact: true }).click();
-  await expect(page.getByTestId('home-auction-summary')).toContainText('아직 분석한 가격이 없어요');
+  await page.route(`${api}/api/v1/assistant/query`, (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { code: 'provider_unavailable', message: '합성 GPT 장애' } },
+    }),
+  );
+  await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
+  await page.getByLabel('월 유지비 (만원)', { exact: true }).fill('15');
+  await page.getByRole('button', { name: '차량 분석 시작', exact: true }).click();
+  await expect(page.getByText('820만원', { exact: true })).toBeVisible();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }),
+  ).toBeEnabled();
+  await page.route(`${api}/api/v1/assistant/query`, (route) =>
+    route.fulfill({ json: { ...assistantResponse, auction_evidence: auctionEvidence } }),
+  );
+  await page.getByLabel('AI 상담 질문', { exact: true }).fill('조회한 낙찰 근거를 설명해 주세요.');
+  await page.getByRole('button', { name: 'AI에게 보내기', exact: true }).click();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
+  await expect(page.getByText('820만원', { exact: true })).toBeVisible();
 });
 
 test('opening the upkeep form preserves confirmed inputs for this room only', async ({ page }) => {
   const calls: Record<string, unknown>[] = [];
   await setup(page, (path, body) => {
-    if (path.endsWith('/valuation/simulations')) return auction;
+    if (path.endsWith('/auction/evidence')) return { ok: true, evidence: auctionEvidence };
     if (!path.endsWith('/assistant/query')) return null;
     calls.push(body);
-    return { ...assistantResponse, valuation: body.analysis ? auction : null };
+    return {
+      ...assistantResponse,
+      auction_evidence: body.auction_analysis ? auctionEvidence : null,
+    };
   });
   await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
   await page.getByLabel('월 유지비 (만원)', { exact: true }).fill('25');
-  await page.getByRole('button', { name: '입력 확인하고 공매 가격 분석', exact: true }).click();
-  await page.getByRole('button', { name: '유지비를 바꿔 비교하고 싶어요.', exact: true }).click();
-  const send = page.getByRole('button', { name: 'AI에게 보내기', exact: true });
-  await send.click();
+  await page.getByRole('button', { name: '차량 분석 시작', exact: true }).click();
   await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
-  expect(calls[0].analysis).toMatchObject({ monthly_upkeep_krw: 250000 });
+  await page.getByRole('button', { name: '유지비를 바꿔 비교하고 싶어요.', exact: true }).click();
+  await page.getByRole('button', { name: 'AI에게 보내기', exact: true }).click();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toHaveCount(2);
+  expect(calls[1].auction_analysis).toMatchObject({ monthly_upkeep_krw: 250000 });
   await page.getByRole('button', { name: '새 상담', exact: true }).click();
   await page.getByLabel('AI 상담 질문', { exact: true }).fill('다음 출발은 언제야?');
-  await send.click();
+  await page.getByRole('button', { name: 'AI에게 보내기', exact: true }).click();
   await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
-  expect(calls[1]).not.toHaveProperty('analysis');
+  expect(calls[2]).not.toHaveProperty('auction_analysis');
 });
 
 test('missing, unsupported and unused vehicle material never claims a cited manual', async ({

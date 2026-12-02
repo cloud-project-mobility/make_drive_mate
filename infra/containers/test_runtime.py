@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import sqlite3
 import unittest
 import zipfile
 
@@ -54,6 +55,43 @@ class FakeS3:
 
 
 class RuntimeTest(unittest.TestCase):
+    def test_auction_release_checks_hash_metadata_and_uses_only_the_pinned_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            database = root / "source.sqlite3"
+            metadata = {"schema_version": "auction-evidence-v1", "records": 1, "data_as_of": "2026-12-02"}
+            db = sqlite3.connect(database)
+            db.execute("CREATE TABLE awards (id INTEGER)")
+            db.execute("INSERT INTO awards VALUES (1)")
+            db.execute("CREATE TABLE metadata (document TEXT)")
+            db.execute("INSERT INTO metadata VALUES (?)", (json.dumps(metadata),))
+            db.commit()
+            db.close()
+            payload = database.read_bytes()
+            checksum = hashlib.sha256(payload).hexdigest()
+            key = f"data/auction/{checksum}/awards.sqlite3"
+            manifest = root / "auction-release.json"
+            manifest.write_text(json.dumps({**metadata, "key": key, "sha256": checksum}))
+            client = FakeS3({key: payload})
+            env = {"DRIVEMATE_RELEASE_BUCKET": "private-test-bucket"}
+            self.assertEqual(runtime.prepare_auction(client, env, root / "valid", manifest), checksum)
+            self.assertEqual(client.keys, [key])
+            result = runtime.api_environment({**env, "DRIVEMATE_DB_HOST": "db.example.test",
+                "DRIVEMATE_DB_PASSWORD": "test-only"}, root, root / "valid",
+                {"model/model_bundle.joblib": "a"*64, "auction/awards.sqlite3": checksum}, root / "run")
+            self.assertEqual(result["DRIVEMATE_AUCTION_DB_SHA256"], checksum)
+            self.assertEqual(result["DRIVEMATE_RESIDENT_PRICE"], "false")
+            client.values[key] = b"changed"
+            with self.assertRaises(ValueError):
+                runtime.prepare_auction(client, env, root / "corrupt", manifest)
+            client.values[key] = payload
+            manifest.write_text(json.dumps({**metadata, "records": 2, "key": key, "sha256": checksum}))
+            with self.assertRaises(ValueError):
+                runtime.prepare_auction(client, env, root / "wrong-count", manifest)
+            manifest.write_text(json.dumps({**metadata, "key": "other/awards.sqlite3", "sha256": checksum}))
+            with self.assertRaises(ValueError):
+                runtime.prepare_auction(client, env, root / "wrong-key", manifest)
+
     def test_freshness_projects_only_reviewed_values_and_retains_previous_file(self):
         key = "data/cycles/daily/state.json"
         active = {"source_from": "2026-11-15", "source_through": "2026-11-22",

@@ -160,15 +160,24 @@ def load_data(csv_path, *, require_event_id=False):
     return frame.sort_values(["sold_at", "source_record_id"]).reset_index(drop=True)
 
 
-def chronological_group_split(frame, minimum_rows=None):
-    """Calendar-duration 60/15/10/15 split; drop all boundary-crossing car groups."""
+def chronological_group_split(frame, minimum_rows=None, *, boundaries=None):
+    """Calendar or explicit date split; drop all boundary-crossing car groups."""
     if frame.empty:
         raise ValueError("The clean input dataset is empty.")
     lower = frame["sold_at"].min().normalize()
     upper = frame["sold_at"].max().normalize() + pd.Timedelta(days=1)
     if upper - lower < pd.Timedelta(days=60):
         raise ValueError("At least 60 calendar days are needed for an exploratory temporal split.")
-    edges = [lower + (upper - lower) * ratio for ratio in (0.60, 0.75, 0.85)]
+    if boundaries is None:
+        edges = [lower + (upper - lower) * ratio for ratio in (0.60, 0.75, 0.85)]
+        method = "calendar_duration_60_15_10_15_purge_crossing_groups"
+    else:
+        edges = [pd.Timestamp(value) for value in boundaries]
+        edges = [edge.tz_localize("UTC") if edge.tzinfo is None else edge.tz_convert("UTC")
+                 for edge in edges]
+        if len(edges) != 3 or not lower < edges[0] < edges[1] < edges[2] < upper:
+            raise ValueError("Use three increasing split boundaries inside the observed period.")
+        method = "explicit_calendar_boundaries_purge_crossing_groups"
     labels = np.select(
         [frame["sold_at"] < edge for edge in edges], SPLIT_NAMES[:3], default="test"
     )
@@ -185,7 +194,7 @@ def chronological_group_split(frame, minimum_rows=None):
     if insufficient:
         raise ValueError(f"Too few rows after temporal/group split: {insufficient}")
     return splits, dropped, {
-        "method": "calendar_duration_60_15_10_15_purge_crossing_groups",
+        "method": method,
         "start": lower.isoformat(),
         "boundaries": [edge.isoformat() for edge in edges],
         "end_exclusive": upper.isoformat(),
@@ -332,7 +341,8 @@ def service_support(features, reference, ranges):
     return reasons, warnings, peers
 
 
-def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=False):
+def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=False,
+          split_boundaries=None):
     """Fit on train only, choose on validation, calibrate, then evaluate once on test."""
     csv_path, output_dir = Path(csv_path), Path(output_dir)
     if output_dir.exists() and any(output_dir.iterdir()):
@@ -341,7 +351,7 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
     scope = {"policy": "historical_all_passenger", "source_rows": len(frame), "included_rows": len(frame)}
     if domestic_only:
         frame, scope = domestic_training_frame(frame)
-    splits, dropped, split_info = chronological_group_split(frame)
+    splits, dropped, split_info = chronological_group_split(frame, boundaries=split_boundaries)
     train_frame, validation, calibration, test = (splits[name] for name in SPLIT_NAMES)
     candidates = make_candidates(n_estimators=n_estimators, n_jobs=n_jobs)
     validation_scores = {}
@@ -626,8 +636,11 @@ def main():
     training.add_argument("--output-dir", required=True)
     training.add_argument("--n-estimators", type=int, default=200)
     training.add_argument("--domestic-only", action="store_true", help="Train a separate reviewed domestic candidate")
+    training.add_argument("--split-boundaries", nargs=3, metavar="DATE",
+                          help="Validation, calibration and test start dates fixed before evaluation")
     args = parser.parse_args()
-    metadata = train(args.input, args.output_dir, args.n_estimators, domestic_only=args.domestic_only)
+    metadata = train(args.input, args.output_dir, args.n_estimators, domestic_only=args.domestic_only,
+                     split_boundaries=args.split_boundaries)
     print(json.dumps(
         {"selected_model": metadata["selected_model"], "test_metrics": metadata["test_metrics"]},
         ensure_ascii=False, indent=2,

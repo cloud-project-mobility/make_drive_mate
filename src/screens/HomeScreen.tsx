@@ -5,14 +5,11 @@ import { Button, C, Card, Icon, Screen, shared } from '../components/ui';
 import { VehiclePicker } from '../components/VehiclePicker';
 import { useApp } from '../state/AppProvider';
 import { useBackend } from '../state/BackendProvider';
-import { useAuctionValuation } from '../services/useAuctionValuation';
 import { getVehicleMaintenance } from '../domain/maintenance';
 import { departureAt } from '../domain/helpers';
 import { dateLabel, timeLabel } from './tripParts';
 import { drivePlanPath } from '../services/calendarDestination';
 import { useNow } from './useNow';
-
-const money = (won: number) => Math.round(won / 10_000).toLocaleString('ko-KR');
 
 export default function HomeScreen() {
   const native = Platform.OS !== 'web';
@@ -22,17 +19,6 @@ export default function HomeScreen() {
   const now = useNow();
   const vehicle =
     state.vehicles.find((item) => item.id === state.selectedVehicleId) ?? state.vehicles[0];
-  const { cached } = useAuctionValuation(vehicle);
-  const evidence = cached?.result.evidence;
-  const supported =
-    evidence?.status === 'supported_exploratory' && evidence.prediction_krw !== undefined;
-  const scenarios = evidence
-    ? [
-        { months: 0, prediction_krw: evidence.prediction_krw },
-        ...evidence.scenarios.filter((item) => [6, 12].includes(item.months)),
-      ]
-    : [];
-  const maximum = Math.max(1, ...scenarios.map((item) => item.prediction_krw ?? 0));
   const attention = vehicle
     ? getVehicleMaintenance(vehicle, state.maintenance, new Date(now)).filter(
         (item) => item.status === 'dueSoon' || item.status === 'overdue',
@@ -136,72 +122,15 @@ export default function HomeScreen() {
           <View style={[s.valuation, native && s.nativeValuation]} testID="home-auction-summary">
             <View style={s.priceCopy}>
               <View style={s.titleRow}>
-                <Text style={s.sectionTitle}>공매 참고 가격</Text>
+                <Text style={s.sectionTitle}>차량 분석</Text>
                 {state.demoMode && <Text style={s.sample}>예시 차량 조건</Text>}
               </View>
-              {supported && evidence ? (
-                <>
-                  <Text style={s.price}>
-                    {money(evidence.prediction_krw!)}
-                    <Text style={s.priceUnit}>만원</Text>
-                  </Text>
-                  <Text style={s.caption}>
-                    참고 범위 {money(evidence.interval_low_krw!)} ~{' '}
-                    {money(evidence.interval_high_krw!)}만원
-                  </Text>
-                  {evidence.data_as_of && (
-                    <Text style={s.caption}>모델 자료 기준 {evidence.data_as_of}</Text>
-                  )}
-                  <Text style={s.caption}>
-                    같은 모델 학습 자료 {evidence.training_same_model_count.toLocaleString('ko-KR')}
-                    건 · 소비자 시세와 달라요
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Text style={s.emptyPrice}>
-                    {evidence?.status === 'deferred'
-                      ? '가격을 제시할 근거가 부족해요'
-                      : '아직 분석한 가격이 없어요'}
-                  </Text>
-                  <Text style={s.caption}>
-                    {session
-                      ? '차량 조건을 확인하면 모델로 비교할 수 있어요.'
-                      : '로그인하면 등록 차량의 공매 가격을 비교할 수 있어요.'}
-                  </Text>
-                </>
-              )}
+              <Text style={s.emptyPrice}>내 차 조건으로 낙찰 사례 살펴보기</Text>
+              <Text style={s.caption}>실제 공매 가격 그래프와 GPT 설명을 함께 확인해요.</Text>
+              <Text style={s.caption}>공매 사례는 내 차 예상 매도가나 미래 시세가 아니에요.</Text>
             </View>
-            {supported && (
-              <View style={s.chart} accessibilityLabel="현재와 보유 기간별 공매 가격 비교">
-                {scenarios.map((scenario) => (
-                  <View key={scenario.months} style={s.barColumn}>
-                    <Text style={s.barValue}>
-                      {scenario.prediction_krw === undefined
-                        ? '보류'
-                        : money(scenario.prediction_krw)}
-                    </Text>
-                    <View
-                      style={[
-                        s.bar,
-                        {
-                          height:
-                            scenario.prediction_krw === undefined
-                              ? 3
-                              : Math.max(8, (scenario.prediction_krw / maximum) * 72),
-                          backgroundColor: scenario.months === 0 ? C.primary : '#CBD7EE',
-                        },
-                      ]}
-                    />
-                    <Text style={s.barLabel}>
-                      {scenario.months === 0 ? '지금' : `${scenario.months}개월`}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            )}
             <Pressable accessibilityRole="button" onPress={() => ask()} style={s.priceLink}>
-              <Text style={s.linkText}>{supported ? '비교 내용 보기' : '공매 가격 분석하기'}</Text>
+              <Text style={s.linkText}>차량 분석 시작</Text>
               <Icon name="chevron-right" size={17} color={C.primary} />
             </Pressable>
           </View>

@@ -15,7 +15,7 @@ REQUIRED = (
     "infra/aws/requirements-aws.txt", "infra/aws/cycle_worker.py",
     "assets/vehicle-manuals/local_collection.json",
 )
-CONTAINER_FILES = ("entrypoint.py", "runtime.py", "healthcheck.py", "nginx.conf")
+CONTAINER_FILES = ("entrypoint.py", "runtime.py", "healthcheck.py", "nginx.conf", "auction-release.json")
 
 
 def collect(repo):

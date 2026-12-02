@@ -9,7 +9,7 @@ test.beforeEach(async ({ context }) => {
   await localBrowserNetworkOnly(context);
 });
 
-// Every Google, Calendar, Hyundai and ML boundary below is a synthetic fixture.
+// Every Google, Calendar, Hyundai, auction and GPT boundary below is a synthetic fixture.
 // Kakao place/route responses also use synthetic values; source labels exercise the production response contract.
 // These tests exercise the app's UI/state flow, not a real OAuth consent or inference call.
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -40,6 +40,38 @@ const profile = {
   picture: null,
 };
 
+const auction = {
+  schema_version: 'auction-evidence-v1',
+  status: 'no_match',
+  method: 'structured-filter-retrieval',
+  price_kind: 'auction_award',
+  data_version: 'a'.repeat(64),
+  data_as_of: '2026-12-02',
+  source_from: '2010-01-04',
+  total_records: 100,
+  source_url: 'https://www.data.go.kr/data/15157252/openapi.do',
+  filters: {
+    make: '현대',
+    model: '아반떼',
+    model_year: 2016,
+    fuel: '휘발유',
+    year_min: 2014,
+    year_max: 2018,
+    mileage_min: 60000,
+    mileage_max: 140000,
+    from_date: '2023-12-04',
+    through_date: '2026-12-02',
+  },
+  same_model_archive_count: 10,
+  matched_count: 0,
+  displayed_count: 0,
+  cases: [],
+  summary: null,
+  monthly: [],
+  costs: [{ months: 6, assumed_upkeep_krw: 900000, odometer_km: 106000 }],
+  warnings: ['합성 UI 검증 자료이며 실제 낙찰 내역이 아닙니다.'],
+};
+
 function deferred() {
   let resolve!: () => void;
   const promise = new Promise<void>((done) => {
@@ -50,7 +82,12 @@ function deferred() {
 
 async function fixture(
   page: Page,
-  options: { delayedCompletion?: boolean; delayedCalendar?: boolean; road?: keyof typeof paths; eventAt?: Date } = {},
+  options: {
+    delayedCompletion?: boolean;
+    delayedCalendar?: boolean;
+    road?: keyof typeof paths;
+    eventAt?: Date;
+  } = {},
 ) {
   const completeGate = deferred();
   const calendarGate = deferred();
@@ -69,6 +106,8 @@ async function fixture(
     places: [] as string[],
     routes: [] as Record<string, unknown>[],
     valuation: [] as Record<string, unknown>[],
+    auction: [] as Record<string, unknown>[],
+    assistant: [] as Record<string, unknown>[],
   };
   page.on('console', (message) => {
     if (/Unsafe attempt to initiate navigation|Unexpected text node/.test(message.text()))
@@ -122,8 +161,16 @@ async function fixture(
     if (route.request().method() === 'OPTIONS') return fulfill(route, {});
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/web-push/resume')) {
-      expect(route.request().postDataJSON()).toEqual({token: 'synthetic-drive-click', account:profile.id});
-      return fulfill(route, {access_token:token,token_type:'bearer',user:profile,expires_at:new Date(Date.now()+3600000).toISOString()});
+      expect(route.request().postDataJSON()).toEqual({
+        token: 'synthetic-drive-click',
+        account: profile.id,
+      });
+      return fulfill(route, {
+        access_token: token,
+        token_type: 'bearer',
+        user: profile,
+        expires_at: new Date(Date.now() + 3600000).toISOString(),
+      });
     }
     if (path.includes('/hyundai')) calls.hyundaiRequests.push(path);
     if (path.endsWith('/vehicle-catalog'))
@@ -245,16 +292,17 @@ async function fixture(
       if (options.delayedCalendar) await calendarGate.promise;
       return fulfill(route, {
         source: 'live',
-        events: week && !options.eventAt
-          ? [
-              {
-                ...event,
-                title: '주간 일정 검증',
-                start_at: new Date(Date.parse(week) + 12 * 3600000).toISOString(),
-                end_at: new Date(Date.parse(week) + 13 * 3600000).toISOString(),
-              },
-            ]
-          : [event],
+        events:
+          week && !options.eventAt
+            ? [
+                {
+                  ...event,
+                  title: '주간 일정 검증',
+                  start_at: new Date(Date.parse(week) + 12 * 3600000).toISOString(),
+                  end_at: new Date(Date.parse(week) + 13 * 3600000).toISOString(),
+                },
+              ]
+            : [event],
       });
     }
     if (path.endsWith('/vehicles/hyundai-registration')) return fulfill(route, { mode: 'sample' });
@@ -269,8 +317,16 @@ async function fixture(
             id: station ? 'synthetic-seoul-station' : 'synthetic-city-hall',
             name: query,
             address: station ? '합성 주소: 서울역' : '합성 주소: 서울시청',
-            longitude: options.road ? paths[options.road].coordinates.at(-1)![0] : station ? 126.9706 : 126.978,
-            latitude: options.road ? paths[options.road].coordinates.at(-1)![1] : station ? 37.5547 : 37.5665,
+            longitude: options.road
+              ? paths[options.road].coordinates.at(-1)![0]
+              : station
+                ? 126.9706
+                : 126.978,
+            latitude: options.road
+              ? paths[options.road].coordinates.at(-1)![1]
+              : station
+                ? 37.5547
+                : 37.5665,
           },
         ],
       });
@@ -278,8 +334,13 @@ async function fixture(
     if (path.endsWith('/routes')) {
       const body = route.request().postDataJSON();
       calls.routes.push(body);
-      const road = options.road ? paths[options.road].coordinates.map(([longitude, latitude]) => ({longitude, latitude})) : null;
-      const distance = road?.reduce((total, point, i) => total + (i ? haversineMeters(point, road[i-1]) : 0), 0);
+      const road = options.road
+        ? paths[options.road].coordinates.map(([longitude, latitude]) => ({ longitude, latitude }))
+        : null;
+      const distance = road?.reduce(
+        (total, point, i) => total + (i ? haversineMeters(point, road[i - 1]) : 0),
+        0,
+      );
       return fulfill(route, {
         source: 'live',
         distance_m: distance ? Math.round(distance) : 2200,
@@ -291,6 +352,24 @@ async function fixture(
         ).toISOString(),
         computed_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 600000).toISOString(),
+      });
+    }
+    if (path.endsWith('/auction/evidence')) {
+      calls.auction.push(route.request().postDataJSON());
+      return fulfill(route, { ok: true, evidence: auction });
+    }
+    if (path.endsWith('/assistant/query')) {
+      calls.assistant.push(route.request().postDataJSON());
+      return fulfill(route, {
+        ok: true,
+        api_version: 'assistant-v1',
+        status: 'answered',
+        answer: '합성 검증: 입력한 차량 조건으로 실제 낙찰 근거를 설명해요.',
+        facts: [],
+        valuation: null,
+        provider: { status: 'completed', returned_model: 'synthetic-provider' },
+        price_generation_by_llm: false,
+        auction_evidence: auction,
       });
     }
     if (path.endsWith('/valuation/simulations')) {
@@ -354,11 +433,17 @@ async function registerOfficialSample(
   expect(
     JSON.parse((await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')))!).vehicles,
   ).toEqual([]);
-  await expect(page.getByRole('textbox', { name: '차량 연식 (년)', exact: true })).toHaveValue('2016');
-  await expect(page.getByRole('textbox', { name: '차량 이름', exact: true })).toHaveValue('나의 아반떼');
+  await expect(page.getByRole('textbox', { name: '차량 연식 (년)', exact: true })).toHaveValue(
+    '2016',
+  );
+  await expect(page.getByRole('textbox', { name: '차량 이름', exact: true })).toHaveValue(
+    '나의 아반떼',
+  );
   await page.getByRole('textbox', { name: '차량 이름', exact: true }).fill(vehicle.name);
   await page.getByRole('button', { name: /^분석에 사용할 차량 세부 정보/ }).click();
-  await expect(page.getByRole('textbox', { name: '등록 연료 (선택)', exact: true })).toHaveValue('휘발유');
+  await expect(page.getByRole('textbox', { name: '등록 연료 (선택)', exact: true })).toHaveValue(
+    '휘발유',
+  );
   await page.getByRole('button', { name: '등록하고 시작하기', exact: true }).click();
   await expect(page.getByRole('tab', { name: '내 차', exact: true })).toBeVisible();
   expect(calls.sampleSave).toBe(1);
@@ -370,7 +455,7 @@ async function account(page: Page) {
   await expect(page.getByText(profile.email, { exact: true })).toBeVisible();
 }
 
-test('Google login imports no Hyundai data until explicit official SAMPLE preview and save; profile, selected photo, ML and Calendar remain coherent', async ({
+test('Google login imports no Hyundai data until explicit official SAMPLE preview and save; profile, selected photo, auction analysis and Calendar remain coherent', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -419,10 +504,11 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
     await expect(page.getByRole('textbox', { name: label, exact: true })).toHaveValue(value);
   }
   await page.getByRole('textbox', { name: '월 유지비 (만원)', exact: true }).fill('15');
-  await page.getByRole('button', { name: '입력 확인하고 공매 가격 분석', exact: true }).click();
-  await expect.poll(() => setup.calls.valuation.length).toBe(1);
-  expect(setup.calls.valuation[0]).toMatchObject({
-    use_llm: false,
+  await page.getByRole('button', { name: '차량 분석 시작', exact: true }).click();
+  await expect.poll(() => setup.calls.auction.length).toBe(1);
+  await expect.poll(() => setup.calls.assistant.length).toBe(1);
+  expect(setup.calls.valuation).toEqual([]);
+  expect(setup.calls.auction[0]).toMatchObject({
     vehicle: {
       make: '현대',
       model: '아반떼',
@@ -431,8 +517,9 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
       odometer_km: 100000,
     },
   });
+  expect(setup.calls.assistant[0]).toHaveProperty('auction_analysis', setup.calls.auction[0]);
   await expect(
-    page.getByText('합성 검증: 실제 가격 모델은 호출하지 않았어요.', { exact: true }),
+    page.getByText('합성 검증: 입력한 차량 조건으로 실제 낙찰 근거를 설명해요.', { exact: true }),
   ).toBeVisible();
   await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
   await expect(page.getByRole('heading', { name: '주간 이동 계획표' })).toBeVisible();
@@ -498,22 +585,32 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   );
 });
 
-test('registered vehicle opens its own manual and sourced engine specification', async ({ page }) => {
+test('registered vehicle opens its own manual and sourced engine specification', async ({
+  page,
+}) => {
   const setup = await fixture(page);
   await signIn(page);
   await registerOfficialSample(page, setup.calls);
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
   await page.getByRole('button', { name: '차량 문서', exact: true }).click();
-  await expect(page.getByRole('link', { name: /취급설명서 PDF 열기/ })).toHaveAttribute('href',
-    'https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR');
-  await expect(page.getByRole('link', { name: /엔진 오일량 점검/ })).toHaveAttribute('href', /AD\/2016\/ko_KR#page=924$/);
+  await expect(page.getByRole('link', { name: /취급설명서 PDF 열기/ })).toHaveAttribute(
+    'href',
+    'https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR',
+  );
+  await expect(page.getByRole('link', { name: /엔진 오일량 점검/ })).toHaveAttribute(
+    'href',
+    /AD\/2016\/ko_KR#page=924$/,
+  );
   await expect(page.getByText(/쏘나타|아이오닉/)).toHaveCount(0);
   await page.getByRole('button', { name: '뒤로', exact: true }).first().click();
   await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
   await page.getByRole('textbox', { name: 'AI 상담 질문' }).fill('내 차 배기량과 최고출력은?');
   await page.getByRole('button', { name: 'AI에게 보내기' }).click();
   await expect(page.getByText('휘발유 · 배기량 1,591 cc · 최고출력 132 PS')).toBeVisible();
-  await expect(page.getByRole('link', { name: /현대자동차 국내 제원 원문/ })).toHaveAttribute('href', /2015-avante-ad$/);
+  await expect(page.getByRole('link', { name: /현대자동차 국내 제원 원문/ })).toHaveAttribute(
+    'href',
+    /2015-avante-ad$/,
+  );
 });
 
 test('direct directions show emergency GPS and only save a drive after confirmation', async ({
@@ -550,7 +647,9 @@ test('direct directions show emergency GPS and only save a drive after confirmat
     await page.getByRole('tab', { name: '홈', exact: true }).click();
     await page.getByRole('button', { name: '길찾기', exact: true }).click();
     await expect(page.getByRole('heading', { name: '길찾기', exact: true })).toBeVisible();
-    await expect(page.frameLocator('iframe[title="DriveMate 경로 지도"]').locator('#map')).toBeVisible();
+    await expect(
+      page.frameLocator('iframe[title="DriveMate 경로 지도"]').locator('#map'),
+    ).toBeVisible();
     expect(page.context().pages()).toHaveLength(1);
     await expect(page.getByRole('textbox', { name: '출발지', exact: true })).toHaveValue(
       '현재 위치',
@@ -587,76 +686,121 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   expect(setup.calls.calendarWeeks).toBe(0);
 });
 
-test('a cold web app restores the valid account and opens the clicked calendar destination', async ({page}) => {
+test('a cold web app restores the valid account and opens the clicked calendar destination', async ({
+  page,
+}) => {
   const setup = await fixture(page);
   await signIn(page);
-  await registerOfficialSample(page,setup.calls);
+  await registerOfficialSample(page, setup.calls);
   await page.addInitScript(() => {
-    Object.defineProperty(navigator.geolocation,'getCurrentPosition',{configurable:true,value:(cb:PositionCallback)=>
-      cb({coords:{latitude:37.5547,longitude:126.9706,accuracy:4},timestamp:Date.now()} as GeolocationPosition)});
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      configurable: true,
+      value: (cb: PositionCallback) =>
+        cb({
+          coords: { latitude: 37.5547, longitude: 126.9706, accuracy: 4 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+    });
   });
   // The service worker writes this receipt only from the notificationclick event.
-  await page.evaluate(async ({account,event}) => {
-    const data = {token:'synthetic-drive-click',kind:'calendar',account,id:'calendar/'+account+'/'+event.id,
-      time:Date.now()+600000,title:event.title,location:event.location,clickedAt:Date.now()};
-    await (await caches.open('drivemate-drive-reminders-v1')).put('/__drive_push/action/'+account,new Response(JSON.stringify(data)));
-  },{account:profile.id,event:setup.event});
+  await page.evaluate(
+    async ({ account, event }) => {
+      const data = {
+        token: 'synthetic-drive-click',
+        kind: 'calendar',
+        account,
+        id: 'calendar/' + account + '/' + event.id,
+        time: Date.now() + 600000,
+        title: event.title,
+        location: event.location,
+        clickedAt: Date.now(),
+      };
+      await (
+        await caches.open('drivemate-drive-reminders-v1')
+      ).put('/__drive_push/action/' + account, new Response(JSON.stringify(data)));
+    },
+    { account: profile.id, event: setup.event },
+  );
   await page.goto(api);
-  await expect(page.getByRole('button',{name:'안내 종료',exact:true})).toBeVisible({timeout:20000});
-  await expect(page.getByText(setup.event.title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button', { name: '안내 종료', exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.getByText(setup.event.title, { exact: true })).toBeVisible();
   expect(setup.calls.routes).toHaveLength(1);
   expect(setup.calls.start).toBe(1);
 });
 
-test('a named calendar alert opens in-app driving only when the user presses drive', async ({page}) => {
+test('a named calendar alert opens in-app driving only when the user presses drive', async ({
+  page,
+}) => {
   test.setTimeout(90000);
-  const setup = await fixture(page, {eventAt:new Date(Date.now()+11*60000)});
+  const setup = await fixture(page, { eventAt: new Date(Date.now() + 11 * 60000) });
   await page.clock.install();
-  await page.evaluate(()=>{
-    Object.defineProperty(window,'Notification',{configurable:true,value:class {static permission='denied';}});
-    Object.defineProperty(navigator.geolocation,'getCurrentPosition',{
-      configurable:true,value:(accept:PositionCallback)=>accept({
-        coords:{latitude:37.5547,longitude:126.9706,accuracy:4},timestamp:Date.now()
-      } as GeolocationPosition)
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'Notification', {
+      configurable: true,
+      value: class {
+        static permission = 'denied';
+      },
+    });
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      configurable: true,
+      value: (accept: PositionCallback) =>
+        accept({
+          coords: { latitude: 37.5547, longitude: 126.9706, accuracy: 4 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
     });
   });
-  await signIn(page); await registerOfficialSample(page,setup.calls);
-  await page.getByRole('tab',{name:'이동 계획',exact:true}).click();
-  await page.getByRole('button',{name:'일정 시작 10분 전 알림',exact:true}).click();
-  await expect(page.getByRole('button',{name:'일정 알림 해제',exact:true})).toBeVisible();
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
+  await page.getByRole('button', { name: '일정 시작 10분 전 알림', exact: true }).click();
+  await expect(page.getByRole('button', { name: '일정 알림 해제', exact: true })).toBeVisible();
   await page.clock.fastForward(61000);
-  await expect(page.getByText(setup.event.title+' · 일정 시작 10분 전',{exact:true})).toBeVisible();
+  await expect(
+    page.getByText(setup.event.title + ' · 일정 시작 10분 전', { exact: true }),
+  ).toBeVisible();
   expect(setup.calls.routes).toHaveLength(0);
-  await page.getByRole('button',{name:'주행',exact:true}).click();
+  await page.getByRole('button', { name: '주행', exact: true }).click();
   await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
-  await expect(page.getByRole('button',{name:'안내 종료',exact:true})).toBeVisible();
-  await expect(page.getByText(setup.event.title,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button', { name: '안내 종료', exact: true })).toBeVisible();
+  await expect(page.getByText(setup.event.title, { exact: true })).toBeVisible();
   expect(setup.calls.routes).toHaveLength(1);
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('@drivemate/state:v1')!).plans)).toEqual([]);
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).plans),
+  ).toEqual([]);
   expect(page.context().pages()).toHaveLength(1);
 });
 
-test('home drive immediately opens the full-screen in-app navigator before asking for a destination', async ({page}) => {
-  const setup = await fixture(page);
-  await signIn(page); await registerOfficialSample(page,setup.calls);
-  await page.getByRole('button',{name:'주행 시작',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'DriveMate 내비'})).toBeVisible();
-  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
-  expect(setup.calls.routes).toHaveLength(0);
-  await page.getByRole('button',{name:'목적지 입력'}).click();
-  await expect(page.getByRole('textbox',{name:'도착지',exact:true})).toBeVisible();
-  expect(page.context().pages()).toHaveLength(1);
-});
-
-test('directions let the user browse a route with a manual origin when GPS is denied', async ({ page }) => {
+test('home drive immediately opens the full-screen in-app navigator before asking for a destination', async ({
+  page,
+}) => {
   const setup = await fixture(page);
   await signIn(page);
   await registerOfficialSample(page, setup.calls);
-  await page.evaluate(() => Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
-    configurable: true,
-    value: (_success: PositionCallback, error: PositionErrorCallback) =>
-      error({ code: 1, message: 'denied' } as GeolocationPositionError),
-  }));
+  await page.getByRole('button', { name: '주행 시작', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'DriveMate 내비' })).toBeVisible();
+  await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
+  expect(setup.calls.routes).toHaveLength(0);
+  await page.getByRole('button', { name: '목적지 입력' }).click();
+  await expect(page.getByRole('textbox', { name: '도착지', exact: true })).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+});
+
+test('directions let the user browse a route with a manual origin when GPS is denied', async ({
+  page,
+}) => {
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      configurable: true,
+      value: (_success: PositionCallback, error: PositionErrorCallback) =>
+        error({ code: 1, message: 'denied' } as GeolocationPositionError),
+    }),
+  );
   await page.getByRole('button', { name: '길찾기', exact: true }).click();
   await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
   await expect(page.getByText(/출발지를 직접 검색할 수도 있어요/)).toBeVisible();
@@ -674,7 +818,10 @@ test('directions let the user browse a route with a manual origin when GPS is de
 for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
   test(`GPS stream follows the ${road} road and saves on confirmation`, async ({ page }) => {
     const calendar = road === 'seoulStationCityHall';
-    const coordinates = paths[road].coordinates.map(([longitude, latitude]) => ({ longitude, latitude }));
+    const coordinates = paths[road].coordinates.map(([longitude, latitude]) => ({
+      longitude,
+      latitude,
+    }));
     const initial = coordinates[0];
     const setup = await fixture(page, { road });
     await signIn(page);
@@ -682,17 +829,31 @@ for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
     await page.clock.install();
     await page.evaluate((origin) => {
       const listeners = new Map<number, PositionCallback>();
-      const sample = (at: typeof origin) => ({
-        coords: { ...at, accuracy: 6, speed: null, altitude: null, altitudeAccuracy: null, heading: null },
-        timestamp: Date.now(),
-      }) as GeolocationPosition;
+      const sample = (at: typeof origin) =>
+        ({
+          coords: {
+            ...at,
+            accuracy: 6,
+            speed: null,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+          },
+          timestamp: Date.now(),
+        }) as GeolocationPosition;
       let sequence = 0;
       Object.defineProperties(navigator.geolocation, {
-        getCurrentPosition: { configurable: true, value: (cb: PositionCallback) => cb(sample(origin)) },
-        watchPosition: { configurable: true, value: (cb: PositionCallback) => {
-          listeners.set(++sequence, cb);
-          return sequence;
-        } },
+        getCurrentPosition: {
+          configurable: true,
+          value: (cb: PositionCallback) => cb(sample(origin)),
+        },
+        watchPosition: {
+          configurable: true,
+          value: (cb: PositionCallback) => {
+            listeners.set(++sequence, cb);
+            return sequence;
+          },
+        },
         clearWatch: { configurable: true, value: (id: number) => listeners.delete(id) },
       });
       window.addEventListener('drivemate-test-location', (e) => {
@@ -702,7 +863,9 @@ for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
     if (calendar) {
       await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
       await page.getByRole('button', { name: '일정 장소로 길안내', exact: true }).click();
-      await expect(page.getByRole('textbox', { name: '도착지', exact: true })).toHaveValue('서울시청');
+      await expect(page.getByRole('textbox', { name: '도착지', exact: true })).toHaveValue(
+        '서울시청',
+      );
     } else {
       await page.getByRole('button', { name: '길찾기', exact: true }).click();
       await page.getByRole('textbox', { name: '도착지', exact: true }).fill('강남역 인근');
@@ -711,7 +874,11 @@ for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
     await page.getByRole('button', { name: `도착지로 ${destination} 선택`, exact: true }).click();
     await expect(page.getByText(/^자동차 경로 ·/)).toBeVisible();
     await expect.poll(() => setup.calls.routes.length).toBe(1);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).activeTrip)).toBeNull();
+    expect(
+      await page.evaluate(
+        () => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).activeTrip,
+      ),
+    ).toBeNull();
     await page.getByRole('button', { name: '이 경로로 안내 시작', exact: true }).click();
     await expect(page.locator('iframe[title="DriveMate 경로 지도"]')).toBeVisible();
     await expect.poll(() => setup.calls.routes.length).toBe(1);
@@ -726,22 +893,31 @@ for (const road of ['seoulStationCityHall', 'gangnam'] as const) {
     });
     for (const point of coordinates) {
       await page.clock.fastForward(4500);
-      await page.evaluate((p) => window.dispatchEvent(new CustomEvent('drivemate-test-location', { detail: p })), point);
-      await expect.poll(async () => {
-        const raw = await frame.locator('body').getAttribute('data-test-position');
-        return raw ? haversineMeters(JSON.parse(raw), point) : Infinity;
-      }).toBeLessThan(5);
+      await page.evaluate(
+        (p) => window.dispatchEvent(new CustomEvent('drivemate-test-location', { detail: p })),
+        point,
+      );
+      await expect
+        .poll(async () => {
+          const raw = await frame.locator('body').getAttribute('data-test-position');
+          return raw ? haversineMeters(JSON.parse(raw), point) : Infinity;
+        })
+        .toBeLessThan(5);
     }
     await expect(page.getByRole('heading', { name: '목적지에 도착했어요' })).toBeVisible();
     expect(setup.calls.routes).toHaveLength(1);
     await page.getByRole('button', { name: '안내 종료', exact: true }).click();
     await page.getByRole('button', { name: '주행 종료 · 기록 저장', exact: true }).click();
-    await expect.poll(async () => {
-      const result = readLocalSnapshot(await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')!)).parsed;
-      if (!result.ok) return false;
-      const trip = result.state.trips.find((t) => t.destination === destination);
-      return !!trip && trip.distanceKm > 0.1 && !trip.planId && !result.state.plans.length;
-    }).toBe(true);
+    await expect
+      .poll(async () => {
+        const result = readLocalSnapshot(
+          await page.evaluate(() => localStorage.getItem('@drivemate/state:v1')!),
+        ).parsed;
+        if (!result.ok) return false;
+        const trip = result.state.trips.find((t) => t.destination === destination);
+        return !!trip && trip.distanceKm > 0.1 && !trip.planId && !result.state.plans.length;
+      })
+      .toBe(true);
     expect(setup.calls.calendarWeeks > 0).toBe(calendar);
   });
 }

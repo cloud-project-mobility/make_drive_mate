@@ -101,7 +101,12 @@ const auction = {
 async function login(page: Page, destination: 'analysis' | 'documents' = 'analysis') {
   await page.goto('/');
   await page.getByRole('button', { name: '예시 차량으로 둘러보기', exact: true }).click();
-  await page.getByRole('button', { name: '로그인 및 설정', exact: true }).click();
+  // Open the archived route before authenticating: local password sessions are memory-only.
+  await page.goto('/analysis');
+  await page.getByRole('button', { name: '분석 자료 보기', exact: true }).click();
+  await page
+    .getByRole('button', { name: '문서 검색을 위해 로그인 설정 열기', exact: true })
+    .click();
   await page.getByRole('button', { name: '서버 설정 펼치기', exact: true }).click();
   await page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true }).fill(backendUrl!);
   await page.getByRole('button', { name: '서버 연결 확인', exact: true }).click();
@@ -112,11 +117,9 @@ async function login(page: Page, destination: 'analysis' | 'documents' = 'analys
   await page.getByRole('button', { name: '회원가입으로 전환', exact: true }).click();
   await page.getByRole('button', { name: '로컬 테스트 계정 만들기', exact: true }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'AI 상담', exact: true }).click();
-  await page.getByRole('button', { name: '가격 분석 상세', exact: true }).click();
-  if (destination === 'documents') {
-    await page.getByRole('button', { name: '분석 자료 보기', exact: true }).click();
-  }
+  await page.getByRole('button', { name: '뒤로', exact: true }).click();
+  if (destination === 'analysis')
+    await page.getByRole('button', { name: '뒤로', exact: true }).click();
 }
 
 test('analytics shows whole-test and supported-subset errors together and clears on logout', async ({

@@ -25,6 +25,8 @@ public class AssistantService implements AutoCloseable {
     private final String vehicleCollection;
     private final String vehicleCollectionSha256;
     private final String vehicleRagBackend;
+    @Value("${DRIVEMATE_AUCTION_DB:}") private String auctionDatabase = "";
+    @Value("${DRIVEMATE_AUCTION_DB_SHA256:}") private String auctionChecksum = "";
 
     public AssistantService(ObjectMapper json,
             @Value("${DRIVEMATE_PYTHON:python3}") String python,
@@ -51,6 +53,8 @@ public class AssistantService implements AutoCloseable {
         if (!enabled) throw new ApiException("llm_disabled", "이 서버에서는 AI 상담을 아직 사용 설정하지 않았어요.", 503);
         if (request.has("analysis") && model.isBlank())
             throw new ApiException("model_unavailable", "검증된 가격 모델이 아직 연결되지 않았어요.", 503);
+        if (request.has("auction_analysis") && auctionDatabase.isBlank())
+            throw new ApiException("auction_unavailable", "실제 낙찰 자료가 아직 연결되지 않았어요.", 503);
     }
 
     public JsonNode query(JsonNode request) {
@@ -59,6 +63,10 @@ public class AssistantService implements AutoCloseable {
         List<String> command = new ArrayList<>(List.of(python, worker, "--allow-llm"));
         if (request.has("analysis")) {
             command.addAll(List.of("--model-bundle", model));
+        }
+        if (request.has("auction_analysis")) {
+            command.addAll(List.of("--auction-db", auctionDatabase));
+            if (!auctionChecksum.isBlank()) command.addAll(List.of("--auction-db-sha256", auctionChecksum));
         }
         if (vehicleRagEnabled) command.addAll(List.of("--vehicle-rag-enabled", "--vehicle-collection", vehicleCollection,
                 "--vehicle-collection-sha256", vehicleCollectionSha256, "--vehicle-rag-backend", vehicleRagBackend));
@@ -69,6 +77,7 @@ public class AssistantService implements AutoCloseable {
             if (Set.of("INVALID_INPUT", "INVALID_JSON", "REQUEST_TOO_LARGE").contains(code)) throw ApiException.invalid();
             if (code.equals("LLM_NOT_CONFIGURED")) throw new ApiException("llm_not_configured", "AI 연결 설정을 확인해 주세요.", 503);
             if (code.equals("MODEL_UNAVAILABLE")) throw new ApiException("model_unavailable", "검증된 가격 모델을 사용할 수 없어요.", 503);
+            if (code.equals("AUCTION_EVIDENCE_UNAVAILABLE")) throw new ApiException("auction_unavailable", "실제 낙찰 자료를 확인하지 못했어요.", 503);
             throw new ApiException("assistant_failed", "AI 상담을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.", 502);
         }
         if (!"assistant-v1".equals(result.path("api_version").asText()) || !result.path("answer").isTextual()
@@ -92,7 +101,9 @@ public class AssistantService implements AutoCloseable {
     }
 
     static void validate(JsonNode request) {
-        SnapshotValidator.fields(request, Set.of("question", "context"), Set.of("previous_question", "analysis", "vehicle_identity", "history"));
+        SnapshotValidator.fields(request, Set.of("question", "context"), Set.of("previous_question", "analysis", "auction_analysis", "vehicle_identity", "history"));
+        if (request.has("analysis") && request.has("auction_analysis")) throw ApiException.invalid();
+        if (request.has("auction_analysis")) AuctionEvidenceService.validate(request.get("auction_analysis"));
         VehicleRagContract.identity(request.get("vehicle_identity"));
         if (request.toString().getBytes(StandardCharsets.UTF_8).length > 32768) throw ApiException.invalid();
         SnapshotValidator.text(request, "question", 1000);

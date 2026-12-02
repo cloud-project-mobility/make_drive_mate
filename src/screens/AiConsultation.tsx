@@ -1,4 +1,4 @@
-import { HoldingComparison } from '../components/HoldingComparison';
+import { AuctionEvidenceCard } from '../components/AuctionEvidenceCard';
 import { registeredManualIdentity } from '../domain/registeredDocuments';
 import LaunchSpecCard from '../components/LaunchSpecCard';
 import {
@@ -31,154 +31,18 @@ import {
   type AssistantResult,
   type VehicleRagResult,
 } from '../services/aiConsultation';
-import { useAuctionValuation, type AuctionCacheEntry } from '../services/useAuctionValuation';
+import type { AuctionAnalysisInput } from '../services/auctionCache';
+import {
+  evidenceInput,
+  requestAuctionEvidence,
+  type AuctionEvidence,
+} from '../services/auctionEvidence';
 
-const money = (value: number) =>
-  `${(value / 10_000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}만원`;
-const sourceUrl = 'https://data.go.kr/data/15157252/openapi.do';
 const examples = [
   '지금 팔아도 괜찮을까요?',
   '다음 정비는 무엇을 확인할까요?',
   '다음 이동은 언제 출발하면 될까요?',
 ];
-
-function PriceEvidence({ entry }: { entry: AuctionCacheEntry }) {
-  const [expanded, setExpanded] = useState(false);
-  const { evidence } = entry.result;
-  const cases = evidence.comparable_cases;
-  const months = [0, 6, 12];
-  const values = months.map((month) =>
-    month === 0
-      ? evidence.prediction_krw
-      : evidence.scenarios.find((item) => item.months === month)?.prediction_krw,
-  );
-  const maximum = Math.max(1, ...values.filter((item): item is number => typeof item === 'number'));
-  return (
-    <Card style={s.evidence}>
-      <View style={s.row}>
-        <Icon name="bar-chart-2" color={C.primary} />
-        <Text style={s.cardTitle}>공매 조건 비교</Text>
-      </View>
-      {entry.demoInput && <Text style={s.warning}>예시 차량을 입력한 분석이에요.</Text>}
-      <Text style={s.body}>
-        소비자 시세가 아닌 온비드 낙찰가 기준이에요. 미래 시장을 고정하고 차령·주행거리만 바꿔
-        비교해요.
-      </Text>
-      {evidence.status === 'deferred' ? (
-        <Notice
-          tone="warning"
-          title="표본 또는 지원 범위가 부족해 가격을 보류했어요"
-          body="실제 모델명과 차량 조건을 확인해 주세요. 지원되지 않는 차량의 값을 대신 만들지 않아요."
-        />
-      ) : (
-        <>
-          <View style={s.metrics}>
-            {months.map((month, index) => (
-              <View key={month} style={s.metric}>
-                <Text style={s.caption}>
-                  {month === 0 ? '현재 조건' : `${month}개월 보유 조건`}
-                </Text>
-                <Text style={s.price}>
-                  {values[index] === undefined ? '비교 보류' : money(values[index]!)}
-                </Text>
-                <View
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                  style={s.track}
-                >
-                  <View
-                    style={[
-                      s.bar,
-                      { width: `${Math.max(0, ((values[index] ?? 0) / maximum) * 100)}%` },
-                    ]}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-          <Text style={s.body}>
-            현재 참고 범위 {money(evidence.interval_low_krw!)} ~{' '}
-            {money(evidence.interval_high_krw!)}
-          </Text>
-        </>
-      )}
-      <View style={s.assumption}>
-        <Text style={s.body}>
-          입력 가정 · 월 {entry.input.monthly_km.toLocaleString('ko-KR')}km · 월 유지비{' '}
-          {money(entry.input.monthly_upkeep_krw)}
-        </Text>
-        <Text style={s.caption}>
-          유지비는 사용자가 입력한 금액이며 실제 지출이나 정비 견적이 아니에요.
-        </Text>
-      </View>
-      <Text style={s.body}>
-        같은 모델 학습 자료 {evidence.training_same_model_count.toLocaleString('ko-KR')}건 · 표시
-        가능한 실제 비교 사례 {cases === undefined ? '미제공' : `${cases.length}건`}
-      </Text>
-      {evidence.training_same_model_count < 10 && (
-        <Notice
-          title="같은 모델 표본이 적어요"
-          body="결과의 불확실성이 커요. 실제 매입 견적과 차량 상태를 함께 확인하세요."
-          tone="warning"
-        />
-      )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={expanded ? '가격 근거 접기' : '가격 근거와 출처 보기'}
-        aria-expanded={expanded}
-        onPress={() => setExpanded(!expanded)}
-        style={s.details}
-      >
-        <Text style={s.link}>{expanded ? '근거 접기' : '가격 근거와 출처 보기'}</Text>
-        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={C.primary} />
-      </Pressable>
-      {expanded && (
-        <View style={s.stack}>
-          <HoldingComparison evidence={evidence} />
-          <Text style={s.caption}>
-            전체 시험 자료 평균 절대오차 {money(evidence.test_mae_krw)}. 이 차량의 오차를 보장하지
-            않아요. 참고 범위의 시험 포함률은 {evidence.test_interval_coverage_pct.toFixed(1)}%예요.
-          </Text>
-          {cases?.map((item) => (
-            <View key={item.evidence_id} style={s.case}>
-              <Text style={s.caseTitle}>
-                {item.model} · {money(item.auction_award_krw)}
-              </Text>
-              <Text style={s.caption}>
-                {item.event_date} 개찰 · 근사 차령 {item.age_years}년 ·{' '}
-                {item.odometer_km.toLocaleString('ko-KR')}km
-                {item.source_ref ? ' · 사례 ' + item.source_ref : ''}
-              </Text>
-            </View>
-          ))}
-          <Text style={s.caption}>
-            학습 자료 중 같은 모델에서 차령·주행거리가 가까운 사례예요. 사고·옵션까지 같은
-            차량이거나 최근 전체 거래 목록이라는 뜻은 아니에요.
-          </Text>
-          {evidence.limitations.map((item, index) => (
-            <Text key={index} style={s.caption}>
-              • {item}
-            </Text>
-          ))}
-          {evidence.warnings.length > 0 && (
-            <Text style={s.warning}>
-              일부 입력 범주 또는 조건 변화에 경고가 있어요. 가격이 일정하게 내려간다고 가정하지
-              마세요.
-            </Text>
-          )}
-          <Button
-            title="온비드 데이터 공식 출처"
-            variant="ghost"
-            icon="external-link"
-            onPress={() => {
-              void Linking.openURL(sourceUrl);
-            }}
-          />
-        </View>
-      )}
-    </Card>
-  );
-}
 
 const vehicleDocumentStatus: Record<Exclude<VehicleRagResult['status'], 'matched'>, string> = {
   disabled: '차량 자료 검색이 아직 연결되지 않았어요.',
@@ -250,66 +114,21 @@ type Message =
   { question: string; result: AssistantResult } | { question: string; hits: SpecHit[] };
 function ConversationAnswer({ result }: { result: AssistantResult }) {
   const [details, setDetails] = useState(false);
-  const extension = result.facts.find((fact) => fact.id === 'holding_extension');
-  const rows =
-    extension &&
-    result.valuation?.evidence.scenarios.filter((row) => [0, 6, 12].includes(row.months));
-  const primary = extension
-    ? [extension]
-    : result.facts.filter((fact) => fact.kind === 'evidence').slice(0, 2);
+  const primary = result.facts.filter((fact) => fact.kind === 'evidence').slice(0, 2);
   const references = result.facts.filter((fact) => !primary.includes(fact));
-  const metrics: Metric[] = [
-    ['보유기간', (row) => (row.months === 0 ? '현재' : `${row.months}개월`)],
-    ['주행거리 (km)', (row) => row.odometer_km?.toLocaleString('ko-KR')],
-    ['공매 참고가', (row) => row.prediction_krw],
-    ['참고 하한', (row) => row.interval_low_krw],
-    ['참고 상한', (row) => row.interval_high_krw],
-    ['현재 대비 감가', (row) => row.depreciation_krw],
-    ['누적 유지비', (row) => row.assumed_upkeep_krw],
-    ['총 보유 부담', (row) => row.assumed_combined_cost_krw],
-    ...(rows?.some((row) => typeof row.holding?.target_sale_met === 'boolean')
-      ? ([['목표 매도가', (row) => met(row.holding?.target_sale_met)]] as Metric[])
-      : []),
-    ...(rows?.some((row) => typeof row.holding?.holding_budget_met === 'boolean')
-      ? ([['비용 한도', (row) => met(row.holding?.holding_budget_met)]] as Metric[])
-      : []),
-  ];
   return (
     <Card style={s.answer}>
       <View style={s.row}>
         <Icon name="message-circle" color={C.primary} />
         <Text style={s.cardTitle}>DriveMate AI</Text>
       </View>
-      {extension && <Text style={s.cardTitle}>{extension.statement}</Text>}
       <Text style={s.answerText}>{result.answer}</Text>
-      {rows && rows.length > 0 && (
-        <View style={s.stack}>
-          <Text style={s.caption}>온비드 공매 기준 · 시장 조건 고정 · 금액 단위 만원</Text>
-          {metrics.map(([label, read]) => {
-            return (
-              <View key={label} style={s.metricLine}>
-                <Text style={s.metricLabel}>{label}</Text>
-                {rows.map((row) => {
-                  const value = read(row);
-                  return (
-                    <Text key={row.months} style={s.cell}>
-                      {typeof value === 'number'
-                        ? (value / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })
-                        : (value ?? '판단 어려움')}
-                    </Text>
-                  );
-                })}
-              </View>
-            );
-          })}
-        </View>
-      )}
-      {!extension &&
-        primary.map((fact) => (
-          <Text key={fact.id} style={s.body}>
-            {fact.statement}
-          </Text>
-        ))}
+      {result.auction_evidence && <AuctionEvidenceCard evidence={result.auction_evidence} />}
+      {primary.map((fact) => (
+        <Text key={fact.id} style={s.body}>
+          {fact.statement}
+        </Text>
+      ))}
       {result.vehicle_rag?.status === 'matched' && <VehicleReferences rag={result.vehicle_rag} />}
       <Pressable
         accessibilityRole="button"
@@ -332,18 +151,13 @@ function ConversationAnswer({ result }: { result: AssistantResult }) {
             <VehicleReferences rag={result.vehicle_rag} />
           )}
           <Text style={s.caption}>
-            AI 설명은 잘못될 수 있어요. 공매 참고 가격과 실제 거래가는 달라질 수 있어요.
+            AI 설명은 잘못될 수 있어요. 표시한 공매 낙찰 사례는 내 차의 매입 견적이 아니에요.
           </Text>
         </View>
       )}
     </Card>
   );
 }
-type Metric = [
-  string,
-  (row: import('../services/onbidValuation').AuctionScenario) => string | number | undefined,
-];
-const met = (value?: boolean) => (value === undefined ? '판단 어려움' : value ? '충족' : '미충족');
 function Consultation({
   vehicle,
   initialQuestion,
@@ -357,11 +171,13 @@ function Consultation({
 }) {
   const { state } = useApp();
   const { client, session, isCurrentClient } = useBackend();
-  const valuation = useAuctionValuation(vehicle);
   const holdingInputs = useEnteredHoldingInputs();
   const [question, setQuestion] = useState(initialQuestion.slice(0, 1000));
   const [draft, setDraft] = useState<AuctionDraft>(() => createAuctionDraft(vehicle));
-  const [confirmed, setConfirmed] = useState<AuctionCacheEntry | null>(null);
+  const [confirmed, setConfirmed] = useState<{
+    input: AuctionAnalysisInput;
+    result: AuctionEvidence;
+  } | null>(null);
   const [showForm, setShowForm] = useState(initialQuestion.includes('가격'));
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -379,6 +195,7 @@ function Consultation({
     setPreviousClient(client);
     setQuestion('');
     setMessages([]);
+    setConfirmed(null);
     setBusy(false);
     setError('');
   }
@@ -393,29 +210,22 @@ function Consultation({
     holdingInputs.record(field, value);
     setDraft((previous) => ({ ...previous, [field]: value }));
     setConfirmed(null);
-    valuation.forget();
   };
   async function analyze() {
     try {
-      const input = auctionInputFromDraft(draft);
-      setError('');
-      const result = await valuation.analyze(input);
-      if (result) {
-        setConfirmed({
-          result,
-          input,
-          createdAt: new Date().toISOString(),
-          demoInput: state.demoMode,
-        });
-        setShowForm(false);
-      }
+      const input = evidenceInput(auctionInputFromDraft(draft));
+      await send(
+        '입력한 차량 조건과 실제 낙찰 사례를 바탕으로 차량과 유지비를 분석해 주세요.',
+        input,
+        true,
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '차량 입력을 확인해 주세요.');
     }
   }
-  async function send() {
-    if (!session || inFlight.current || valuation.busy) return;
-    const value = question.trim();
+  async function send(message = question, provided?: AuctionAnalysisInput, loadEvidence = false) {
+    if (!session || inFlight.current) return;
+    const value = message.trim();
     if (!value || value.length > 1000) {
       setError('질문을 1~1,000자로 입력해 주세요.');
       return;
@@ -424,62 +234,55 @@ function Consultation({
     inFlight.current = true;
     setBusy(true);
     setError('');
-    const input = confirmed?.input;
-    if (!messages.length) onFirstQuestion(value);
+    const input = provided ?? confirmed?.input;
     const latest = () => current === sequence.current && isCurrentClient(client);
+    if (!messages.length) onFirstQuestion(value);
     try {
-      if (isSpecQuestion(value) && !/설명서|매뉴얼|문서|원문|페이지/.test(value)) {
-        const hits = vehicle ? searchLaunchSpecs(value, consultationVehicleIdentity(vehicle)).filter(({ row }) =>
-          row.powertrain === vehicle.powertrain && (!vehicle.catalogId || row.id === vehicle.catalogId)) : [];
+      if (!loadEvidence && isSpecQuestion(value) && !/설명서|매뉴얼|문서|원문|페이지/.test(value)) {
+        const hits = vehicle
+          ? searchLaunchSpecs(value, consultationVehicleIdentity(vehicle)).filter(
+              ({ row }) =>
+                row.powertrain === vehicle.powertrain &&
+                (!vehicle.catalogId || row.id === vehicle.catalogId),
+            )
+          : [];
         setMessages((previous) => [...previous, { question: value, hits }]);
         setQuestion('');
         return;
       }
-      const revision = input ? valuation.reserve() : null;
+      if (loadEvidence && input) {
+        const evidence = await requestAuctionEvidence(client, input);
+        if (!latest()) return;
+        setConfirmed({ input, result: evidence });
+        setShowForm(false);
+      }
       const result = await queryAssistant(client, {
         question: value,
         ...(messages.length
           ? {
               history: messages.slice(-3).map((turn) => ({
                 question: turn.question,
-                answer:
-                  'result' in turn
-                    ? turn.result.answer
-                    : turn.hits
-                        .map(
-                          ({ row, topic }) =>
-                            row.year +
-                            ' ' +
-                            row.model +
-                            ' ' +
-                            row.trim +
-                            ' ' +
-                            specSummary(row, topic),
-                        )
-                        .join('\n') || '해당 조건의 출시 제원 미확인',
+                answer: ('result' in turn
+                  ? turn.result.answer
+                  : turn.hits.map(({ row, topic }) => specSummary(row, topic)).join(' ') ||
+                    '출시 제원 미확인'
+                ).slice(0, 700),
               })),
             }
           : {}),
         context: consultationContext(state, vehicle),
         vehicle_identity: registeredManualIdentity(vehicle),
-        ...(input ? { analysis: input } : {}),
+        ...(input ? { auction_analysis: evidenceInput(input) } : {}),
       });
       if (!latest()) return;
-      if (result.valuation && input && revision !== null) {
-        valuation.remember(result.valuation, input, revision);
-        setConfirmed({
-          result: result.valuation,
-          input,
-          createdAt: new Date().toISOString(),
-          demoInput: state.demoMode,
-        });
-      }
+      if (result.auction_evidence && input)
+        setConfirmed({ input, result: result.auction_evidence });
       setMessages((previous) => [...previous, { question: value, result }]);
       setQuestion('');
     } catch (cause) {
       if (latest()) setError(backendMessage(cause));
     } finally {
-      if (current === sequence.current) {
+      if (latest()) {
         inFlight.current = false;
         setBusy(false);
       }
@@ -556,7 +359,7 @@ function Consultation({
             title={showForm ? '차량 분석 입력 접기' : '차량 조건·유지비 확인'}
             variant="ghost"
             icon="sliders"
-            disabled={busy || valuation.busy}
+            disabled={busy}
             onPress={() => setShowForm(!showForm)}
           />
         </View>
@@ -569,35 +372,45 @@ function Consultation({
             연료·배기량을 추정하지 않아요.
           </Text>
           <View style={s.form}>
-            {fields.map((field) => (
-              <View key={field.key} style={s.formCell}>
-                <Field
-                  label={field.label}
-                  hint={field.hint}
-                  value={draft[field.key]}
-                  onChangeText={(value) => update(field.key, value)}
-                  keyboardType={field.numeric ? 'decimal-pad' : 'default'}
-                  maxLength={100}
-                  editable={!busy && !valuation.busy}
-                />
-              </View>
-            ))}
+            {fields
+              .filter(
+                (field) =>
+                  !['minimumHold', 'targetSale', 'holdingBudget', 'category', 'engine'].includes(
+                    field.key,
+                  ),
+              )
+              .map((field) => (
+                <View key={field.key} style={s.formCell}>
+                  <Field
+                    label={field.label}
+                    hint={field.hint}
+                    value={draft[field.key]}
+                    onChangeText={(value) => update(field.key, value)}
+                    keyboardType={field.numeric ? 'decimal-pad' : 'default'}
+                    maxLength={100}
+                    editable={!busy}
+                  />
+                </View>
+              ))}
           </View>
           <Button
-            title="입력 확인하고 공매 가격 분석"
+            title="차량 분석 시작"
             onPress={() => {
               void analyze();
             }}
-            loading={valuation.busy}
+            loading={busy}
             disabled={!session || busy}
             icon="bar-chart-2"
           />
           <Text style={s.caption}>
-            이 버튼은 가격 모델만 실행해요. GPT 상담은 아래 전송 버튼을 눌렀을 때 별도로 실행해요.
+            실제 낙찰 사례를 검색하고 GPT가 차량 조건과 유지비를 설명해요. 확인한 차량 조건을
+            OpenAI로 보내요.
           </Text>
         </Card>
       )}
-      {confirmed && !messages.length && <PriceEvidence entry={confirmed} />}
+      {confirmed && (!messages.length || !!error) && (
+        <AuctionEvidenceCard evidence={confirmed.result} />
+      )}
       <View style={s.messages} accessibilityLiveRegion="polite">
         {messages.map((message, index) => (
           <View style={s.stack} key={index}>
@@ -623,11 +436,10 @@ function Consultation({
           </View>
         ))}
       </View>
-      {!!(error || valuation.error) && <Notice title={error || valuation.error} tone="error" />}
-      {vehicle &&
-        (showForm || !!valuation.error || confirmed?.result.evidence.status === 'deferred') && (
-          <ManualHoldingComparison initial={holdingInputs.entered} />
-        )}
+      {!!error && <Notice title={error} tone="error" />}
+      {vehicle && (showForm || confirmed?.result.status === 'no_match') && (
+        <ManualHoldingComparison initial={holdingInputs.entered} />
+      )}
       {confirmed && (
         <View style={s.chips}>
           {[
@@ -668,7 +480,7 @@ function Consultation({
             title={busy ? '답변 확인 중' : 'AI에게 보내기'}
             icon="arrow-up"
             loading={busy}
-            disabled={!session || !question.trim() || valuation.busy}
+            disabled={!session || !question.trim()}
             onPress={() => {
               void send();
             }}
@@ -812,7 +624,6 @@ export default function AiConsultation() {
         vehicle={vehicle}
         initialQuestion={initialQuestion}
       />
-      <Button title="가격 분석 상세" variant="ghost" onPress={() => router.push('/analysis')} />
     </Screen>
   );
 }

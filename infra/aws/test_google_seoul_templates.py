@@ -41,7 +41,7 @@ class SeoulEnvironmentTests(unittest.TestCase):
         condition = role["AssumeRolePolicyDocument"]["Statement"][0]["Condition"]["StringEquals"]
         self.assertEqual(condition["token.actions.githubusercontent.com:aud"], "sts.amazonaws.com")
         self.assertEqual(condition["token.actions.githubusercontent.com:sub"],
-                         "repo:cloud-project-mobility/make_drive_mate:ref:refs/heads/main")
+                         "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main")
 
     def test_deployment_cannot_read_secrets_or_change_infrastructure(self):
         role = templates.github_deployment()["Resources"]["DeployRole"]["Properties"]

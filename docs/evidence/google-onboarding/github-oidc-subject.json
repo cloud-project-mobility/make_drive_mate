@@ -1,0 +1,15 @@
+{
+  "observed_date": "2026-12-02",
+  "repository": "cloud-project-mobility/make_drive_mate",
+  "metadata_endpoint": "repos/cloud-project-mobility/make_drive_mate/actions/oidc/customization/sub",
+  "use_default": true,
+  "use_immutable_subject": true,
+  "sub_claim_prefix": "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042",
+  "required_main_subject": "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main",
+  "required_audience": "sts.amazonaws.com",
+  "initial_failed_run": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46858608391",
+  "initial_failure": "The name-only trust subject did not match the repository's immutable-ID subject; AWS rejected AssumeRoleWithWebIdentity before any deployment mutation.",
+  "correction": "Match the observed exact main subject with StringEquals; preserve the repository's immutable identity setting and the existing resource-scoped permissions.",
+  "official_reference": "https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims",
+  "credential_or_jwt_recorded": false
+}

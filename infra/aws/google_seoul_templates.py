@@ -58,7 +58,7 @@ def github_deployment():
             "Effect": "Allow", "Principal": {"Federated": ref("GitHubOidc")},
             "Action": "sts:AssumeRoleWithWebIdentity", "Condition": {"StringEquals": {
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                "token.actions.githubusercontent.com:sub": "repo:cloud-project-mobility/make_drive_mate:ref:refs/heads/main"}}}]},
+                "token.actions.githubusercontent.com:sub": "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main"}}}]},
         "Policies": [{"PolicyName": "DeployOnlyDriveMateSeoul", "PolicyDocument": {"Version": "2012-10-17", "Statement": statements}}]},
         "Publish tested images and update one service with its existing task roles",
         ["main branch only", "no secret reads", "no IAM writes", "no DB, S3 or CloudFront changes"])

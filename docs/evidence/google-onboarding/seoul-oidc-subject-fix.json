@@ -1,0 +1,22 @@
+{
+  "expected_main_subject": "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main",
+  "audience": "sts.amazonaws.com",
+  "runtime_trust_verified": true,
+  "github_repo_use_immutable_subject": true,
+  "permissions_unchanged": true,
+  "workflow_retry_pending": true,
+  "sources": [
+    "https://docs.github.com/en/actions/reference/security/oidc",
+    "https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/"
+  ],
+  "denied_event_evidence": {
+    "count": 12,
+    "region": "ap-northeast-2",
+    "first": "2026-12-02T10:11:45Z",
+    "last": "2026-12-02T10:12:40Z",
+    "error_code": "AccessDenied",
+    "observed_main_subjects": [
+      "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main"
+    ]
+  }
+}

@@ -46,9 +46,6 @@ export default function WelcomeScreen() {
             />
           </View>
           <View style={s.body}>
-            <Text accessibilityRole="header" style={s.title}>
-              {session ? '내 차로 시작하세요' : '로그인하세요'}
-            </Text>
             {session ? (
               <Button title="차량 등록 계속하기" onPress={enterGarage} />
             ) : (
@@ -118,7 +115,6 @@ const s = StyleSheet.create({
   },
   vehicle: { width: '82%', height: 114 },
   body: { padding: 22, gap: 16 },
-  title: { color: C.ink, fontSize: 29, fontWeight: '700', lineHeight: 39, letterSpacing: -1 },
   emailLinks: {
     flexDirection: 'row',
     justifyContent: 'center',

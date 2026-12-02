@@ -84,9 +84,13 @@ async function fixture(
     location: '서울시청',
   };
   let cancelledCompletionReleased = false;
-  await page.addInitScript((server) => {
-    localStorage.setItem('@drivemate/backend-url:v1', server);
-  }, api);
+  await page.route(`${api}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    const response = await page.request.get(
+      new URL(url.pathname + url.search, test.info().project.use.baseURL).href,
+    );
+    await route.fulfill({ response });
+  });
   await page.context().route('https://accounts.google.com/**', async (route) => {
     calls.googlePopup++;
     await route.fulfill({
@@ -291,7 +295,7 @@ async function fixture(
       404,
     );
   });
-  await page.goto('/');
+  await page.goto(api);
   await expect(page.getByTestId('google-sign-in')).toBeEnabled();
   return {
     calls,
@@ -364,7 +368,8 @@ test('Google login imports no Hyundai data until explicit official SAMPLE previe
   expect(setup.calls.calendar).toBe(0);
   await expect.poll(() => setup.calls.googlePopup).toBe(1);
   await account(page);
-  await expect(page.getByText(profile.name, { exact: true })).toBeVisible();
+  const profileCard = page.getByText(profile.email, { exact: true }).locator('..');
+  await expect(profileCard.getByText(profile.name, { exact: true })).toBeVisible();
   await expect(page.getByText('Google 계정으로 로그인됨', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('google-profile.png') });
   await page.getByRole('tab', { name: '내 차', exact: true }).click();
@@ -504,11 +509,10 @@ test('a late synthetic Calendar response cannot reappear after the Google sessio
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(page.getByTestId('google-sign-in')).toBeVisible();
   setup.calendarGate.resolve();
-  await page.getByRole('tab', { name: '이동 계획', exact: true }).click();
-  await page.getByRole('button', { name: '일정으로 계획', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: '캘린더 일정 새로고침', exact: true }),
-  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
+  await page.goto(`${api}/trips`);
+  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '이동 계획', exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: `${setup.event.title} 일정 선택`, exact: true }),
   ).toHaveCount(0);

@@ -428,7 +428,7 @@ test('HTTPS service account registration preserves session and logout behavior w
   ).toHaveCount(0);
   await expect(page.getByText('서버 설정 준비됨 · 계정 연결 전', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
   expect(calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
 });
 
@@ -462,7 +462,7 @@ test('HTTPS service account password change validates confirmation and returns t
   await expect(page.getByRole('button', { name: '로그아웃', exact: true })).toBeVisible();
   await page.getByLabel('현재 비밀번호', { exact: true }).fill('synthetic-service-password');
   await page.getByRole('button', { name: '비밀번호 변경 확정', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '로그인하세요' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
   await expect(
     page.getByText(
       '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',

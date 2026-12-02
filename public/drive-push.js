@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
       if (
         armed.account !== data.account ||
         armed.id !== data.id ||
-        armed.time !== data.time ||
+        (armed.time !== data.time && !(armed.adaptive && data.kind === 'plan' && data.time < armed.time)) ||
         !Number.isFinite(data.time) ||
         data.time + 15000 < Date.now()
       )

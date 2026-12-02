@@ -20,11 +20,15 @@ import { dateLabel, localDateValue, localTimeValue, TimeBreakdown, timeLabel } f
 import { useNow } from './useNow';
 import { BackendRouteSearch, CalendarImport } from './BackendPlanTools';
 import type { CalendarEvent, ProviderSource } from '../services/backend';
+import { useBackend } from '../state/BackendProvider';
+import { planningEvent } from '../services/calendarDestination';
 import { routeApplicationIssue, type AppliedRoute } from '../domain/routing';
 import { localArrivalOptions, resolveArrival, utcOffsetLabel } from '../domain/planningTime';
 
 export default function PlanScreen() {
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { mode, event } = useLocalSearchParams<{ mode?: string; event?: string }>();
+  const { client, session } = useBackend();
+  const selectedEvent = planningEvent(client, session?.user.id, event);
   const calendar = mode === 'calendar';
   const { state, dispatch } = useApp();
   const now = useNow();
@@ -33,17 +37,24 @@ export default function PlanScreen() {
     state.selectedVehicleId || state.vehicles[0]?.id || '',
   );
   const [origin, setOrigin] = useState('');
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState(selectedEvent?.event.location ?? '');
   const [originPoint, setOriginPoint] = useState<Coordinates | undefined>();
   const [destinationPoint, setDestinationPoint] = useState<Coordinates | undefined>();
-  const [eventTitle, setEventTitle] = useState('');
-  const [date, setDate] = useState(localDateValue(initialDate));
-  const [time, setTime] = useState(localTimeValue(initialDate));
-  const [arrivalInstant, setArrivalInstant] = useState<string | null>(null);
+  const [eventTitle, setEventTitle] = useState(selectedEvent?.event.title ?? '');
+  const selectedTime = selectedEvent?.event.start_at
+    ? new Date(selectedEvent.event.start_at)
+    : initialDate;
+  const [date, setDate] = useState(selectedEvent?.event.start_date ?? localDateValue(selectedTime));
+  const [time, setTime] = useState(
+    selectedEvent?.event.all_day ? '' : localTimeValue(selectedTime),
+  );
+  const [arrivalInstant, setArrivalInstant] = useState<string | null>(
+    selectedEvent?.event.start_at ?? null,
+  );
   const [drive, setDrive] = useState('30');
   const [walk, setWalk] = useState(String(state.settings.walkMinutes));
   const [buffer, setBuffer] = useState(String(state.settings.bufferMinutes));
-  const [sample, setSample] = useState(false);
+  const [sample, setSample] = useState(selectedEvent?.source === 'mock');
   const [appliedRoute, setAppliedRoute] = useState<AppliedRoute | null>(null);
   const [selectionRevision, setSelectionRevision] = useState(0);
   const [calendarMessage, setCalendarMessage] = useState('');
@@ -188,6 +199,7 @@ export default function PlanScreen() {
             route: {
               source: appliedRoute.source,
               computedAt: appliedRoute.computedAt,
+              ...(appliedRoute.trafficBasis ? { trafficBasis: appliedRoute.trafficBasis } : {}),
               expiresAt: appliedRoute.expiresAt,
             },
           }
@@ -219,7 +231,7 @@ export default function PlanScreen() {
         />
       }
     >
-      {calendar && (
+      {calendar && !selectedEvent && (
         <Card style={shared.stack}>
           <View style={[shared.between, { flexWrap: 'wrap' }]}>
             <View style={[shared.row, { flex: 1, minWidth: 230 }]}>
@@ -309,6 +321,7 @@ export default function PlanScreen() {
                   distanceKm: estimate.distance_m / 1000,
                   expiresAt: estimate.expires_at,
                   computedAt: estimate.computed_at,
+                  trafficBasis: estimate.traffic_basis,
                   source: estimate.source,
                 });
                 if (estimate.source === 'mock') setSample(true);

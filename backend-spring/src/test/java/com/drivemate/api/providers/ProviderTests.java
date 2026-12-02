@@ -26,6 +26,31 @@ class ProviderTests {
     private ProviderHttp fixture(Object value) {
         return new ProviderHttp(mapper, request -> new ProviderHttp.Reply(200, mapper.writeValueAsBytes(value), null));
     }
+    @Test void plannedRoadTimeUsesKoreanDepartureMinuteAndFallsBackToARealCurrentEstimate() {
+        var uris = new ArrayList<java.net.URI>();
+        var blockForecast = new AtomicBoolean(false);
+        var provider = new KakaoProvider(settings("live"), new ProviderHttp(mapper, request -> {
+            var uri = request.uri();
+            uris.add(uri);
+            boolean future = uri.getPath().contains("future");
+            if (future && blockForecast.get()) return new ProviderHttp.Reply(403,new byte[0],null);
+            return reply(map("routes",List.of(map("result_code",0,"summary",
+                map("distance",400000,"duration",future ? 19800 : 18000)))));
+        }));
+        var origin = KakaoProvider.coordinate(129.07,35.17);
+        var end = KakaoProvider.coordinate(126.98,37.56);
+        var arrival = Instant.now().plusSeconds(3*86400);
+        var plan = provider.plannedRoute(origin,end,arrival,1200);
+        assertEquals("forecast",plan.get("traffic_basis"));
+        assertEquals(19800L,plan.get("duration_s"));
+        String expected = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmm")
+            .withZone(java.time.ZoneId.of("Asia/Seoul")).format(arrival.minusSeconds(19200));
+        assertTrue(uris.get(1).getQuery().contains("departure_time="+expected));
+        blockForecast.set(true);
+        assertEquals("current",provider.plannedRoute(origin,end,arrival,1200).get("traffic_basis"));
+        assertEquals(4,uris.size());
+    }
+
     @Test void mockProvidersNeverOpenNetworkAndRemainExplicit() {
         ProviderHttp forbidden = new ProviderHttp(mapper, request -> { throw new AssertionError("Mock opened network"); });
         KakaoProvider kakao = new KakaoProvider(settings("mock"), forbidden);

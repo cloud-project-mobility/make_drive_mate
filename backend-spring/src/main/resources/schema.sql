@@ -141,4 +141,5 @@ CREATE TABLE IF NOT EXISTS web_drive_reminders (
   endpoint VARCHAR(2048) NOT NULL, public_key VARCHAR(100) NOT NULL, auth_key VARCHAR(32) NOT NULL,
   UNIQUE (user_id,device,reminder_id)
 );
+ALTER TABLE web_drive_reminders ADD COLUMN IF NOT EXISTS route_plan TEXT;
 CREATE INDEX IF NOT EXISTS web_drive_due_idx ON web_drive_reminders(due_at);

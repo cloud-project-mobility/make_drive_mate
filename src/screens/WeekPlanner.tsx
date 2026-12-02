@@ -1,4 +1,7 @@
-import { rememberCalendarDestination } from '../services/calendarDestination';
+import {
+  rememberCalendarDestination,
+  rememberPlanningEvent,
+} from '../services/calendarDestination';
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -89,6 +92,7 @@ export default function WeekPlanner({
               label: timeLabel(p.eventAt!) + ' · ' + (p.eventTitle || p.destination),
               detail: '이동 계획',
               planId: p.id,
+              event: null,
               location: null,
               reminder: null,
             })),
@@ -117,6 +121,7 @@ export default function WeekPlanner({
                 (current?.mock ? '예시 일정' : 'Google 캘린더') +
                 (e.location ? ' · ' + e.location : ''),
               planId: '',
+              event: e,
               location: e.location?.trim() || null,
               reminder: calendarReminder(session!.user.id, e),
             })),
@@ -172,6 +177,22 @@ export default function WeekPlanner({
                           }}
                         />
                       )}
+                    {row.event && session && (
+                      <Button
+                        title="이 일정의 출발 시간 계산"
+                        icon="clock"
+                        variant="ghost"
+                        onPress={() => {
+                          const event = rememberPlanningEvent(
+                            client,
+                            session.user.id,
+                            row.event!,
+                            current?.mock ? 'mock' : 'live',
+                          );
+                          router.push({ pathname: '/plan', params: { mode: 'calendar', event } });
+                        }}
+                      />
+                    )}
                     {row.location && session && (
                       <Button
                         title="일정 장소로 길안내"
@@ -197,7 +218,10 @@ export default function WeekPlanner({
         );
       })}
       {google && Platform.OS === 'web' && (
-        <Text style={shared.muted}>브라우저 알림을 허용하면 탭을 닫아도 알려드려요. iPhone은 홈 화면에 추가한 뒤 알림을 켜 주세요.</Text>
+        <Text style={shared.muted}>
+          브라우저 알림을 허용하면 탭을 닫아도 알려드려요. iPhone은 홈 화면에 추가한 뒤 알림을 켜
+          주세요.
+        </Text>
       )}
       {google && !current && <Text style={shared.muted}>Google 일정을 확인하고 있어요…</Text>}
       {!!current?.error && (

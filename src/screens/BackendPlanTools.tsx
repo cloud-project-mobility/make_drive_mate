@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Button, Chip, Notice, shared } from '../components/ui';
 import { useBackend } from '../state/BackendProvider';
 import { useRoutePolling } from '../services/useRoutePolling';
+import { currentDeviceLocation } from '../services/currentDeviceLocation';
 import { PlaceSearchField } from './PlaceSearchField';
 import { useMounted } from '../services/useMounted';
 import {
@@ -160,6 +161,33 @@ function BackendRouteSearchContent({
   const [destinationPlace, setDestinationPlace] = useState<Place | null>(null);
   const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null);
   const [error, setError] = useState('');
+  const locationRead = useRef<AbortController | null>(null);
+  const [locating, setLocating] = useState(false);
+  useEffect(() => () => locationRead.current?.abort(), []);
+  async function locateOrigin() {
+    if (locationRead.current) return;
+    const controller = new AbortController();
+    locationRead.current = controller;
+    setLocating(true);
+    setError('');
+    try {
+      const { longitude, latitude } = await currentDeviceLocation(controller.signal);
+      if (!controller.signal.aborted) {
+        select(
+          'origin',
+          { id: 'device', name: '현재 위치', address: '', longitude, latitude },
+          'live',
+        );
+        setActiveField(null);
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        setError(cause instanceof Error ? cause.message : '위치를 확인하지 못했어요.');
+    } finally {
+      locationRead.current = null;
+      if (!controller.signal.aborted) setLocating(false);
+    }
+  }
   const previouslyCalculated = useRef(false);
   const recalculateSelection = useRef(false);
   const inputKey = JSON.stringify([
@@ -196,6 +224,7 @@ function BackendRouteSearchContent({
         walkMinutes,
         bufferMinutes,
         signal,
+        true,
       );
     },
     apply(next) {
@@ -227,14 +256,16 @@ function BackendRouteSearchContent({
   ]);
   function select(kind: 'origin' | 'destination', place: Place, source: ProviderSource) {
     if (kind === 'origin') {
+      recalculateSelection.current = source === 'live';
       setOriginPlace(place);
       onOrigin(place.name);
     } else {
       recalculateSelection.current =
-        previouslyCalculated.current &&
-        (destinationPlace?.id !== place.id ||
-          destinationPlace.longitude !== place.longitude ||
-          destinationPlace.latitude !== place.latitude);
+        source === 'live' ||
+        (previouslyCalculated.current &&
+          (destinationPlace?.id !== place.id ||
+            destinationPlace.longitude !== place.longitude ||
+            destinationPlace.latitude !== place.latitude));
       setDestinationPlace(place);
       onDestination(place.name);
     }
@@ -257,6 +288,15 @@ function BackendRouteSearchContent({
   }
   return (
     <View style={shared.stack}>
+      {session && (
+        <Button
+          title="현재 위치를 출발지로"
+          variant="ghost"
+          icon="navigation"
+          onPress={locateOrigin}
+          loading={locating}
+        />
+      )}
       {(['origin', 'destination'] as const).map((kind) => (
         <PlaceSearchField
           key={kind}
@@ -300,8 +340,8 @@ function BackendRouteSearchContent({
       {error || polling.error ? <Notice title={error || polling.error} tone="error" /> : null}
       {freshEstimate && (
         <Notice
-          title={`${freshEstimate.source === 'mock' ? '예시 경로' : '경로 조회'} · ${(freshEstimate.distance_m / 1000).toFixed(1)} km · ${Math.ceil(freshEstimate.duration_s / 60)}분`}
-          body={`마지막 계산 ${new Date(freshEstimate.computed_at).toLocaleTimeString('ko-KR')}${polling.error ? '' : ' · 이 화면에서 10초 간격으로 갱신해요.'}`}
+          title={`${freshEstimate.source === 'mock' ? '예시 경로' : freshEstimate.traffic_basis === 'forecast' ? '예정 출발 시간대 교통' : '조회 시점 교통'} · ${(freshEstimate.distance_m / 1000).toFixed(1)} km · ${Math.ceil(freshEstimate.duration_s / 60)}분`}
+          body={`마지막 계산 ${new Date(freshEstimate.computed_at).toLocaleTimeString('ko-KR')}${polling.error ? '' : freshEstimate.traffic_basis ? ' · 3분마다 갱신해요.' : ' · 이 화면에서 10초 간격으로 갱신해요.'}`}
         />
       )}
     </View>

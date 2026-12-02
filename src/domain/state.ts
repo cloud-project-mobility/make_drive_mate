@@ -118,6 +118,9 @@ export function isTripPlan(value: unknown): value is TripPlan {
     (value.route === undefined ||
       (object(value.route) &&
         (value.route.source === 'mock' || value.route.source === 'live') &&
+        (value.route.trafficBasis === undefined ||
+          value.route.trafficBasis === 'forecast' ||
+          value.route.trafficBasis === 'current') &&
         timestamp(value.route.computedAt) &&
         timestamp(value.route.expiresAt) &&
         Date.parse(value.route.expiresAt) > Date.parse(value.route.computedAt) &&

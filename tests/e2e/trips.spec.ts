@@ -126,7 +126,7 @@ test('scheduled list keeps vehicle binding, dates and truthful route/notificatio
   await expect(
     manual.getByText('입력한 예상 시간 기준 · 실시간 교통 미반영', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByTestId('trip-plan-live').getByText(/^서버 경로 ·/)).toBeVisible();
+  await expect(page.getByTestId('trip-plan-live').getByText(/^조회 시점 교통 ·/)).toBeVisible();
   await expect(
     page.getByTestId('trip-plan-mock').getByText(/^예시 경로 ·.*유효 시간 지남$/),
   ).toBeVisible();
@@ -216,7 +216,11 @@ test('360px schedule layout retains usable actions without horizontal overflow',
 test('offline plans explain how to use in-app directions', async ({ page }) => {
   await openTrips(page);
   await page.getByRole('button', { name: '조회한 경로 일정 이동 계획 보기', exact: true }).click();
-  await expect(page.getByText('길찾기는 Google 로그인 후 사용할 수 있어요', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('길찾기는 Google 로그인 후 사용할 수 있어요', { exact: true }),
+  ).toBeVisible();
   await page.goto('/route?id=manual');
-  await expect(page.getByText('길찾기는 Google 로그인 후 사용할 수 있어요', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('길찾기는 Google 로그인 후 사용할 수 있어요', { exact: true }),
+  ).toBeVisible();
 });

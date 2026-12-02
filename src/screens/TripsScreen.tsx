@@ -126,9 +126,13 @@ export default function TripsScreen() {
           return;
         }
         setScheduledIds((ids) => [...ids, plan.id]);
-        setMessage(result.delivery === 'tab'
-          ? '이 탭에서만 알려드려요. 탭을 닫아도 받으려면 브라우저 알림을 허용해 주세요.'
-          : '10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.');
+        setMessage(
+          result.delivery === 'tab'
+            ? '이 탭에서만 알려드려요. 탭을 닫아도 받으려면 브라우저 알림을 허용해 주세요.'
+            : result.delivery === 'push' && plan.route
+              ? '저장한 출발지에서 도로 교통을 다시 확인해요. 정체가 늘면 출발 알림을 앞당겨요.'
+              : '10분 전 알림을 예약했어요. 이미 10분 이내면 곧 알려드려요.',
+        );
       }
     } catch {
       setError('알림을 변경하지 못했어요. 기기 알림 권한을 확인하고 다시 시도해 주세요.');
@@ -234,7 +238,7 @@ export default function TripsScreen() {
             <View style={[s.cardFooter, compact && s.cardFooterCompact]}>
               <Text style={[s.evidence, compact && s.evidenceCompact]}>
                 {plan.route
-                  ? `${plan.route.source === 'mock' ? '예시 경로' : '서버 경로'} · ${dateLabel(plan.route.computedAt)} ${timeLabel(plan.route.computedAt)} 조회${expired ? ' · 유효 시간 지남' : ''}`
+                  ? `${plan.route.source === 'mock' ? '예시 경로' : plan.route.trafficBasis === 'forecast' ? '예정 출발 시간대 교통' : '조회 시점 교통'} · ${dateLabel(plan.route.computedAt)} ${timeLabel(plan.route.computedAt)} 조회${expired ? ' · 유효 시간 지남' : ''}`
                   : '입력한 예상 시간 기준 · 실시간 교통 미반영'}
               </Text>
               <Pressable

@@ -20,21 +20,35 @@ import BackendVehicleStatus from './BackendVehicleStatus';
 import HyundaiRegistration from './HyundaiRegistration';
 import { importHyundaiSample, type HyundaiSamplePreview } from '../services/hyundaiSample';
 export default function VehicleScreen() {
-  const { id, onboarding: onboardingParam } = useLocalSearchParams<{
+  const {
+    id,
+    action,
+    onboarding: onboardingParam,
+  } = useLocalSearchParams<{
     id?: string;
     onboarding?: string;
+    action?: string;
   }>();
   const { session, url } = useBackend();
   return (
     <VehicleForm
-      key={JSON.stringify([url, session?.user.id, id, onboardingParam])}
+      key={JSON.stringify([url, session?.user.id, id, onboardingParam, action])}
+      deleteOnly={action === 'delete'}
       id={id}
       onboarding={onboardingParam === '1'}
     />
   );
 }
 
-function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
+function VehicleForm({
+  id,
+  onboarding,
+  deleteOnly,
+}: {
+  id?: string;
+  onboarding: boolean;
+  deleteOnly: boolean;
+}) {
   const { state, dispatch, getCurrentState } = useApp();
   const { client, session, isCurrentClient } = useBackend();
   const { entries } = useVehicleCatalog();
@@ -79,10 +93,10 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
     setName(saved?.name ?? '나의 아반떼');
     setCatalogId(saved ? saved.catalogId : 'avante-ad-2016');
     setModel(saved?.model ?? '현대 아반떼 · 2016');
-    setManufacturer(saved ? saved.manufacturer ?? '' : '현대');
-    setModelName(saved ? saved.modelName ?? '' : '아반떼');
+    setManufacturer(saved ? (saved.manufacturer ?? '') : '현대');
+    setModelName(saved ? (saved.modelName ?? '') : '아반떼');
     setYear(saved ? String(saved.modelYear ?? '') : '2016');
-    setFuel(saved ? saved.fuel ?? '' : '휘발유');
+    setFuel(saved ? (saved.fuel ?? '') : '휘발유');
     setType(saved?.powertrain ?? 'ICE');
     setMethod('manual');
     setErrors({});
@@ -241,7 +255,7 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
         { expectedState: state },
       );
       if (!result.ok) throw new Error(result.error);
-      router.dismissTo('/(tabs)');
+      router.dismissTo('/(tabs)/garage');
     } catch (error) {
       if (isMounted())
         setErrors({
@@ -270,6 +284,54 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
       <Screen back title="차량을 찾을 수 없어요">
         <Notice title="삭제되었거나 올바르지 않은 차량이에요." />
         <Button title="내 차량으로" onPress={() => router.dismissTo('/(tabs)')} />
+      </Screen>
+    );
+  const deletePanel = existing && (
+    <Card style={{ gap: 12 }}>
+      <Text style={s.label}>차량 삭제</Text>
+      <Text style={shared.muted}>
+        주행 기록 {state.trips.filter((t) => t.vehicleId === existing.id).length}건 · 이동 계획{' '}
+        {state.plans.filter((p) => p.vehicleId === existing.id).length}개 · 점검 기록{' '}
+        {state.maintenance.filter((m) => m.vehicleId === existing.id).length}건이 함께 삭제돼요.
+      </Text>
+      {confirmDelete || deleteOnly ? (
+        <>
+          <Notice
+            title={`‘${existing.name}’의 모든 기록을 삭제할까요?`}
+            body="삭제한 기록은 되돌릴 수 없어요."
+            tone="warning"
+          />
+          <Button
+            title="차량과 연결된 기록 삭제"
+            variant="danger"
+            disabled={disabled}
+            onPress={remove}
+          />
+          <Button
+            title="삭제 취소"
+            variant="ghost"
+            disabled={busy}
+            onPress={() =>
+              deleteOnly ? router.dismissTo('/(tabs)/garage') : setConfirmDelete(false)
+            }
+          />
+        </>
+      ) : (
+        <Button
+          title="차량 삭제하기"
+          variant="ghost"
+          disabled={disabled}
+          onPress={() => setConfirmDelete(true)}
+        />
+      )}
+    </Card>
+  );
+  if (deleteOnly && existing)
+    return (
+      <Screen back title="차량 삭제" subtitle={existing.model}>
+        {locked && <Notice title="진행 중인 주행을 저장하거나 취소한 뒤 삭제해 주세요." />}
+        {errors.form && <Notice title={errors.form} tone="error" />}
+        {deletePanel}
       </Screen>
     );
   if (!existing && state.vehicles.length >= 3)
@@ -531,42 +593,7 @@ function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
           <BackendVehicleStatus key={type} powertrain={type} />
         </SettingsDisclosure>
       )}
-      {existing && (
-        <Card style={{ gap: 12 }}>
-          <Text style={s.label}>차량 삭제</Text>
-          <Text style={shared.muted}>
-            이 차량의 주행 기록, 이동 계획, 점검 기록이 함께 삭제됩니다.
-          </Text>
-          {confirmDelete ? (
-            <>
-              <Notice
-                title={`‘${existing.name}’의 모든 기록을 삭제할까요?`}
-                body="삭제한 기록은 되돌릴 수 없어요."
-                tone="warning"
-              />
-              <Button
-                title="차량과 연결된 기록 삭제"
-                variant="danger"
-                disabled={disabled}
-                onPress={remove}
-              />
-              <Button
-                title="삭제 취소"
-                variant="ghost"
-                disabled={busy}
-                onPress={() => setConfirmDelete(false)}
-              />
-            </>
-          ) : (
-            <Button
-              title="차량 삭제하기"
-              variant="ghost"
-              disabled={disabled}
-              onPress={() => setConfirmDelete(true)}
-            />
-          )}
-        </Card>
-      )}
+      {deletePanel}
     </Screen>
   );
 }

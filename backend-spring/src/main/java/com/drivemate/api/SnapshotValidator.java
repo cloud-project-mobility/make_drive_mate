@@ -97,7 +97,8 @@ public class SnapshotValidator {
             if (plan.has("route")) {
                 if (!plan.has("originPoint") || !plan.has("destinationPoint") || !plan.has("distanceKm") || !plan.has("eventAt")) fail();
                 JsonNode route = plan.get("route");
-                fields(route, Set.of("source", "computedAt", "expiresAt"), Set.of());
+                fields(route, Set.of("source", "computedAt", "expiresAt"), Set.of("trafficBasis"));
+                if (route.has("trafficBasis")) choice(route, "trafficBasis", Set.of("forecast","current"));
                 String source = choice(route, "source", Set.of("mock", "live"));
                 OffsetDateTime computed = timestamp(route, "computedAt");
                 OffsetDateTime expires = timestamp(route, "expiresAt");

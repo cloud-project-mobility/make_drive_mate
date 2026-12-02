@@ -2,7 +2,7 @@
 export const ROUTE_REFRESH_MS = 10_000;
 
 export function createRoutePoller(
-  load: (signal: AbortSignal) => Promise<void>,
+  load: (signal: AbortSignal) => Promise<void | number>,
   onFailure: (error: unknown, consecutiveFailures: number) => 'pause' | 'retry',
   {
     intervalMs = ROUTE_REFRESH_MS,
@@ -36,8 +36,12 @@ export function createRoutePoller(
     earliest = Date.now() + minimumIntervalMs;
     dueAt = Date.now() + intervalMs;
     try {
-      await load(request.signal);
-      if (!request.signal.aborted) failures = 0;
+      const nextInterval = await load(request.signal);
+      if (!request.signal.aborted) {
+        failures = 0;
+        if (typeof nextInterval === 'number')
+          dueAt = Date.now() + Math.max(minimumIntervalMs, nextInterval);
+      }
     } catch (error) {
       if (!request.signal.aborted) {
         failures++;

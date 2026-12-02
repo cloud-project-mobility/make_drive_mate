@@ -41,6 +41,7 @@ export function useRoutePolling(
         if (signal.aborted) return;
         apply?.(next);
         update({ value: next, error: '', loading: false });
+        if (next.traffic_basis) return 180_000;
       },
       (cause, failures) => {
         const permanent =

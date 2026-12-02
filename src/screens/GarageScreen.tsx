@@ -83,6 +83,14 @@ export default function GarageScreen() {
               icon="navigation"
               onPress={() => router.push('/plan')}
             />
+            <Button
+              title="차량 삭제"
+              icon="trash-2"
+              variant="ghost"
+              onPress={() =>
+                router.push({ pathname: '/vehicle', params: { id: vehicle.id, action: 'delete' } })
+              }
+            />
           </>
         ) : (
           <View style={s.content}>

@@ -23,6 +23,37 @@ class WebDriveRemindersTest {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @MockitoSpyBean WebPushSender sender;
+    @MockitoSpyBean com.drivemate.api.providers.KakaoProvider kakao;
+
+    @Test void scheduledTrafficTickBringsLongTripReminderForwardOnlyOnce() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.getBytes(StandardCharsets.UTF_8)));
+        org.springframework.test.util.ReflectionTestUtils.setField(reminders,"triggerHash",digest);
+        assertThatThrownBy(() -> reminders.trafficTick("")).isInstanceOf(ApiException.class);
+        long departure = System.currentTimeMillis()+60*60000L, arrival = departure+260*60000L;
+        var route = new WebDriveReminders.Plan(new WebDriveReminders.Point(129,35),new WebDriveReminders.Point(127,37),arrival,10,10);
+        assertThat(route.checkTime(departure,0)).isEqualTo(departure-180*60000L);
+        var session = store.register(UUID.randomUUID()+"@example.test","test-password-1234");
+        var request = new MockHttpServletRequest();
+        request.addHeader("Authorization","Bearer "+session.get("access_token"));
+        String token = UUID.randomUUID().toString();
+        doReturn(Map.of("duration_s",270*60L)).when(kakao).plannedRoute(anyMap(),anyMap(),any(),eq(1200L));
+        var input = new WebDriveReminders.Request(token,UUID.randomUUID().toString(),"trip","plan","시험","서울",
+            departure,"https://updates.push.services.mozilla.com/wpush/v2/example",sender.publicKey(),
+            Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[16]),route);
+        reminders.schedule(input,request,new MockHttpServletResponse());
+        reminders.trafficTick(key);
+        long timeout = System.nanoTime()+5_000_000_000L;
+        while (db.queryForObject("SELECT route_plan FROM web_drive_reminders WHERE token=?",String.class,token)!=null &&
+                System.nanoTime()<timeout) Thread.sleep(20);
+        long next = departure-30*60000L;
+        assertThat(db.queryForObject("SELECT event_at FROM web_drive_reminders WHERE token=?",Long.class,token)).isEqualTo(next);
+        assertThat(db.queryForObject("SELECT due_at FROM web_drive_reminders WHERE token=?",Long.class,token)).isEqualTo(next-10*60000L);
+        reminders.trafficTick(key);
+        verify(kakao,times(1)).plannedRoute(anyMap(),anyMap(),any(),eq(1200L));
+    }
+
 
     @Test void encryptedDeliveryAndAccountScopedClickSurviveClosingTheSchedulingPage() throws Exception {
         var session = store.register(UUID.randomUUID()+"@example.test","test-password-1234");
@@ -43,7 +74,7 @@ class WebDriveRemindersTest {
         assertThat(outgoing.bodyPublisher().orElseThrow().contentLength()).isGreaterThan(body.length);
 
         long event = System.currentTimeMillis()+700000;
-        var input = new WebDriveReminders.Request(token,device,"calendar/"+account+"/evt","calendar","시청 미팅","서울시청",event,endpoint,key,secret);
+        var input = new WebDriveReminders.Request(token,device,"calendar/"+account+"/evt","calendar","시청 미팅","서울시청",event,endpoint,key,secret,null);
         var res = new MockHttpServletResponse();
         reminders.schedule(input,request,res);
         reminders.schedule(input,request,res);

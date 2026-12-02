@@ -92,20 +92,23 @@ public class ProviderController {
         auth.requireProvider(request);
         try {
             if (!body.isObject()) throw new IllegalArgumentException();
-            Set<String> allowed = Set.of("origin", "destination", "arrival_at", "walk_minutes", "buffer_minutes");
+            Set<String> allowed = Set.of("origin", "destination", "arrival_at", "walk_minutes", "buffer_minutes", "planning");
             body.fieldNames().forEachRemaining(name -> { if (!allowed.contains(name)) throw new IllegalArgumentException(); });
             Map<String, Object> origin = point(body.get("origin")), destination = point(body.get("destination"));
             OffsetDateTime arrival = timestamp(text(body.get("arrival_at"), 100, false));
             double walk = body.has("walk_minutes") ? number(body.get("walk_minutes"), false) : 10;
             double buffer = body.has("buffer_minutes") ? number(body.get("buffer_minutes"), false) : 10;
             if (walk < 0 || walk > 180 || buffer < 0 || buffer > 180) throw new IllegalArgumentException();
-            return () -> calculateRoute(origin, destination, arrival, walk, buffer);
+            if (body.has("planning") && !body.get("planning").isBoolean()) throw new IllegalArgumentException();
+            return () -> calculateRoute(origin, destination, arrival, walk, buffer, body.path("planning").asBoolean());
         } catch (IllegalArgumentException | DateTimeException | ArithmeticException | NullPointerException error) { throw invalid(); }
     }
     private Map<String, Object> calculateRoute(Map<String, Object> origin, Map<String, Object> destination,
-                                              OffsetDateTime arrival, double walk, double buffer) {
+                                              OffsetDateTime arrival, double walk, double buffer, boolean planning) {
         try {
-            Map<String, Object> result = kakao.route(origin, destination);
+            Map<String, Object> result = planning
+                ? kakao.plannedRoute(origin, destination, arrival.toInstant(), Math.round((walk + buffer) * 60))
+                : kakao.route(origin, destination);
             long drivingSeconds = ((Number) result.get("duration_s")).longValue();
             OffsetDateTime departure = arrival.minusSeconds(drivingSeconds).minusNanos(Math.round(60 * (walk + buffer) * 1_000_000_000));
             if (departure.getYear() < 1 || departure.getYear() > 9999) throw new IllegalArgumentException();

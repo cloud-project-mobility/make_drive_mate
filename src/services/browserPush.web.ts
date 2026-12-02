@@ -76,7 +76,9 @@ export async function reservePush(r: DriveReminder) {
   const token = crypto.randomUUID();
   await cache.put(
     marker(token),
-    new Response(JSON.stringify({ token, id: r.id, account: r.account, time: r.time })),
+    new Response(
+      JSON.stringify({ token, id: r.id, account: r.account, time: r.time, adaptive: !!r.route }),
+    ),
   );
   try {
     await ctx.client.request('/web-push/schedule', {
@@ -90,6 +92,7 @@ export async function reservePush(r: DriveReminder) {
         title: r.title.replace(/\s+/g, ' ').trim().slice(0, 200),
         location: r.location.replace(/\s+/g, ' ').trim().slice(0, 160),
         time: r.time,
+        ...(r.route ? { route: r.route } : {}),
         endpoint: sub.endpoint,
         p256dh: keys.p256dh,
         auth: keys.auth,

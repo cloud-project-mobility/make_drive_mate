@@ -137,6 +137,49 @@ public class KakaoProvider {
             throw new ProviderException("route_unavailable", "해당 구간의 자동차 경로를 찾을 수 없습니다.", 422);
         } catch (IllegalArgumentException | NullPointerException error) { throw malformed(); }
     }
+    /** Compact road distance and traffic duration for planning. The navigation endpoint retains full geometry. */
+    public Map<String, Object> plannedRoute(Map<String, Object> origin, Map<String, Object> destination,
+                                             java.time.Instant arrival, long allowanceSeconds) {
+        Map<String, Object> current = trafficSummary(origin, destination, null);
+        if (!settings.mode().equals("live")) return current;
+        java.time.Instant departure = arrival.minusSeconds(allowanceSeconds + ((Number) current.get("duration_s")).longValue());
+        if (!departure.isAfter(java.time.Instant.now().plusSeconds(60))) return current;
+        try {
+            return trafficSummary(origin, destination, departure);
+        } catch (ProviderException unavailable) {
+            return current;
+        }
+    }
+
+    public Map<String, Object> trafficSummary(Map<String, Object> origin, Map<String, Object> destination,
+                                               java.time.Instant departure) {
+        if (settings.mode().equals("mock")) return mockRoute(origin, destination);
+        String key = credential(settings.mode(), settings.kakaoMobilityKey());
+        Map<String,String> query = new java.util.HashMap<>(Map.of(
+            "origin", origin.get("longitude") + "," + origin.get("latitude"),
+            "destination", destination.get("longitude") + "," + destination.get("latitude"),
+            "priority", "RECOMMEND", "summary", "true"));
+        boolean forecast = departure != null && departure.isAfter(java.time.Instant.now().plusSeconds(60));
+        if (forecast) query.put("departure_time", java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmm")
+            .withZone(java.time.ZoneId.of("Asia/Seoul")).format(departure));
+        JsonNode data = http.get("https://apis-navi.kakaomobility.com/v1/" + (forecast ? "future/" : "") + "directions", query, "KakaoAK " + key);
+        JsonNode routes = data.path("routes");
+        if (!routes.isArray() || routes.isEmpty()) throw malformed();
+        for (JsonNode route : routes) {
+            if (!route.path("result_code").canConvertToInt()) throw malformed();
+            if (route.get("result_code").intValue() != 0) continue;
+            try {
+                JsonNode summary = route.get("summary");
+                long seconds = integer(summary.get("duration")), meters = integer(summary.get("distance"));
+                if (seconds <= 0 || seconds > 86400 || meters <= 0 || meters > 10000000) throw malformed();
+                Map<String,Object> result = meta();
+                result.putAll(map("duration_s", seconds, "distance_m", meters, "traffic_basis", forecast ? "forecast" : "current"));
+                if (!http.isTestTransport()) routesVerifiedAt = now();
+                return result;
+            } catch (IllegalArgumentException | NullPointerException malformedValues) { throw malformed(); }
+        }
+        throw new ProviderException("route_unavailable", "해당 구간의 자동차 경로를 찾을 수 없습니다.", 422);
+    }
     private Map<String, Object> mockRoute(Map<String, Object> origin, Map<String, Object> destination) {
         List<Map<String, Object>> points = PLACES.stream().map(place -> coordinate((double) place.get("longitude"), (double) place.get("latitude"))).toList();
         boolean reverse = destination.equals(points.get(0)); Map<String, Object> other = reverse ? origin : destination;

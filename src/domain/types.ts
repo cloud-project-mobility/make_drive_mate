@@ -33,7 +33,12 @@ export interface TripPlan {
   distanceKm?: number;
   originPoint?: Coordinates;
   destinationPoint?: Coordinates;
-  route?: { source: 'mock' | 'live'; computedAt: string; expiresAt: string };
+  route?: {
+    source: 'mock' | 'live';
+    computedAt: string;
+    expiresAt: string;
+    trafficBasis?: 'forecast' | 'current';
+  };
   source: 'manual' | 'sample';
   createdAt: string;
 }

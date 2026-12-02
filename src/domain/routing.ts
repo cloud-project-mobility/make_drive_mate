@@ -13,6 +13,7 @@ export interface AppliedRoute {
   expiresAt: string;
   computedAt: string;
   source: 'mock' | 'live';
+  trafficBasis?: 'forecast' | 'current';
 }
 export function routeApplicationIssue(
   applied: AppliedRoute | null,

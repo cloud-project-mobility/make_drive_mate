@@ -1,5 +1,5 @@
 import { departureAt } from './helpers';
-import type { TripPlan } from './types';
+import type { Coordinates, TripPlan } from './types';
 
 export const driveAction = 'drive';
 export const driveCategory = 'drivemate_departure';
@@ -10,6 +10,13 @@ export type DriveReminder = {
   title: string;
   location: string;
   time: number;
+  route?: {
+    origin: Coordinates;
+    destination: Coordinates;
+    arrival: number;
+    walk: number;
+    buffer: number;
+  };
 };
 
 export function planReminder(plan: TripPlan, account = ''): DriveReminder {
@@ -20,6 +27,17 @@ export function planReminder(plan: TripPlan, account = ''): DriveReminder {
     title: plan.eventTitle || plan.destination,
     location: plan.destination,
     time: departureAt(plan)?.getTime() ?? 0,
+    ...(plan.originPoint && plan.destinationPoint && plan.eventAt && plan.source !== 'sample'
+      ? {
+          route: {
+            origin: plan.originPoint,
+            destination: plan.destinationPoint,
+            arrival: Date.parse(plan.eventAt),
+            walk: plan.walkMinutes,
+            buffer: plan.bufferMinutes,
+          },
+        }
+      : {}),
   };
 }
 

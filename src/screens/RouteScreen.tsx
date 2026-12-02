@@ -84,8 +84,7 @@ export default function RouteScreen() {
   const canRefresh = !!(
     session &&
     !completed &&
-    plan?.route &&
-    plan.originPoint &&
+    plan?.originPoint &&
     plan.destinationPoint &&
     plan.eventAt
   );
@@ -112,6 +111,7 @@ export default function RouteScreen() {
           plan.walkMinutes,
           plan.bufferMinutes,
           signal,
+          true,
         );
       },
     },
@@ -523,7 +523,7 @@ export default function RouteScreen() {
               )}
               <Text style={shared.muted}>
                 {latest
-                  ? `${latest.source === 'mock' ? '예시 경로' : '서버 경로'} · 마지막 계산 ${new Date(latest.computed_at).toLocaleTimeString('ko-KR')}${polling.error ? '' : ' · 이 화면에서 10초 간격으로 갱신해요.'} 출발 알림은 저장한 계획을 따라요.`
+                  ? `${latest.source === 'mock' ? '예시 경로' : latest.traffic_basis === 'forecast' ? '예정 출발 시간대 교통' : '조회 시점 교통'} · 마지막 계산 ${new Date(latest.computed_at).toLocaleTimeString('ko-KR')}${polling.error ? '' : latest.traffic_basis ? ' · 3분마다 갱신해요.' : ' · 이 화면에서 10초 간격으로 갱신해요.'}`
                   : plan.route
                     ? `${plan.route.source === 'mock' ? '예시 경로' : '서버 경로'}를 ${new Date(plan.route.computedAt).toLocaleString('ko-KR')}에 계산해 저장했어요.`
                     : '직접 입력한 예상 운전 시간으로 계산한 계획이에요.'}

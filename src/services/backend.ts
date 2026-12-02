@@ -36,6 +36,7 @@ export interface Place {
   latitude: number;
 }
 export interface RouteEstimate {
+  traffic_basis?: 'forecast' | 'current';
   geometry?: { longitude: number; latitude: number }[];
   guides?: RouteGuide[];
   source: ProviderSource;
@@ -385,6 +386,7 @@ export class BackendClient {
     walkMinutes: number,
     bufferMinutes: number,
     signal?: AbortSignal,
+    planning = false,
   ) {
     return this.validated(
       '/routes',
@@ -415,6 +417,7 @@ export class BackendClient {
         body: {
           origin: { longitude: origin.longitude, latitude: origin.latitude },
           destination: { longitude: destination.longitude, latitude: destination.latitude },
+          ...(planning ? { planning: true } : {}),
           arrival_at: arrivalAt,
           walk_minutes: walkMinutes,
           buffer_minutes: bufferMinutes,

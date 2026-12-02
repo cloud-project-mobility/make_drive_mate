@@ -1,4 +1,4 @@
-import type { BackendClient } from './backend';
+import type { BackendClient, CalendarEvent, ProviderSource } from './backend';
 import { createId } from '../domain/helpers';
 
 // Keep event locations out of URLs, browser history and persisted garage state.
@@ -25,6 +25,25 @@ export function calendarDestination(client: BackendClient, account?: string, key
 export function calendarDrive(client: BackendClient, account?: string, key?: string) {
   const entry = pending.get(client);
   return entry && entry.account === account && entry.key === key && entry.drive ? entry : undefined;
+}
+
+const planningEvents = new WeakMap<
+  BackendClient,
+  { key: string; account: string; event: CalendarEvent; source: ProviderSource }
+>();
+export function rememberPlanningEvent(
+  client: BackendClient,
+  account: string,
+  event: CalendarEvent,
+  source: ProviderSource,
+) {
+  const key = createId('planning');
+  planningEvents.set(client, { key, account, event, source });
+  return key;
+}
+export function planningEvent(client: BackendClient, account?: string, key?: string) {
+  const saved = planningEvents.get(client);
+  return saved && saved.key === key && saved.account === account ? saved : undefined;
 }
 
 // Only a deliberate in-app action can request automatic GPS recording for a saved plan.

@@ -1,3 +1,4 @@
+import { createInitialState } from '../../src/domain/state';
 import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -222,4 +223,45 @@ test('another account on the same device cannot inherit the previous garage and 
         headers: { Authorization: `Bearer ${account.token}` },
       });
   }
+});
+
+test('garage deletion confirms the selected vehicle and preserves its neighbor', async ({
+  page,
+}) => {
+  const car = {
+    id: 'first-car',
+    name: '내 그랜저',
+    model: '현대 그랜저 · 2023',
+    odometerKm: 42000,
+    powertrain: 'ICE' as const,
+    createdAt: new Date().toISOString(),
+  };
+  const state = {
+    ...createInitialState(),
+    onboarded: true,
+    selectedVehicleId: car.id,
+    vehicles: [car, { ...car, id: 'second-car', name: '가족 차량' }],
+  };
+  await page.addInitScript((snapshot) => {
+    if (!localStorage.getItem('@drivemate/state:v1'))
+      localStorage.setItem('@drivemate/state:v1', JSON.stringify(snapshot));
+  }, state);
+  await page.goto('/garage');
+  const open = page.getByRole('button', { name: '차량 삭제', exact: true });
+  await open.click();
+  await expect(
+    page.getByText('‘내 그랜저’의 모든 기록을 삭제할까요?', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '삭제 취소', exact: true }).click();
+  await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText('내 그랜저');
+  await open.click();
+  await page.getByRole('button', { name: '차량과 연결된 기록 삭제', exact: true }).click();
+  await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText('가족 차량');
+  await page.reload();
+  await expect(page.getByRole('button', { name: / · 차량 선택$/ })).toContainText('가족 차량');
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('@drivemate/state:v1')!).vehicles.length,
+    ),
+  ).toBe(1);
 });

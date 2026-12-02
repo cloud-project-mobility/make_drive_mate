@@ -4,7 +4,7 @@
   "runtime_trust_verified": true,
   "github_repo_use_immutable_subject": true,
   "permissions_unchanged": true,
-  "workflow_retry_pending": true,
+  "workflow_retry_pending": false,
   "sources": [
     "https://docs.github.com/en/actions/reference/security/oidc",
     "https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/"
@@ -18,5 +18,6 @@
     "observed_main_subjects": [
       "repo:cloud-project-mobility@341333303/make_drive_mate@1445282042:ref:refs/heads/main"
     ]
-  }
+  },
+  "successful_automatic_deployment": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46864993764"
 }

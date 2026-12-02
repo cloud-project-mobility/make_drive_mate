@@ -1,0 +1,79 @@
+{
+  "observed_at": "2026-12-02T10:55:48.567832+00:00",
+  "account": "229251310712",
+  "region": "ap-northeast-2",
+  "source_revision": "61d67a68382c199a760f16416538f239dfe29b31",
+  "ci": {
+    "url": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46863874286",
+    "conclusion": "success",
+    "jobs": [
+      "spring",
+      "python",
+      "web",
+      "release"
+    ]
+  },
+  "cd": {
+    "url": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46864993764",
+    "conclusion": "success",
+    "trigger": "workflow_run"
+  },
+  "deployment": {
+    "status": "healthy",
+    "source_revision": "61d67a68382c199a760f16416538f239dfe29b31",
+    "image": "229251310712.dkr.ecr.ap-northeast-2.amazonaws.com/drivemate-seoul-foundation-20261202-repository-nenj4sic00uq@sha256:dd3a789b35c10c1f0ae35ff280e5e03d15e550eeb99df45cd8d2cf798fe35366",
+    "previous_task_definition": "arn:aws:ecs:ap-northeast-2:229251310712:task-definition/drivemate-seoul-service-20261202-api:2",
+    "task_definition": "arn:aws:ecs:ap-northeast-2:229251310712:task-definition/drivemate-seoul-service-20261202-api:3"
+  },
+  "service": {
+    "status": "ACTIVE",
+    "desiredCount": 1,
+    "runningCount": 1,
+    "pendingCount": 0,
+    "taskDefinition": "arn:aws:ecs:ap-northeast-2:229251310712:task-definition/drivemate-seoul-service-20261202-api:3",
+    "deploymentConfiguration": {
+      "deploymentCircuitBreaker": {
+        "enable": true,
+        "rollback": true,
+        "resetOnHealthyTask": true,
+        "thresholdConfiguration": {
+          "type": "BOUNDED_PERCENT",
+          "value": 50
+        }
+      },
+      "maximumPercent": 200,
+      "minimumHealthyPercent": 100,
+      "strategy": "ROLLING",
+      "bakeTimeInMinutes": 0
+    },
+    "deployments": [
+      {
+        "taskDefinition": "arn:aws:ecs:ap-northeast-2:229251310712:task-definition/drivemate-seoul-service-20261202-api:3",
+        "rolloutState": "COMPLETED",
+        "runningCount": 1,
+        "pendingCount": 0
+      }
+    ]
+  },
+  "image": {
+    "source_revision": "61d67a68382c199a760f16416538f239dfe29b31",
+    "image": "229251310712.dkr.ecr.ap-northeast-2.amazonaws.com/drivemate-seoul-foundation-20261202-repository-nenj4sic00uq@sha256:dd3a789b35c10c1f0ae35ff280e5e03d15e550eeb99df45cd8d2cf798fe35366",
+    "reused_immutable_image": false
+  },
+  "container_readback": {
+    "api": "HEALTHY",
+    "nginx": "HEALTHY",
+    "both_image_digests_match": true
+  },
+  "public_verification": {
+    "origin": "https://d3p5p0ti3es5d7.cloudfront.net",
+    "health_http_status": 200,
+    "health_status": "ok",
+    "provider_mode": "live",
+    "web_report": "deployed-web.json",
+    "web_bundle_unchanged": true,
+    "server_credential_leak_count": 0,
+    "browser_render_tested": false
+  },
+  "task_generated_plaintext_settings_and_bridge_keys_removed": true
+}

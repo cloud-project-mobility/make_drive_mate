@@ -4,7 +4,7 @@
 
 ## 현재 이전 단계
 
-2026-12-02: 서울 foundation·database·service·cicd 스택 생성 완료. 원본 DB를 동일 snapshot으로 내보내 별도 서울 rehearsal DB에 복원했고 **14개 테이블·27행 전체 SHA 일치**를 검증했다. 최종 실제 DB도 동일하게 전체 SHA 일치를 확인했고, 최종 코드 이미지로 서울 API·Nginx·ALB health를 통과했다. 같은 CloudFront ID/주소의 origin을 서울로 전환해 Deployed 및 공개 health HTTP200을 확인했다. 공개 smoke5개(health·비인증 차단·카탈로그 이미지·Google cookie/PKCE·잘못된 callback)와 최신 웹 번들·비밀 미노출 검증도 통과했다. 서울 OIDC 역할 변수를 활성화했고 사용자 승인 후 Sydney 이전 DB·검증 DB·중복 저장소·빈 네트워크 정리를 완료했다. 실제 main 자동 배포 검증은 별도 CI/CD 결과로 기록한다.
+2026-12-02: 서울 foundation·database·service·cicd 스택 생성 완료. 원본 DB를 동일 snapshot으로 내보내 별도 서울 rehearsal DB에 복원했고 **14개 테이블·27행 전체 SHA 일치**를 검증했다. 최종 실제 DB도 동일하게 전체 SHA 일치를 확인했고, 최종 코드 이미지로 서울 API·Nginx·ALB health를 통과했다. 같은 CloudFront ID/주소의 origin을 서울로 전환해 Deployed 및 공개 health HTTP200을 확인했다. 공개 smoke5개(health·비인증 차단·카탈로그 이미지·Google cookie/PKCE·잘못된 callback)와 최신 웹 번들·비밀 미노출 검증도 통과했다. 서울 OIDC 역할 변수를 활성화했고 사용자 승인 후 Sydney 이전 DB·검증 DB·중복 저장소·빈 네트워크 정리를 완료했다. main `61d67a6`의 전체 CI와 실제 OIDC 자동 배포가 성공했고 새 task `:3`의 API·Nginx HEALTHY 및 공개 HTTP200을 확인했다. 근거는 `seoul-cicd-complete.json`에 기록한다.
 
 - 서울 네트워크: 별도 `10.62.0.0/16` VPC, 사설 ALB/RDS 서브넷 두 개.
 - ECS: Fargate Linux/x86, 1 vCPU/3GiB, 평상시 task 한 개. 배포는100/200 롤링으로 잠시 두 개를 허용한다. 메모리 기반 WebSocket 중계 세션은 교체 시 재연결한다.
@@ -75,3 +75,11 @@ Sydney의 이전 database·foundation 스택은 삭제 완료했다. 이전 ECS 
 복원 archive·manifest·행 SHA 검증 기록은 서울 비공개 S3의 `migration/20261202/final/`에 보존한다. rehearsal의 동일 백업 기록도 보존하며 실제 검증 DB만 삭제했다. 기존 모델 ZIP의 서울 사본 SHA와 롤백 이미지 digest, App/Google Secret 동일성을 확인한 뒤 Sydney 중복 모델 S3와 ECR을 제거했다. 이전 Secret 두 개는7일 복구 대기로 삭제 예약했다. 이 조치는 외부 Google/Kakao/OpenAI 공급자 key를 폐기하거나 변경하지 않는다.
 
 migration 전용 IAM 역할3개와 cleanup 전용 역할2개, 일회성 task definition3개를 제거했고 임시 ECR 인증 파일도 삭제했다. 남은 DriveMate IAM 역할은 서울 API·execution·CI/CD 역할뿐이다. Sydney에는 보존 snapshot 저장 비용과14일 보존 감사 로그 저장 비용이 남는다. CloudFront는 계속 사용 중인 전역 서비스이며 중복 배포가 아니다. Sydney의 RDS·Fargate·ALB·task public IPv4 상시 비용은 종료됐다. 실제 조회 근거와 삭제/보존 목록은 `docs/evidence/google-onboarding/seoul-retirement.json`에 기록한다.
+
+## 실제 자동 배포 완료
+
+[CI 46863874286](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46863874286)의 Spring·Python·웹·release 작업이 모두 성공했고, [자동 배포 46864993764](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46864993764)가 같은 revision `61d67a68382c199a760f16416538f239dfe29b31`을 Docker/ECR로 빌드한 뒤 서울 ECS task `:2`에서 `:3`으로 교체했다. 예상 revision의 rollout `COMPLETED`, running1/pending0, API·Nginx 모두 HEALTHY, 같은 이미지 digest를 확인했다. 공개 health·웹 HTTP200 및 Kakao 공개 키·서버 비밀 미노출 검증도 통과했다.
+
+ECS 응답의 선택 circuit breaker 필드 때문에 발생한 검사 실패는 필수 `enable`·`rollback`이 각각 boolean true인지 검사하도록 수정했다. 실제 AWS 설정은 유지했고 누락·비활성·문자열·정수 값의 배포 차단을 포함한 배포 테스트22개가 통과했다. `ecs-preflight-fix.json`에 원인과 근거를 기록한다.
+
+배포 감사가 끝난 뒤 작업 중 생성한 로컬 plaintext settings 및 임시 RSA bridge key 파일을 삭제했다. 기존 사용자 원본 자격 증명과 AWS/GitHub의 운영 Secret은 유지했다.

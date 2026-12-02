@@ -4,7 +4,7 @@
   "preserved_cloudfront_id": "E3JRLPFJORCDT7",
   "preserved_https_origin": "https://d3p5p0ti3es5d7.cloudfront.net",
   "source_region": "ap-southeast-2",
-  "stage": "seoul_serving_cleanup_complete_oidc_cd_pending",
+  "stage": "seoul_serving_cleanup_and_automatic_cicd_complete",
   "database_migration": {
     "phase": "restore",
     "verified": true,
@@ -40,7 +40,7 @@
   "unrelated_board_study_preserved": true,
   "sydney_cleanup_complete": true,
   "temporary_migration_roles_removed": true,
-  "actual_oidc_workflow_verified": false,
+  "actual_oidc_workflow_verified": true,
   "cloudfront_status": "Deployed",
   "seoul_api_health_http": 200,
   "seoul_alb_healthy": true,
@@ -77,5 +77,6 @@
     "two_encrypted_manual_rds_snapshots",
     "audit_logs_with_14_day_retention",
     "existing_global_cloudfront_distribution"
-  ]
+  ],
+  "automatic_cicd_evidence": "seoul-cicd-complete.json"
 }

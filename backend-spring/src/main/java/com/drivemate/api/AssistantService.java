@@ -92,11 +92,20 @@ public class AssistantService implements AutoCloseable {
     }
 
     static void validate(JsonNode request) {
-        SnapshotValidator.fields(request, Set.of("question", "context"), Set.of("previous_question", "analysis", "vehicle_identity"));
+        SnapshotValidator.fields(request, Set.of("question", "context"), Set.of("previous_question", "analysis", "vehicle_identity", "history"));
         VehicleRagContract.identity(request.get("vehicle_identity"));
         if (request.toString().getBytes(StandardCharsets.UTF_8).length > 32768) throw ApiException.invalid();
         SnapshotValidator.text(request, "question", 1000);
         if (request.has("previous_question")) SnapshotValidator.text(request, "previous_question", 1000);
+        if (request.has("history")) {
+            JsonNode history = request.get("history");
+            if (!history.isArray() || history.size() > 3) throw ApiException.invalid();
+            for (JsonNode turn : history) {
+                SnapshotValidator.fields(turn, Set.of("question", "answer"), Set.of());
+                SnapshotValidator.text(turn, "question", 1000);
+                SnapshotValidator.text(turn, "answer", 700);
+            }
+        }
         JsonNode context = request.get("context");
         SnapshotValidator.fields(context, Set.of("demo", "vehicle", "maintenance", "next_plan"), Set.of());
         if (!context.get("demo").isBoolean()) throw ApiException.invalid();

@@ -114,7 +114,6 @@ function PriceEvidence({ entry }: { entry: AuctionCacheEntry }) {
           tone="warning"
         />
       )}
-      <HoldingComparison evidence={evidence} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={expanded ? '가격 근거 접기' : '가격 근거와 출처 보기'}
@@ -127,6 +126,7 @@ function PriceEvidence({ entry }: { entry: AuctionCacheEntry }) {
       </Pressable>
       {expanded && (
         <View style={s.stack}>
+          <HoldingComparison evidence={evidence} />
           <Text style={s.caption}>
             전체 시험 자료 평균 절대오차 {money(evidence.test_mae_krw)}. 이 차량의 오차를 보장하지
             않아요. 참고 범위의 시험 포함률은 {evidence.test_interval_coverage_pct.toFixed(1)}%예요.
@@ -239,12 +239,112 @@ function VehicleReferences({ rag }: { rag: VehicleRagResult }) {
 }
 
 type Message = { question: string; result: AssistantResult };
+function ConversationAnswer({ result }: { result: AssistantResult }) {
+  const [details, setDetails] = useState(false);
+  const extension = result.facts.find((fact) => fact.id === 'holding_extension');
+  const rows =
+    extension &&
+    result.valuation?.evidence.scenarios.filter((row) => [0, 6, 12].includes(row.months));
+  const primary = extension
+    ? [extension]
+    : result.facts.filter((fact) => fact.kind === 'evidence').slice(0, 2);
+  const references = result.facts.filter((fact) => !primary.includes(fact));
+  const metrics: Metric[] = [
+    ['보유기간', (row) => (row.months === 0 ? '현재' : `${row.months}개월`)],
+    ['주행거리 (km)', (row) => row.odometer_km?.toLocaleString('ko-KR')],
+    ['공매 참고가', (row) => row.prediction_krw],
+    ['참고 하한', (row) => row.interval_low_krw],
+    ['참고 상한', (row) => row.interval_high_krw],
+    ['현재 대비 감가', (row) => row.depreciation_krw],
+    ['누적 유지비', (row) => row.assumed_upkeep_krw],
+    ['총 보유 부담', (row) => row.assumed_combined_cost_krw],
+    ...(rows?.some((row) => typeof row.holding?.target_sale_met === 'boolean')
+      ? ([['목표 매도가', (row) => met(row.holding?.target_sale_met)]] as Metric[])
+      : []),
+    ...(rows?.some((row) => typeof row.holding?.holding_budget_met === 'boolean')
+      ? ([['비용 한도', (row) => met(row.holding?.holding_budget_met)]] as Metric[])
+      : []),
+  ];
+  return (
+    <Card style={s.answer}>
+      <View style={s.row}>
+        <Icon name="message-circle" color={C.primary} />
+        <Text style={s.cardTitle}>DriveMate AI</Text>
+      </View>
+      {extension && <Text style={s.cardTitle}>{extension.statement}</Text>}
+      <Text style={s.answerText}>{result.answer}</Text>
+      {rows && rows.length > 0 && (
+        <View style={s.stack}>
+          <Text style={s.caption}>온비드 공매 기준 · 시장 조건 고정 · 금액 단위 만원</Text>
+          {metrics.map(([label, read]) => {
+            return (
+              <View key={label} style={s.metricLine}>
+                <Text style={s.metricLabel}>{label}</Text>
+                {rows.map((row) => {
+                  const value = read(row);
+                  return (
+                    <Text key={row.months} style={s.cell}>
+                      {typeof value === 'number'
+                        ? (value / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 })
+                        : (value ?? '판단 어려움')}
+                    </Text>
+                  );
+                })}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {!extension &&
+        primary.map((fact) => (
+          <Text key={fact.id} style={s.body}>
+            {fact.statement}
+          </Text>
+        ))}
+      {result.vehicle_rag?.status === 'matched' && <VehicleReferences rag={result.vehicle_rag} />}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={details ? '답변 근거 접기' : '답변 근거 보기'}
+        aria-expanded={details}
+        style={s.details}
+        onPress={() => setDetails(!details)}
+      >
+        <Text style={s.link}>답변 근거 {details ? '접기' : '보기'}</Text>
+        <Icon name={details ? 'chevron-up' : 'chevron-down'} color={C.primary} size={16} />
+      </Pressable>
+      {details && (
+        <View style={s.stack}>
+          {references.map((fact) => (
+            <Text key={fact.id} style={s.caption}>
+              {fact.statement}
+            </Text>
+          ))}
+          {result.vehicle_rag && result.vehicle_rag.status !== 'matched' && (
+            <VehicleReferences rag={result.vehicle_rag} />
+          )}
+          <Text style={s.caption}>
+            AI 설명은 잘못될 수 있어요. 공매 참고 가격과 실제 거래가는 달라질 수 있어요.
+          </Text>
+        </View>
+      )}
+    </Card>
+  );
+}
+type Metric = [
+  string,
+  (row: import('../services/onbidValuation').AuctionScenario) => string | number | undefined,
+];
+const met = (value?: boolean) => (value === undefined ? '판단 어려움' : value ? '충족' : '미충족');
 function Consultation({
   vehicle,
   initialQuestion,
+  active,
+  onFirstQuestion,
 }: {
   vehicle?: Vehicle;
   initialQuestion: string;
+  active: boolean;
+  onFirstQuestion: (question: string) => void;
 }) {
   const { state } = useApp();
   const { client, session, isCurrentClient } = useBackend();
@@ -252,7 +352,7 @@ function Consultation({
   const holdingInputs = useEnteredHoldingInputs();
   const [question, setQuestion] = useState(initialQuestion.slice(0, 1000));
   const [draft, setDraft] = useState<AuctionDraft>(() => createAuctionDraft(vehicle));
-  const [draftDirty, setDraftDirty] = useState(false);
+  const [confirmed, setConfirmed] = useState<AuctionCacheEntry | null>(null);
   const [showForm, setShowForm] = useState(initialQuestion.includes('가격'));
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -283,7 +383,7 @@ function Consultation({
   const update = (field: keyof AuctionDraft, value: string) => {
     holdingInputs.record(field, value);
     setDraft((previous) => ({ ...previous, [field]: value }));
-    setDraftDirty(true);
+    setConfirmed(null);
     valuation.forget();
   };
   async function analyze() {
@@ -292,7 +392,12 @@ function Consultation({
       setError('');
       const result = await valuation.analyze(input);
       if (result) {
-        setDraftDirty(false);
+        setConfirmed({
+          result,
+          input,
+          createdAt: new Date().toISOString(),
+          demoInput: state.demoMode,
+        });
         setShowForm(false);
       }
     } catch (cause) {
@@ -310,24 +415,36 @@ function Consultation({
     inFlight.current = true;
     setBusy(true);
     setError('');
-    const input = !showForm && !draftDirty ? valuation.cached?.input : null;
+    const input = confirmed?.input;
+    if (!messages.length) onFirstQuestion(value);
     const revision = input ? valuation.reserve() : null;
-    const latest = () =>
-      current === sequence.current &&
-      isCurrentClient(client) &&
-      (revision === null || valuation.isLatest(revision));
+    const latest = () => current === sequence.current && isCurrentClient(client);
     try {
       const result = await queryAssistant(client, {
         question: value,
-        ...(messages.length ? { previous_question: messages.at(-1)!.question } : {}),
+        ...(messages.length
+          ? {
+              history: messages.slice(-3).map((turn) => ({
+                question: turn.question,
+                answer: turn.result.answer,
+              })),
+            }
+          : {}),
         context: consultationContext(state, vehicle),
         vehicle_identity: consultationVehicleIdentity(vehicle, input),
         ...(input ? { analysis: input } : {}),
       });
       if (!latest()) return;
-      if (result.valuation && input && revision !== null)
+      if (result.valuation && input && revision !== null) {
         valuation.remember(result.valuation, input, revision);
-      setMessages((previous) => [...previous, { question: value, result }].slice(-8));
+        setConfirmed({
+          result: result.valuation,
+          input,
+          createdAt: new Date().toISOString(),
+          demoInput: state.demoMode,
+        });
+      }
+      setMessages((previous) => [...previous, { question: value, result }]);
       setQuestion('');
     } catch (cause) {
       if (latest()) setError(backendMessage(cause));
@@ -338,6 +455,7 @@ function Consultation({
       }
     }
   }
+  if (!active) return null;
   const fields: { key: keyof AuctionDraft; label: string; numeric?: boolean; hint?: string }[] = [
     { key: 'make', label: '제조사 (미상이면 비움)' },
     { key: 'model', label: '실제 모델명' },
@@ -449,47 +567,23 @@ function Consultation({
           </Text>
         </Card>
       )}
-      {valuation.cached && <PriceEvidence entry={valuation.cached} />}
+      {confirmed && !messages.length && <PriceEvidence entry={confirmed} />}
       <View style={s.messages} accessibilityLiveRegion="polite">
         {messages.map((message, index) => (
           <View style={s.stack} key={index}>
             <View style={s.userBubble}>
               <Text style={s.userText}>{message.question}</Text>
             </View>
-            <Card style={s.answer}>
-              <View style={s.row}>
-                <Icon name="message-circle" color={C.primary} />
-                <Text style={s.cardTitle}>DriveMate AI</Text>
-                <Text style={s.caption}>
-                  {message.result.status === 'abstained' ? '답변 유보' : '근거와 함께'}
-                </Text>
-              </View>
-              <Text style={s.answerText}>{message.result.answer}</Text>
-              {message.result.facts.map((fact) => (
-                <Text key={fact.id} style={fact.kind === 'caution' ? s.caption : s.body}>
-                  • {fact.statement}
-                </Text>
-              ))}
-              {message.result.vehicle_rag ? (
-                <VehicleReferences rag={message.result.vehicle_rag} />
-              ) : (
-                <Text style={s.caption}>이 답변에는 차량 자료 인용이 제공되지 않았어요.</Text>
-              )}
-              <Text style={s.caption}>
-                AI 설명은 잘못될 수 있어요. 가격 숫자는 모델 계산값이며 거래를 보장하지 않아요.
-              </Text>
-            </Card>
+            <ConversationAnswer result={message.result} />
           </View>
         ))}
       </View>
       {!!(error || valuation.error) && <Notice title={error || valuation.error} tone="error" />}
       {vehicle &&
-        (showForm ||
-          !!valuation.error ||
-          valuation.cached?.result.evidence.status === 'deferred') && (
+        (showForm || !!valuation.error || confirmed?.result.evidence.status === 'deferred') && (
           <ManualHoldingComparison initial={holdingInputs.entered} />
         )}
-      {valuation.cached && (
+      {confirmed && (
         <View style={s.chips}>
           {[
             '6개월 더 보유하면 어떤 점을 비교해야 하나요?',
@@ -547,16 +641,116 @@ function Consultation({
         </Pressable>
         {showPrivacy && (
           <Text style={s.caption}>
-            전송 시 질문, 직전 질문, 차량 분석 입력·계산 근거, 정비 항목 상태와 다음 일정 시각을
-            OpenAI로 보내요. 선택 차량의 제조사·모델·연식과 확인된 연료로 공개 차량 자료를 검색하며,
-            검색한 근거 요약을 답변에 사용할 수 있어요. 프로젝트 내부 문서는 이 상담에서 검색하지
-            않아요. 주소·좌표·메모·일정 제목은 자동 전송하지 않아요. 질문에 개인정보를 넣지 마세요.
-            전송마다 서버의 AI 이용 한도가 적용되고 답변 생성 비용이 발생하며, 자료 검색 시 질문
-            임베딩 비용도 발생할 수 있어요. 상담은 메모리에만 남고 차량·계정 변경 시 비워져요.
+            전송 시 질문, 현재 상담의 최근 문답 최대 3개, 차량 분석 입력·계산 근거, 정비 항목 상태와
+            다음 일정 시각을 OpenAI로 보내요. 선택 차량의 제조사·모델·연식과 확인된 연료로 공개 차량
+            자료를 검색하며, 검색한 근거 요약을 답변에 사용할 수 있어요. 프로젝트 내부 문서는 이
+            상담에서 검색하지 않아요. 주소·좌표·메모·일정 제목은 자동 전송하지 않아요. 질문에
+            개인정보를 넣지 마세요. 전송마다 서버의 AI 이용 한도가 적용되고 답변 생성 비용이
+            발생하며, 자료 검색 시 질문 임베딩 비용도 발생할 수 있어요. 상담은 메모리에만 남고
+            차량·계정 변경 시 비워져요.
           </Text>
         )}
       </View>
     </Card>
+  );
+}
+
+type Room = { id: number; title: string; initialQuestion: string };
+
+function ConsultationRooms({
+  vehicle,
+  initialQuestion,
+}: {
+  vehicle?: Vehicle;
+  initialQuestion: string;
+}) {
+  const { session } = useBackend();
+  const [rooms, setRooms] = useState<Room[]>(() => [{ id: 1, title: '', initialQuestion }]);
+  const [active, setActive] = useState(1);
+  const [showList, setShowList] = useState(false);
+  const [previousQuestion, setPreviousQuestion] = useState(initialQuestion);
+  if (previousQuestion !== initialQuestion) {
+    setPreviousQuestion(initialQuestion);
+    setRooms((items) =>
+      items.map((room) => (room.id === active ? { ...room, initialQuestion } : room)),
+    );
+  }
+  const current = rooms.find((room) => room.id === active)!;
+  function newRoom() {
+    const id = rooms[rooms.length - 1].id + 1;
+    setRooms((items) => [...items, { id, title: '', initialQuestion: '' }]);
+    setActive(id);
+    setShowList(false);
+  }
+  return (
+    <>
+      {session && (
+        <View style={s.stack}>
+          <View style={s.roomBar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="상담 목록"
+              aria-expanded={showList}
+              onPress={() => setShowList(!showList)}
+              style={s.roomPicker}
+            >
+              <Icon name="message-square" size={18} color={C.primary} />
+              <Text numberOfLines={1} style={[s.link, s.flex]}>
+                상담 목록{current.title ? ` · ${current.title}` : ''}
+              </Text>
+              <Icon name={showList ? 'chevron-up' : 'chevron-down'} size={16} />
+            </Pressable>
+            <Button title="새 상담" icon="plus" variant="secondary" onPress={newRoom} />
+          </View>
+          {showList && (
+            <Card style={s.stack}>
+              <Text style={s.cardTitle}>상담 목록</Text>
+              {rooms
+                .slice()
+                .reverse()
+                .map((room) => (
+                  <Pressable
+                    key={room.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: room.id === active }}
+                    accessibilityLabel={`상담 열기 · ${room.title || '새 상담 ' + room.id}`}
+                    style={s.roomPicker}
+                    onPress={() => {
+                      setActive(room.id);
+                      setShowList(false);
+                    }}
+                  >
+                    <Text numberOfLines={2} style={[s.body, s.flex]}>
+                      {room.title || '새 상담 ' + room.id}
+                    </Text>
+                    {room.id === active && <Icon name="check" color={C.primary} size={17} />}
+                  </Pressable>
+                ))}
+              <Text style={s.caption}>
+                이 로그인 세션에서 나눈 상담이에요. 창을 새로 열거나 계정·차량을 바꾸면 비워져요.
+              </Text>
+            </Card>
+          )}
+        </View>
+      )}
+      {rooms.map((room) => (
+        <Consultation
+          key={room.id}
+          active={room.id === active}
+          vehicle={vehicle}
+          initialQuestion={room.initialQuestion}
+          onFirstQuestion={(question) =>
+            setRooms((items) =>
+              items.map((item) =>
+                item.id === room.id && !item.title
+                  ? { ...item, title: question.trim().replace(/\s+/g, ' ').slice(0, 60) }
+                  : item,
+              ),
+            )
+          }
+        />
+      ))}
+    </>
   );
 }
 
@@ -568,7 +762,7 @@ export default function AiConsultation() {
   const initialQuestion = typeof params.question === 'string' ? params.question : '';
   return (
     <Screen title="AI 상담">
-      <Consultation
+      <ConsultationRooms
         key={JSON.stringify([vehicle, state.demoMode, url, session?.user.id, session?.expires_at])}
         vehicle={vehicle}
         initialQuestion={initialQuestion}
@@ -579,6 +773,25 @@ export default function AiConsultation() {
 }
 
 const s = StyleSheet.create({
+  metricLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingBottom: 4,
+    borderBottomWidth: 1,
+    borderColor: C.line,
+  },
+  metricLabel: { flex: 1.4, color: C.muted, fontSize: 12 },
+  cell: { flex: 1, color: C.ink, textAlign: 'right', fontSize: 12, fontVariant: ['tabular-nums'] },
+  roomBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  roomPicker: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 8,
+  },
   nativeChatShell: { padding: 0, borderWidth: 0, backgroundColor: 'transparent', gap: 16 },
   nativeComposer: {
     padding: 16,

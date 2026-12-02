@@ -172,6 +172,7 @@ export async function queryAssistant(
     question: string;
     context: ConsultationContext;
     previous_question?: string;
+    history?: { question: string; answer: string }[];
     analysis?: AuctionAnalysisInput;
     vehicle_identity?: ConsultationVehicleIdentity;
   },

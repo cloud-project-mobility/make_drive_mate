@@ -84,6 +84,20 @@ def make_fact_cards(evidence: dict) -> list[dict]:
             "사고·옵션까지 동일한 차량이라는 뜻은 아닙니다.")
     for scenario in evidence.get("scenarios", []):
         month = scenario["months"]
+        if month in (0, 6, 12) and scenario.get("status") != "deferred" and all(scenario.get(key) is not None for key in (
+                "odometer_km", "prediction_krw", "interval_low_krw", "interval_high_krw",
+                "depreciation_krw", "assumed_upkeep_krw", "assumed_combined_cost_krw")):
+            when = f"{month}개월" if month else "현재"
+            holding = scenario.get("holding") or {}
+            criteria = [label + (" 충족" if holding[key] else " 미충족")
+                        for key, label in (("minimum_hold_met", "최소 보유기간"), ("target_sale_met", "목표 매도가"),
+                                           ("holding_budget_met", "비용 한도")) if isinstance(holding.get(key), bool)]
+            add(f"holding_row_{month}", "evidence",
+                f"{when} · 예상 주행거리 {scenario['odometer_km']:,.0f}km · 공매 참고 가격 {amount(scenario['prediction_krw'])} "
+                f"(범위 {amount(scenario['interval_low_krw'])}~{amount(scenario['interval_high_krw'])}) · "
+                f"현재 대비 가치 차이 {amount(scenario['depreciation_krw'])} · "
+                f"누적 유지비 {amount(scenario['assumed_upkeep_krw'])} · 총 보유 부담 {amount(scenario['assumed_combined_cost_krw'])}"
+                + (" · " + ", ".join(criteria) if criteria else ""))
         if month == 0:
             continue
         if scenario.get("status") == "deferred":
@@ -94,6 +108,18 @@ def make_fact_cards(evidence: dict) -> list[dict]:
                 f"시장 조건을 고정하고 {month}개월 뒤 차령·주행거리로 바꾼 비교값은 "
                 f"{amount(scenario['prediction_krw'])}, 가정한 감가와 유지비의 합은 "
                 f"{amount(scenario['assumed_combined_cost_krw'])}입니다. 달력시간의 미래 시세 예측은 아닙니다.")
+    scenarios = {row["months"]: row for row in evidence.get("scenarios", [])}
+    six, twelve = scenarios.get(6), scenarios.get(12)
+    if all(row and row.get("status") != "deferred" and
+           all(row.get(key) is not None for key in ("assumed_combined_cost_krw", "assumed_upkeep_krw", "prediction_krw"))
+           for row in (six, twelve)):
+        extra = twelve["assumed_combined_cost_krw"] - six["assumed_combined_cost_krw"]
+        upkeep = twelve["assumed_upkeep_krw"] - six["assumed_upkeep_krw"]
+        price_drop = six["prediction_krw"] - twelve["prediction_krw"]
+        add("holding_extension", "evidence",
+            f"6개월에서 12개월로 연장하면 총 보유 부담은 {amount(abs(extra))} {'늘어요' if extra >= 0 else '줄어요'}. "
+            f"추가 유지비는 {amount(upkeep)}이고, 공매 참고 가격은 {amount(abs(price_drop))} "
+            f"{'낮아져요' if price_drop >= 0 else '높아져요'}.")
     comparison = evidence.get("holding_comparison")
     if comparison:
         month = comparison["months"]

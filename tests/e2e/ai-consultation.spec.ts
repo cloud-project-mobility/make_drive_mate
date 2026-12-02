@@ -228,6 +228,37 @@ test('freeform consultation transmits allowlisted records, renders a real answer
   );
 });
 
+test('new consultations isolate answers and restore their own follow-up history', async ({
+  page,
+}) => {
+  const calls: Record<string, unknown>[] = [];
+  await setup(page, (path, body) => {
+    if (!path.endsWith('/assistant/query')) return null;
+    calls.push(body);
+    return assistantResponse;
+  });
+  async function send(question: string) {
+    const field = page.getByLabel('AI 상담 질문', { exact: true });
+    await field.fill(question);
+    await page.getByRole('button', { name: 'AI에게 보내기', exact: true }).click();
+    await expect(field).toHaveValue('');
+  }
+  await send('정비 기록을 비교해 줘');
+  await page.getByRole('button', { name: '새 상담', exact: true }).click();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toHaveCount(0);
+  await send('출발 시간을 알려줘');
+  expect(calls[1]).not.toHaveProperty('history');
+  await page.getByRole('button', { name: '상담 목록', exact: true }).click();
+  await page
+    .getByRole('button', { name: '상담 열기 · 정비 기록을 비교해 줘', exact: true })
+    .click();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
+  await send('그 답변을 더 설명해 줘');
+  expect(calls[2].history).toEqual([
+    { question: '정비 기록을 비교해 줘', answer: assistantResponse.answer },
+  ]);
+});
+
 test('URL question initially fills the composer without sending or logging in', async ({
   page,
 }) => {
@@ -319,6 +350,29 @@ test('confirmed inputs produce numeric model cards and actual comparable counts;
   await expect(page.getByTestId('home-auction-summary')).toContainText('아직 분석한 가격이 없어요');
 });
 
+test('opening the upkeep form preserves confirmed inputs for this room only', async ({ page }) => {
+  const calls: Record<string, unknown>[] = [];
+  await setup(page, (path, body) => {
+    if (path.endsWith('/valuation/simulations')) return auction;
+    if (!path.endsWith('/assistant/query')) return null;
+    calls.push(body);
+    return { ...assistantResponse, valuation: body.analysis ? auction : null };
+  });
+  await page.getByRole('button', { name: '차량 조건·유지비 확인', exact: true }).click();
+  await page.getByLabel('월 유지비 (만원)', { exact: true }).fill('25');
+  await page.getByRole('button', { name: '입력 확인하고 공매 가격 분석', exact: true }).click();
+  await page.getByRole('button', { name: '유지비를 바꿔 비교하고 싶어요.', exact: true }).click();
+  const send = page.getByRole('button', { name: 'AI에게 보내기', exact: true });
+  await send.click();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
+  expect(calls[0].analysis).toMatchObject({ monthly_upkeep_krw: 250000 });
+  await page.getByRole('button', { name: '새 상담', exact: true }).click();
+  await page.getByLabel('AI 상담 질문', { exact: true }).fill('다음 출발은 언제야?');
+  await send.click();
+  await expect(page.getByText(assistantResponse.answer, { exact: true })).toBeVisible();
+  expect(calls[1]).not.toHaveProperty('analysis');
+});
+
 test('missing, unsupported and unused vehicle material never claims a cited manual', async ({
   page,
 }) => {
@@ -350,6 +404,7 @@ test('missing, unsupported and unused vehicle material never claims a cited manu
       .getByLabel('AI 상담 질문', { exact: true })
       .fill('차량 자료의 적용 범위를 알려 주세요.');
     await page.getByRole('button', { name: 'AI에게 보내기', exact: true }).click();
+    await page.getByRole('button', { name: '답변 근거 보기', exact: true }).last().click();
     await expect(page.getByText(notice, { exact: true })).toBeVisible();
   }
   await expect(page.getByRole('button', { name: '차량 자료 근거 보기', exact: true })).toHaveCount(

@@ -17,6 +17,39 @@ def request():
 
 
 class AssistantTests(unittest.TestCase):
+    def test_followup_receives_bounded_question_and_answer_pairs(self):
+        value = request()
+        turn = {"question": "얼마나 더 탈까요?", "answer": "보유 조건을 확인해 보세요."}
+        value["history"] = [turn]
+        parsed = parse_request(json.dumps(value).encode())
+        selector = Mock(return_value=json.dumps({"status": "answered", "answer": "입력한 조건을 비교해 보세요.", "fact_ids": []}))
+        respond(parsed, selector)
+        self.assertEqual(json.loads(selector.call_args.args[0])["history"], [turn])
+        for invalid in ([turn] * 4, [{"question": "이어서", "answer": ""}], [{**turn, "location": "private"}]):
+            with self.assertRaises(WorkerError):
+                parse_request(json.dumps({**value, "history": invalid}).encode())
+
+    def test_holding_extension_uses_model_rows_even_when_no_period_meets_both_goals(self):
+        value = request()
+        value["question"] = "6개월과 12개월 보유비용 차이를 알려줘"
+        rows = []
+        for month, price in [(0, 4212776), (6, 3709787), (12, 3334855)]:
+            rows.append({"evidence_id": f"scenario_{month}", "months": month,
+                         "status": "conditional_scenario", "prediction_krw": price, "odometer_km": 100000 + month * 1000,
+                         "depreciation_krw": 4212776 - price, "assumed_upkeep_krw": month * 250000,
+                         "interval_low_krw": price - 1000, "interval_high_krw": price + 1000,
+                         "assumed_combined_cost_krw": 4212776 - price + month * 250000})
+        valuation = {"evidence": {"price_kind": "auction_award", "training_same_model_count": 420,
+                                  "scenarios": rows, "holding_comparison": {"months": None}}}
+        abstain = lambda _: json.dumps({"status": "abstained", "answer": "근거가 부족해요.", "fact_ids": []})
+        result = respond(value, abstain, valuation)
+        self.assertEqual(result["status"], "answered")
+        extra = next(f["statement"] for f in result["facts"] if f["id"] == "holding_extension")
+        for amount in ("187.5만원", "150.0만원", "37.5만원"):
+            self.assertIn(amount, extra)
+        rows[-1]["status"] = "deferred"
+        self.assertEqual(respond(value, abstain, valuation)["status"], "abstained")
+
     def test_worker_entry_point_skips_model_and_document_retrieval_for_service_history(self):
         value = request()
         value["question"] = "엔진오일 정비 기록 있어요?"

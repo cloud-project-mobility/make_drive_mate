@@ -45,5 +45,15 @@
     "source_revision": "c66a83ff95e90a751747203b1c59fd29e0c14000",
     "sha256": "4b720b2aac5fa1c23ecb53186f65729e0b420f6d26cb0d50bb667a23814e3c33",
     "device_installation_tested": false
+  },
+  "github_successful_validation": {
+    "source_revision": "1b197029b08b15029bd33a6870573687bfd6c5f5",
+    "run_url": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46991524161",
+    "conclusion": "success",
+    "spring_tests": 146,
+    "python_tests": 257,
+    "frontend_tests": 180,
+    "integrated_browser_tests": 164,
+    "vehicle_account_switching_tests": 8
   }
 }

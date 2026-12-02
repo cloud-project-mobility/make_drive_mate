@@ -9,6 +9,11 @@ import {
   normalizeBackendUrl,
   type BackendSession,
 } from '../services/backend';
+import * as googleLogin from '../services/googleLogin';
+import * as hyundaiMock from '../services/hyundaiMock';
+import { createInitialState } from './state';
+import { applyStateTransaction } from './stateTransaction';
+import type { AppAction } from './types';
 
 type Scope = ReturnType<typeof import('../state/BackendProvider').useBackend>;
 type RequestHandler = (url: string, options?: RequestInit) => Promise<Response>;
@@ -48,6 +53,7 @@ function providerHarness(
   const timers: { run: () => void; delay: number }[] = [];
   let cursor = 0;
   let scope!: Scope;
+  let appState = createInitialState();
   const changed = (before: readonly unknown[] | undefined, after: readonly unknown[]) =>
     !before ||
     before.length !== after.length ||
@@ -120,12 +126,32 @@ function providerHarness(
   const requireModule = (name: string) => {
     if (name === 'react') return { __esModule: true, default: hooks, ...hooks };
     if (name === './AppProvider')
-      return { useApp: () => ({ selectAccountGarage: async () => undefined }) };
-    if (name === 'react-native') return { Platform: { OS: surface.platform } };
+      return {
+        useApp: () => ({
+          selectAccountGarage: async () => undefined,
+          getCurrentState: () => appState,
+          dispatch: (action: AppAction) => {
+            try {
+              appState = applyStateTransaction(appState, action).state;
+              return { ok: true };
+            } catch (error) {
+              return { ok: false, error: error instanceof Error ? error.message : 'invalid' };
+            }
+          },
+        }),
+      };
+    if (name === 'react-native')
+      return {
+        Platform: { OS: surface.platform },
+        AppState: { currentState: 'active' },
+        Linking: { addEventListener: () => ({ remove: () => undefined }) },
+      };
     if (name === '@react-native-async-storage/async-storage')
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };
     if (name === '../services/backend')
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
+    if (name === '../services/googleLogin') return googleLogin;
+    if (name === '../services/hyundaiMock') return hyundaiMock;
     throw new Error(`Unexpected provider dependency: ${name}`);
   };
   new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'window', output)(
@@ -145,7 +171,7 @@ function providerHarness(
     while (effects.length) effects.shift()!();
     return scope;
   }
-  return { render, timers };
+  return { render, timers, appState: () => appState };
 }
 
 test('HTTPS web uses its own API origin while local web and native retain the development default', () => {
@@ -157,6 +183,123 @@ test('HTTPS web uses its own API origin while local web and native retain the de
     const harness = providerHarness(async () => json({}), undefined, { platform, origin });
     assert.equal(harness.render().url, expected);
   }
+});
+
+function googleStartFixture() {
+  return {
+    authorization_url:
+      'https://accounts.google.com/o/oauth2/v2/auth?' +
+      new URLSearchParams({
+        response_type: 'code',
+        code_challenge_method: 'S256',
+        state: 's'.repeat(43),
+        nonce: 'n'.repeat(43),
+      }),
+    login_ticket: 't'.repeat(43),
+    expires_in: 600,
+  };
+}
+function googleCompleteFixture() {
+  return {
+    status: 'complete',
+    session: {
+      ...session('google-account'),
+      access_token: 'g'.repeat(43),
+      user: {
+        id: 'google-account',
+        email: 'google@example.test',
+        auth_provider: 'google',
+        google_sub: 'verified-subject',
+        name: 'Google 사용자',
+      },
+    },
+    google_calendar: { connected: true },
+  };
+}
+
+test('Google success completes onboarding before adding its account mock vehicle', async () => {
+  const vehicle = {
+    id: 'mock-vehicle',
+    name: '아반떼 Mock',
+    model: '현대 아반떼 · 2016',
+    powertrain: 'ICE',
+    odometerKm: 100000,
+    createdAt: '2026-12-02T00:00:00Z',
+  };
+  const harness = providerHarness(
+    async (url) => {
+      if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
+      if (url.endsWith('/auth/google/complete')) return json(googleCompleteFixture());
+      if (url.endsWith('/vehicles/hyundai-mock/status'))
+        return json({
+          eligible: true,
+          connected: false,
+          source: 'hyundai_mock',
+          is_mock: true,
+          is_sample: false,
+          live_supported: false,
+          reason: 'synthetic_vehicle_available',
+          notice: 'Mock 차량',
+        });
+      if (url.endsWith('/vehicles/hyundai-mock'))
+        return json({
+          vehicle,
+          status: {
+            source: 'hyundai_mock',
+            is_mock: true,
+            is_sample: false,
+            live_verified: false,
+            vehicle_profile_source: 'synthetic_avante_ad_2016',
+            initial_odometer_km: 100000,
+            created_at: vehicle.createdAt,
+            notice: 'Mock 차량',
+          },
+        });
+      throw new Error('Unexpected test request');
+    },
+    undefined,
+    { platform: 'web', origin: 'https://app.example.test' },
+  );
+  const result = await harness.render().authenticateGoogle(() => undefined);
+  assert.deepEqual(result, { calendarConnected: true, mockVehicleImported: true });
+  assert.equal(harness.appState().onboarded, true);
+  assert.equal(harness.appState().vehicles[0].id, vehicle.id);
+  assert.equal(harness.render().session?.user.auth_provider, 'google');
+});
+
+test('a cancelled Google completion revokes its late session without changing the garage', async () => {
+  const complete = deferred<Response>(),
+    started = deferred<void>();
+  const revoked: string[] = [];
+  const harness = providerHarness(
+    async (url, options) => {
+      if (url.endsWith('/auth/google/start')) return json(googleStartFixture());
+      if (url.endsWith('/auth/google/complete')) {
+        started.resolve();
+        return complete.promise;
+      }
+      if (url.endsWith('/auth/logout')) {
+        revoked.push(new Headers(options?.headers).get('Authorization') ?? '');
+        return json({ ok: true });
+      }
+      throw new Error('Cancelled login must not import vehicles');
+    },
+    undefined,
+    { platform: 'web', origin: 'https://app.example.test' },
+  );
+  const controller = new AbortController();
+  const pending = harness.render().authenticateGoogle(() => undefined, controller.signal);
+  await started.promise;
+  controller.abort();
+  complete.resolve(json(googleCompleteFixture()));
+  await assert.rejects(
+    pending,
+    (error: unknown) => error instanceof BackendError && error.code === 'google_login_cancelled',
+  );
+  assert.deepEqual(revoked, ['Bearer ' + 'g'.repeat(43)]);
+  assert.equal(harness.render().session, null);
+  assert.equal(harness.appState().onboarded, false);
+  assert.equal(harness.appState().vehicles.length, 0);
 });
 
 test('logout hides the current account immediately and its late response cannot clear a newer login', async () => {

@@ -4,12 +4,20 @@ import { router } from 'expo-router';
 import { Button, C, Card, Icon, Notice, Screen, shared } from '../components/ui';
 import { useApp } from '../state/AppProvider';
 import { useBackend } from '../state/BackendProvider';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 export default function WelcomeScreen() {
   const native = Platform.OS !== 'web';
-  const { dispatch } = useApp();
+  const { dispatch, getCurrentState } = useApp();
   const { session } = useBackend();
   const [error, setError] = useState('');
+  function googleAuthenticated() {
+    if (!getCurrentState().onboarded) {
+      const result = dispatch({ type: 'COMPLETE_ONBOARDING', demo: false });
+      if (!result.ok) return setError(result.error ?? '다시 시도해 주세요.');
+    }
+    router.replace(getCurrentState().vehicles.length ? '/(tabs)' : '/vehicle?onboarding=1');
+  }
   function startLocal(demo: boolean) {
     const result = dispatch({ type: 'COMPLETE_ONBOARDING', demo });
     if (!result.ok) return setError(result.error ?? '다시 시도해 주세요.');
@@ -43,9 +51,11 @@ export default function WelcomeScreen() {
             />
           </View>
           <View style={{ gap: 10 }}>
+            {!session && <GoogleSignIn onAuthenticated={googleAuthenticated} />}
             {!session && (
               <Button
-                title="로그인"
+                title="이메일로 로그인"
+                variant="secondary"
                 onPress={() => router.push('/settings?onboarding=1&mode=login')}
               />
             )}
@@ -76,22 +86,24 @@ export default function WelcomeScreen() {
         </View>
         <View style={{ gap: 10 }}>
           <Text accessibilityRole="header" style={s.title}>
-            내 차 등록부터 시작해요
+            Google로 연결하고, 내 차로 시작해요
           </Text>
           <Text style={shared.muted}>
-            계정을 만들고 차량 정보를 등록하면 내 차 관리와 분석을 시작할 수 있어요.
+            이름과 이메일을 연결하고, 동의한 Google 일정의 시간·장소로 다음 이동을 준비해요.
           </Text>
         </View>
         <Card style={{ gap: 20 }}>
           <View style={s.steps}>
-            <Text style={s.currentStep}>1 계정 만들기</Text>
+            <Text style={s.currentStep}>1 Google 계정 연결</Text>
             <Icon name="chevron-right" size={16} color={C.muted} />
             <Text style={shared.muted}>2 차량 등록</Text>
           </View>
+          {!session && <GoogleSignIn onAuthenticated={googleAuthenticated} />}
           <Button
             title={session ? '차량 등록 계속하기' : '계정 만들기'}
             icon="arrow-right"
             testID="start-account"
+            variant={session ? 'primary' : 'secondary'}
             onPress={startAccount}
           />
           {!session && (

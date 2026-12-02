@@ -11,6 +11,34 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider VARCHAR(16) NOT NULL DEFAULT 'password';
+CREATE TABLE IF NOT EXISTS google_identities (
+  subject VARCHAR(255) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL UNIQUE REFERENCES accounts(id) ON DELETE CASCADE,
+  email VARCHAR(254) NOT NULL,
+  name VARCHAR(200),
+  given_name VARCHAR(100),
+  family_name VARCHAR(100),
+  picture VARCHAR(2048)
+);
+CREATE TABLE IF NOT EXISTS google_login_attempts (
+  ticket_hash VARCHAR(64) PRIMARY KEY,
+  state_hash VARCHAR(64) NOT NULL UNIQUE,
+  verifier TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  expires_at BIGINT NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  target_user_id VARCHAR(36) REFERENCES accounts(id) ON DELETE CASCADE,
+  target_session_hash VARCHAR(64),
+  user_id VARCHAR(36) REFERENCES accounts(id) ON DELETE CASCADE,
+  calendar_connected BOOLEAN NOT NULL DEFAULT FALSE,
+  error_code VARCHAR(80),
+  error_message VARCHAR(500)
+);
+ALTER TABLE google_login_attempts ADD COLUMN IF NOT EXISTS platform VARCHAR(16) NOT NULL DEFAULT 'web';
+ALTER TABLE google_login_attempts ADD COLUMN IF NOT EXISTS browser_binding_hash VARCHAR(64);
+ALTER TABLE google_login_attempts ADD COLUMN IF NOT EXISTS return_code_hash VARCHAR(64);
+CREATE INDEX IF NOT EXISTS google_login_expiry_idx ON google_login_attempts(expires_at);
 CREATE TABLE IF NOT EXISTS snapshots (
   user_id VARCHAR(36) PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
   revision BIGINT NOT NULL,

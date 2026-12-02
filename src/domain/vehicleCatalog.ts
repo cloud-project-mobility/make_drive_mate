@@ -77,7 +77,7 @@ function validEntry(value: unknown, requireImageUrl: boolean): value is VehicleC
     (value.imageUrl === undefined && !requireImageUrl
       ? true
       : value.imageUrl === `/api/v1/vehicle-catalog/${value.id}/image`) &&
-    value.imageObjectKey === `data/vehicle-catalog/${value.id}.png` &&
+    [`data/vehicle-catalog/${value.id}.png`, `data/vehicle-catalog/${value.id}.jpg`].includes(String(value.imageObjectKey)) &&
     httpsUrl(value.imageSourceUrl) &&
     text(value.imageAuthor, 240) &&
     text(value.imageLicense, 100) &&

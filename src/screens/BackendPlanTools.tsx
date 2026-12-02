@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Chip, Notice, shared } from '../components/ui';
 import { useBackend } from '../state/BackendProvider';
 import { useRoutePolling } from '../services/useRoutePolling';
+import { useMounted } from '../services/useMounted';
 import {
   backendMessage,
   type CalendarEvent,
@@ -17,28 +18,42 @@ function CalendarImportContent({
 }: {
   onSelect: (event: CalendarEvent, source: ProviderSource) => void;
 }) {
-  const { session, client } = useBackend();
+  const { session, client, isCurrentClient } = useBackend();
+  const isMounted = useMounted();
+  const pending = useRef(false);
   const [events, setEvents] = useState<{ source: ProviderSource; events: CalendarEvent[] } | null>(
     null,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function load() {
+  const load = useCallback(async () => {
+    if (pending.current || !session || !isCurrentClient(client)) return;
+    pending.current = true;
     setBusy(true);
     setError('');
     setEvents(null);
     try {
-      setEvents(await client.calendar());
+      const next = await client.calendar();
+      if (isMounted() && isCurrentClient(client)) setEvents(next);
     } catch (cause) {
-      setError(backendMessage(cause));
+      if (isMounted() && isCurrentClient(client)) setError(backendMessage(cause));
     } finally {
-      setBusy(false);
+      pending.current = false;
+      if (isMounted() && isCurrentClient(client)) setBusy(false);
     }
-  }
+  }, [client, isCurrentClient, isMounted, session]);
+  useEffect(() => {
+    if (session?.user.auth_provider !== 'google' || pending.current || !isCurrentClient(client)) return;
+    pending.current = true;
+    void client.calendar().then(
+      (next) => { if (isMounted() && isCurrentClient(client)) setEvents(next); },
+      (cause) => { if (isMounted() && isCurrentClient(client)) setError(backendMessage(cause)); },
+    ).finally(() => { pending.current = false; });
+  }, [client, isCurrentClient, isMounted, session?.user.auth_provider]);
   return (
     <View style={shared.stack}>
       <Button
-        title="서버 캘린더 일정 불러오기"
+        title="캘린더 일정 새로고침"
         onPress={load}
         disabled={!session}
         loading={busy}
@@ -47,7 +62,7 @@ function CalendarImportContent({
       />
       {!session && (
         <Text style={shared.muted}>
-          설정에서 로컬 서버에 로그인하면 API 키 없이 캘린더 예시를 가져올 수 있어요.
+          Google로 로그인하고 캘린더 읽기에 동의하면 일정의 제목·시간·장소를 가져와요.
         </Text>
       )}
       {error ? <Notice title={error} tone="error" /> : null}
@@ -58,6 +73,9 @@ function CalendarImportContent({
               events.source === 'mock' ? '서버 예시 일정 · Google 연결 안 됨' : '연결된 캘린더 일정'
             }
           />
+          <Text style={shared.muted}>
+            일정을 선택하면 도착 시간과 장소를 채워요. 도착지는 카카오 검색 결과에서 확인하고, 계획 저장 후 출발 알림을 켤 수 있어요.
+          </Text>
           {!events.events.length && <Text style={shared.muted}>가져올 일정이 없어요.</Text>}
           {events.events.map((event) => (
             <View key={event.id} style={shared.stack}>
@@ -72,6 +90,7 @@ function CalendarImportContent({
               <Text style={shared.muted}>
                 {event.location || '장소 없음 · 도착지를 직접 입력해 주세요.'}
               </Text>
+              {!event.all_day && event.end_at ? <Text style={shared.muted}>종료: {new Date(event.end_at).toLocaleString('ko-KR')}</Text> : null}
               <Button
                 title={`${event.title} 일정 선택`}
                 onPress={() => onSelect(event, events.source)}

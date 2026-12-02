@@ -123,25 +123,77 @@ public class Store {
     }
 
     private Map<String, Object> newSession(Map<String, Object> user) {
+        user = new LinkedHashMap<>(user);
+        user.putIfAbsent("auth_provider", "password");
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         Instant expires = Instant.now().plusSeconds(settings.sessionHours() * 3600L);
         jdbc.update("DELETE FROM sessions WHERE expires_at <= ?", System.currentTimeMillis());
-        jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)",
-                digest(token), user.get("id"), expires.toEpochMilli());
+        jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at,auth_provider) VALUES (?,?,?,?)",
+                digest(token), user.get("id"), expires.toEpochMilli(), user.get("auth_provider"));
         return Map.of("access_token", token, "token_type", "bearer", "user", user, "expires_at", expires.toString());
     }
 
     public Map<String, Object> authenticate(String token) {
         List<Map<String, Object>> users = jdbc.queryForList(
-                "SELECT a.id,a.email FROM accounts a JOIN sessions s ON a.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
+                "SELECT a.id,a.email,s.auth_provider FROM accounts a JOIN sessions s ON a.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
                 digest(token), System.currentTimeMillis());
         if (users.isEmpty()) {
             throw new ApiException("unauthorized", "로그인이 필요하거나 세션이 만료됐어요.", 401);
         }
-        return users.get(0);
+        Map<String, Object> user = users.get(0);
+        return "google".equals(user.get("auth_provider")) ? googleUser((String) user.get("id")) : user;
     }
+
+    /** Called only with a server-verified Google identity. Email alone never links an existing account. */
+    public String resolveGoogleIdentity(GoogleIdentity identity, String linkUserId) {
+        return transactions.execute(status -> {
+            List<String> owners = jdbc.query("SELECT user_id FROM google_identities WHERE subject=? FOR UPDATE",
+                    (row, index) -> row.getString(1), identity.subject());
+            String userId;
+            if (!owners.isEmpty()) {
+                userId = owners.get(0);
+                if (linkUserId != null && !linkUserId.equals(userId)) throw googleLinkConflict();
+            } else if (linkUserId != null) {
+                List<String> emails = jdbc.query("SELECT email FROM accounts WHERE id=? FOR UPDATE",
+                        (row, index) -> row.getString(1), linkUserId);
+                if (emails.isEmpty() || !emails.get(0).equalsIgnoreCase(identity.email())) throw googleLinkConflict();
+                if (!jdbc.queryForList("SELECT subject FROM google_identities WHERE user_id=?", linkUserId).isEmpty()) throw googleLinkConflict();
+                userId = linkUserId;
+            } else {
+                if (!jdbc.queryForList("SELECT id FROM accounts WHERE email=?", identity.email()).isEmpty()) {
+                    throw new ApiException("google_account_link_required", "같은 이메일의 DriveMate 계정이 있어요. 기존 계정으로 로그인한 뒤 Google 계정을 연결해 주세요.", 409);
+                }
+                userId = UUID.randomUUID().toString();
+                // Google-only accounts have no usable password. Never derive a password from public profile data.
+                jdbc.update("INSERT INTO accounts(id,email,salt,password_hash,created_at) VALUES (?,?,?,?,?)",
+                        userId, identity.email(), random(16), random(32), Instant.now().toString());
+            }
+            if (owners.isEmpty()) {
+                jdbc.update("INSERT INTO google_identities(subject,user_id,email,name,given_name,family_name,picture) VALUES (?,?,?,?,?,?,?)",
+                        identity.subject(), userId, identity.email(), identity.name(), identity.givenName(), identity.familyName(), identity.picture());
+            } else {
+                jdbc.update("UPDATE google_identities SET email=?,name=?,given_name=?,family_name=?,picture=? WHERE subject=?",
+                        identity.email(), identity.name(), identity.givenName(), identity.familyName(), identity.picture(), identity.subject());
+            }
+            return userId;
+        });
+    }
+
+    private static ApiException googleLinkConflict() {
+        return new ApiException("google_account_link_conflict", "현재 DriveMate 계정과 같은 이메일의 Google 계정을 선택해 주세요. 이미 다른 계정에 연결된 Google 계정은 사용할 수 없어요.", 409);
+    }
+
+    private Map<String, Object> googleUser(String userId) {
+        List<Map<String, Object>> users = jdbc.queryForList("SELECT user_id AS id,email,subject AS google_sub,name,given_name,family_name,picture FROM google_identities WHERE user_id=?", userId);
+        if (users.isEmpty()) throw new ApiException("unauthorized", "Google 계정 연결을 확인할 수 없어요. 다시 로그인해 주세요.", 401);
+        Map<String, Object> user = new LinkedHashMap<>(users.get(0));
+        user.put("auth_provider", "google");
+        return user;
+    }
+
+    public Map<String, Object> newGoogleSession(String userId) { return newSession(googleUser(userId)); }
 
     public void logout(String token) { jdbc.update("DELETE FROM sessions WHERE token_hash=?", digest(token)); }
 

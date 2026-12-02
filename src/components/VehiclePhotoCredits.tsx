@@ -45,7 +45,7 @@ export function VehiclePhotoCredits() {
               <View style={[shared.row, { flexWrap: 'wrap', gap: 16 }]}>
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel={`${credit.model} 사진 원본 · 외부 사이트`}
+                  accessibilityLabel={`${credit.model} ${credit.generation} 사진 원본 · 외부 사이트`}
                   onPress={() => void open(credit.imageSourceUrl)}
                   style={{ minHeight: 44, justifyContent: 'center' }}
                 >
@@ -53,7 +53,7 @@ export function VehiclePhotoCredits() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel={`${credit.model} ${credit.imageLicense} 이용 조건 · 외부 사이트`}
+                  accessibilityLabel={`${credit.model} ${credit.generation} ${credit.imageLicense} 이용 조건 · 외부 사이트`}
                   onPress={() => void open(credit.imageLicenseUrl)}
                   style={{ minHeight: 44, justifyContent: 'center' }}
                 >
@@ -62,7 +62,7 @@ export function VehiclePhotoCredits() {
               </View>
             </View>
           ))}
-          <Text style={shared.muted}>이미지 편집: AI로 배경 제거·여백 조정.</Text>
+          <Text style={shared.muted}>투명 배경 이미지는 AI로 배경 제거·여백을 조정했어요. 2016 아반떼 AD 사진은 원본 그대로 표시해요.</Text>
           <Text style={shared.muted}>
             CC BY-SA로 표시한 사진의 편집본은 해당 원본과 동일한 라이선스로 제공해요. 원본
             저작자·출처와 각 이용 조건은 위 링크에서 확인할 수 있어요.

@@ -10,6 +10,7 @@ const artwork = {
   EV: require('../../assets/vehicles/ev.png'),
 };
 const photos: Record<string, ImageSourcePropType> = {
+  'avante-ad-2016': require('../../assets/vehicles/avante-ad-2016.jpg'),
   'avante-cn7-pe': require('../../assets/vehicles/cutouts/avante-cn7-pe.png'),
   'k5-dl3-pe': require('../../assets/vehicles/cutouts/k5-dl3-pe.png'),
   'ioniq5-ne': require('../../assets/vehicles/cutouts/ioniq5-ne.png'),
@@ -57,7 +58,7 @@ export function VehicleArt({
       {!!model && caption && (
         <View style={s.caption}>
           <Text style={s.captionText}>
-            {photo ? '배경을 제거한 차종 참고 이미지' : '차종 사진 준비 중 · 기본 이미지'}
+            {photo ? '차종 참고 이미지' : '차종 사진 준비 중 · 기본 이미지'}
           </Text>
         </View>
       )}

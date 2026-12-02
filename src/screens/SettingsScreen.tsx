@@ -99,7 +99,7 @@ export default function SettingsScreen() {
       setResetting(false);
     }
   }
-  function onAuthenticated(mode: 'register' | 'login') {
+  function onAuthenticated(mode: 'register' | 'login' | 'google') {
     const current = getCurrentState();
     if (current !== state) {
       setWalk(String(current.settings.walkMinutes));
@@ -116,8 +116,8 @@ export default function SettingsScreen() {
         return;
       }
     }
-    if (onboarding || (mode === 'register' && current.vehicles.length === 0))
-      router.replace('/vehicle?onboarding=1');
+    if (onboarding || mode === 'google' || (mode === 'register' && current.vehicles.length === 0))
+      router.replace(current.vehicles.length ? '/(tabs)' : '/vehicle?onboarding=1');
   }
   function onRestored(settings: { walkMinutes: number; bufferMinutes: number }) {
     setWalk(String(settings.walkMinutes));

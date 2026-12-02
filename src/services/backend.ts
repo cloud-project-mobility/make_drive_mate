@@ -5,6 +5,12 @@ export type ProviderSource = 'mock' | 'live';
 export interface BackendUser {
   id: string;
   email: string;
+  auth_provider?: 'password' | 'google';
+  google_sub?: string;
+  name?: string | null;
+  given_name?: string | null;
+  family_name?: string | null;
+  picture?: string | null;
 }
 export interface BackendSession {
   access_token: string;
@@ -209,7 +215,13 @@ export class BackendClient {
   }
   async request<T>(
     path: string,
-    options: { method?: string; body?: unknown; timeoutMs?: number; signal?: AbortSignal } = {},
+    options: {
+      method?: string;
+      body?: unknown;
+      timeoutMs?: number;
+      signal?: AbortSignal;
+      credentials?: RequestCredentials;
+    } = {},
   ): Promise<T> {
     const controller = new AbortController();
     const cancel = () => controller.abort();
@@ -226,7 +238,7 @@ export class BackendClient {
         },
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal,
-        credentials: 'omit',
+        credentials: options.credentials ?? 'omit',
         redirect: 'error',
       });
       if (response.status === 204) return undefined as T;

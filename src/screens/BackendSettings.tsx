@@ -18,6 +18,7 @@ import { useMounted } from '../services/useMounted';
 import { useTripRecorder } from '../services/useTripRecorder';
 import BackendIntegrations from './BackendIntegrations';
 import { SettingsDisclosure } from '../components/SettingsDisclosure';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 function AccountPasswordChange({ onChanged }: { onChanged: () => Promise<void> }) {
   const { client, isCurrentClient } = useBackend();
@@ -278,7 +279,7 @@ export default function BackendSettings({
 }: {
   onRestored: (settings: Settings) => void;
   initialMode?: 'register' | 'login';
-  onAuthenticated?: (mode: 'register' | 'login') => void;
+  onAuthenticated?: (mode: 'register' | 'login' | 'google') => void;
   onSignedOut?: () => void;
 }) {
   const backend = useBackend();
@@ -421,7 +422,18 @@ export default function BackendSettings({
         {backend.sessionNotice ? <Notice title={backend.sessionNotice} tone="warning" /> : null}
         {backend.session ? (
           <>
+            {backend.session.user.name ? <Text style={shared.heading}>{backend.session.user.name}</Text> : null}
             <Text style={shared.heading}>{backend.session.user.email}</Text>
+            {backend.session.user.auth_provider === 'google' ? (
+              <>
+                <Chip label="Google 계정으로 로그인됨" />
+                {(backend.session.user.family_name || backend.session.user.given_name) ? (
+                  <Text style={shared.muted}>
+                    성: {backend.session.user.family_name || '제공되지 않음'} · 이름: {backend.session.user.given_name || '제공되지 않음'}
+                  </Text>
+                ) : null}
+              </>
+            ) : <GoogleSignIn link disabled={busy} onAuthenticated={() => onAuthenticated?.('google')} />}
             <Text style={shared.muted}>
               로그인되어 있어요. 앱을 다시 열면 다시 로그인해 주세요.
             </Text>
@@ -434,8 +446,9 @@ export default function BackendSettings({
           </>
         ) : (
           <>
+            <GoogleSignIn disabled={busy || url !== backend.url} onAuthenticated={() => onAuthenticated?.('google')} />
             {!mobileForm && <Text style={shared.muted}>
-              DriveMate 이메일·비밀번호를 사용해요. Google·AWS·현대 계정 로그인과는 별개예요.
+              기존 DriveMate 계정은 아래 이메일·비밀번호로 로그인한 뒤 Google 계정을 연결할 수 있어요.
             </Text>}
             <Field
               label={serviceWebsite ? (mobileForm ? '이메일' : 'DriveMate 계정 이메일') : '테스트 계정 이메일'}
@@ -539,7 +552,7 @@ export default function BackendSettings({
       </Card>
       {backend.session && (
         <View key={backend.url + ':' + backend.session.user.id} style={shared.stack}>
-          <SettingsDisclosure title="계정 보안" description="비밀번호 변경">
+          {backend.session.user.auth_provider !== 'google' && <SettingsDisclosure title="계정 보안" description="비밀번호 변경">
             <AccountPasswordChange
               onChanged={async () => {
                 setPassword('');
@@ -554,7 +567,7 @@ export default function BackendSettings({
                 }
               }}
             />
-          </SettingsDisclosure>
+          </SettingsDisclosure>}
           <SettingsDisclosure title="외부 서비스 연결" description="지도·일정·차량 연동 상태">
             <BackendIntegrations />
           </SettingsDisclosure>

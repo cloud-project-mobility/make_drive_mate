@@ -16,22 +16,30 @@ import org.springframework.web.bind.annotation.RestController;
 public class HyundaiSampleController {
     private final Auth auth;
     private final HyundaiSampleService samples;
+    private final HyundaiMockPolicy policy;
+    private final AppSettings settings;
 
-    public HyundaiSampleController(Auth auth, HyundaiSampleService samples) {
+    public HyundaiSampleController(Auth auth, HyundaiSampleService samples, HyundaiMockPolicy policy, AppSettings settings) {
         this.auth = auth;
         this.samples = samples;
+        this.policy = policy;
+        this.settings = settings;
     }
 
     @PostMapping
     public Map<String, Object> refresh(@RequestParam(name = "powertrain", required = false) String powertrain,
             @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
-        String userId = (String) auth.requireProvider(request).get("id");
+        Map<String, Object> user = auth.requireProvider(request);
+        policy.requireOfficialSampleAccess(user, settings.providerMode());
+        String userId = (String) user.get("id");
         if (body != null || powertrain == null || !Set.of("ICE", "HYB", "EV").contains(powertrain)) throw ApiException.invalid();
         return samples.refresh(userId, powertrain);
     }
 
     @GetMapping
     public Map<String, Object> get(HttpServletRequest request) {
-        return samples.get((String) auth.require(request).get("id"));
+        Map<String, Object> user = auth.require(request);
+        policy.requireOfficialSampleAccess(user, settings.providerMode());
+        return samples.get((String) user.get("id"));
     }
 }

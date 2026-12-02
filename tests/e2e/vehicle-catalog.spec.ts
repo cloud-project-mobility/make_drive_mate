@@ -11,8 +11,9 @@ async function startEmptyGarage(page: Page) {
   await expect(page.getByRole('button', { name: '첫 차량 등록', exact: true })).toBeVisible();
 }
 
-async function selectSorento(page: Page, name = '나의 쏘렌토') {
+async function selectSorento(page: Page, name = '나의 쏘렌토', signedIn = false) {
   await page.getByRole('button', { name: '첫 차량 등록', exact: true }).click();
+  if (signedIn) await page.getByRole('button', { name: '수기로 차량 등록', exact: true }).click();
   await page.getByRole('button', { name: '차종 목록에서 선택', exact: true }).click();
   await page.getByRole('textbox', { name: '차종 검색', exact: true }).fill('쏘렌토');
   const option = page.getByRole('button', { name: /^기아 쏘렌토 .* 선택$/ });
@@ -108,7 +109,7 @@ test('a real Spring account saves the catalog vehicle and imports it into a fres
     cleanupToken = (await registered.json()).access_token as string;
     await startEmptyGarage(page);
     cleanupToken = await loginThroughSettings(page, url, email, password);
-    await selectSorento(page, '계정의 쏘렌토');
+    await selectSorento(page, '계정의 쏘렌토', true);
     await expect(
       page.getByText('등록하면 로그인한 계정에도 저장돼요.', { exact: true }),
     ).toBeVisible();

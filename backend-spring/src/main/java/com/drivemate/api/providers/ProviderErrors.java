@@ -2,6 +2,7 @@ package com.drivemate.api.providers;
 
 import static com.drivemate.api.providers.ProviderSupport.map;
 import com.drivemate.api.HyundaiSampleController;
+import com.drivemate.api.HyundaiOwnerController;
 import java.util.Map;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -9,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {ProviderController.class, HyundaiSampleController.class})
+@RestControllerAdvice(assignableTypes = {ProviderController.class, HyundaiSampleController.class, HyundaiOwnerController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ProviderErrors {
     @ExceptionHandler(org.springframework.core.task.TaskRejectedException.class)

@@ -43,12 +43,22 @@ function CalendarImportContent({
     }
   }, [client, isCurrentClient, isMounted, session]);
   useEffect(() => {
-    if (session?.user.auth_provider !== 'google' || pending.current || !isCurrentClient(client)) return;
+    if (session?.user.auth_provider !== 'google' || pending.current || !isCurrentClient(client))
+      return;
     pending.current = true;
-    void client.calendar().then(
-      (next) => { if (isMounted() && isCurrentClient(client)) setEvents(next); },
-      (cause) => { if (isMounted() && isCurrentClient(client)) setError(backendMessage(cause)); },
-    ).finally(() => { pending.current = false; });
+    void client
+      .calendar()
+      .then(
+        (next) => {
+          if (isMounted() && isCurrentClient(client)) setEvents(next);
+        },
+        (cause) => {
+          if (isMounted() && isCurrentClient(client)) setError(backendMessage(cause));
+        },
+      )
+      .finally(() => {
+        pending.current = false;
+      });
   }, [client, isCurrentClient, isMounted, session?.user.auth_provider]);
   return (
     <View style={shared.stack}>
@@ -74,7 +84,8 @@ function CalendarImportContent({
             }
           />
           <Text style={shared.muted}>
-            일정을 선택하면 도착 시간과 장소를 채워요. 도착지는 카카오 검색 결과에서 확인하고, 계획 저장 후 출발 알림을 켤 수 있어요.
+            일정을 선택하면 도착 시간과 장소를 채워요. 도착지는 카카오 검색 결과에서 확인하고, 계획
+            저장 후 출발 알림을 켤 수 있어요.
           </Text>
           {!events.events.length && <Text style={shared.muted}>가져올 일정이 없어요.</Text>}
           {events.events.map((event) => (
@@ -90,7 +101,11 @@ function CalendarImportContent({
               <Text style={shared.muted}>
                 {event.location || '장소 없음 · 도착지를 직접 입력해 주세요.'}
               </Text>
-              {!event.all_day && event.end_at ? <Text style={shared.muted}>종료: {new Date(event.end_at).toLocaleString('ko-KR')}</Text> : null}
+              {!event.all_day && event.end_at ? (
+                <Text style={shared.muted}>
+                  종료: {new Date(event.end_at).toLocaleString('ko-KR')}
+                </Text>
+              ) : null}
               <Button
                 title={`${event.title} 일정 선택`}
                 onPress={() => onSelect(event, events.source)}

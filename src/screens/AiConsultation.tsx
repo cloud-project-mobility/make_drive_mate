@@ -482,7 +482,7 @@ function Consultation({
           </View>
         ))}
       </View>
-      {(error || valuation.error) && <Notice title={error || valuation.error} tone="error" />}
+      {!!(error || valuation.error) && <Notice title={error || valuation.error} tone="error" />}
       {vehicle &&
         (showForm ||
           !!valuation.error ||

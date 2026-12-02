@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Chip, Notice, SectionTitle, shared } from '../components/ui';
-import type { Powertrain } from '../domain/types';
+import type { Powertrain, Vehicle } from '../domain/types';
 import { BackendError, type BackendClient } from '../services/backend';
 import {
   importHyundaiSample,
@@ -17,7 +17,7 @@ const categories: { value: Powertrain; label: string }[] = [
   { value: 'EV', label: '전기차' },
 ];
 
-function SampleContent() {
+export function SampleContent({ onImported }: { onImported?: (vehicle: Vehicle) => void }) {
   const { client, session, isCurrentClient } = useBackend();
   const isMounted = useMounted();
   const sequence = useRef(0);
@@ -45,6 +45,10 @@ function SampleContent() {
         ? await importHyundaiSample(client, category!)
         : await readHyundaiSample(client);
       if (!valid()) return;
+      if (importing && onImported) {
+        onImported(sample.vehicle);
+        return;
+      }
       setResult({
         client,
         sample,
@@ -76,9 +80,13 @@ function SampleContent() {
               ? '로그인이 만료됐어요. 설정에서 다시 로그인해 주세요.'
               : code === 503
                 ? '현대 샘플 연결이 준비되지 않았어요. 서버 설정 또는 샘플 인증 상태를 확인해 주세요.'
-                : code === 409
-                  ? '계정에 등록된 차량이 3대인지 확인해 주세요. 샘플도 차량 한 대로 저장돼요.'
-                  : '현대 샘플을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.',
+                : code === 403
+                  ? '현재 계정은 Sample Test 대상이 아니에요.'
+                  : code === 409
+                    ? '계정에 등록된 차량이 3대인지 확인해 주세요. 샘플도 차량 한 대로 저장돼요.'
+                    : cause instanceof Error && !(cause instanceof BackendError)
+                      ? cause.message
+                      : '현대 샘플을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.',
       });
     } finally {
       if (pending.current === client && request === sequence.current) pending.current = null;
@@ -107,17 +115,19 @@ function SampleContent() {
         ))}
       </View>
       <Button
-        title="현대 샘플 가져와 계정에 저장"
+        title={onImported ? '샘플 차량 가져와 등록' : '현대 샘플 가져와 계정에 저장'}
         onPress={() => load(true)}
         disabled={!session || busy || !category}
         loading={busy}
       />
-      <Button
-        title="저장된 현대 샘플 조회"
-        onPress={() => load(false)}
-        disabled={!session || busy}
-        variant="secondary"
-      />
+      {!onImported && (
+        <Button
+          title="저장된 현대 샘플 조회"
+          onPress={() => load(false)}
+          disabled={!session || busy}
+          variant="secondary"
+        />
+      )}
       {current?.error ? <Notice title={current.error} tone="error" /> : null}
       {current?.message ? <Notice title={current.message} /> : null}
       {current?.sample && (
@@ -139,10 +149,4 @@ function SampleContent() {
       )}
     </Card>
   );
-}
-
-export default function HyundaiSampleVehicle() {
-  const { url, session } = useBackend();
-  if (!session) return null;
-  return <SampleContent key={`${url}:${session.user.id}:${session.expires_at}`} />;
 }

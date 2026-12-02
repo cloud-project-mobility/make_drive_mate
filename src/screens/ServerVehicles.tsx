@@ -9,7 +9,7 @@ import { listRegisteredVehicles } from '../services/vehicleCatalog';
 import { useMounted } from '../services/useMounted';
 import { useApp } from '../state/AppProvider';
 import { useBackend } from '../state/BackendProvider';
-import HyundaiSampleVehicle from './HyundaiSampleVehicle';
+import HyundaiRegistration from './HyundaiRegistration';
 
 interface VehicleListResult {
   client: BackendClient;
@@ -134,7 +134,7 @@ function AccountVehicles() {
 export default function ServerVehicles() {
   return (
     <>
-      <HyundaiSampleVehicle />
+      <HyundaiRegistration />
       <AccountVehicles />
     </>
   );

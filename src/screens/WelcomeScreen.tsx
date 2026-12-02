@@ -41,7 +41,9 @@ export default function WelcomeScreen() {
             <Text style={s.brand}>DriveMate</Text>
           </View>
           <View style={s.nativeHero}>
-            <Text accessibilityRole="header" style={s.nativeTitle}>내 차 관리</Text>
+            <Text accessibilityRole="header" style={s.nativeTitle}>
+              내 차 관리
+            </Text>
             <Text style={s.heroCaption}>보유 비용부터 다음 이동까지</Text>
             <Image
               source={require('../../assets/vehicles/cutouts/avante-cn7-pe.png')}
@@ -70,8 +72,18 @@ export default function WelcomeScreen() {
           <View style={s.guest}>
             <Text style={s.guestTitle}>계정 없이 시작</Text>
             <Text style={shared.muted}>기록은 이 기기에 저장돼요.</Text>
-            <Button title="예시 차량으로 둘러보기" variant="secondary" onPress={() => startLocal(true)} testID="start-demo" />
-            <Button title="내 차량으로 시작하기" variant="ghost" onPress={() => startLocal(false)} testID="start-local" />
+            <Button
+              title="예시 차량으로 둘러보기"
+              variant="secondary"
+              onPress={() => startLocal(true)}
+              testID="start-demo"
+            />
+            <Button
+              title="내 차량으로 시작하기"
+              variant="ghost"
+              onPress={() => startLocal(false)}
+              testID="start-local"
+            />
           </View>
         </View>
       </Screen>

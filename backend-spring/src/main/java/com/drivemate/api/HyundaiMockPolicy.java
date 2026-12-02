@@ -22,10 +22,15 @@ public class HyundaiMockPolicy {
         }
     }
 
+    /** Used to deny real Hyundai access for an already verified linked account, including password sessions. */
+    public boolean reservedEmail(String email) {
+        return email != null && emails.contains(email.toLowerCase(Locale.ROOT));
+    }
+
     public boolean eligible(Map<String, Object> user) {
         return user != null && "google".equals(user.get("auth_provider"))
                 && user.get("google_sub") instanceof String subject && !subject.isBlank()
-                && user.get("email") instanceof String email && emails.contains(email.toLowerCase(Locale.ROOT));
+                && user.get("email") instanceof String email && reservedEmail(email);
     }
 
     public void requireEligible(Map<String, Object> user) {

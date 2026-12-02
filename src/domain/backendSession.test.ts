@@ -41,7 +41,7 @@ function json(body: unknown, status = 200) {
 function providerHarness(
   handle: RequestHandler,
   write: () => Promise<void> = async () => undefined,
-  surface: { platform: string; origin?: string } = { platform: 'ios' },
+  surface: { platform: string; origin?: string; development?: boolean } = { platform: 'ios' },
 ) {
   interface Slot {
     value?: unknown;
@@ -154,7 +154,16 @@ function providerHarness(
     if (name === '../services/hyundaiMock') return hyundaiMock;
     throw new Error(`Unexpected provider dependency: ${name}`);
   };
-  new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'window', output)(
+  new Function(
+    'require',
+    'module',
+    'exports',
+    'setTimeout',
+    'clearTimeout',
+    'window',
+    '__DEV__',
+    output,
+  )(
     requireModule,
     module,
     module.exports,
@@ -164,6 +173,7 @@ function providerHarness(
     },
     () => undefined,
     surface.origin ? { location: new URL(surface.origin) } : undefined,
+    surface.development ?? true,
   );
   function render() {
     cursor = 0;
@@ -300,6 +310,17 @@ test('a cancelled Google completion revokes its late session without changing th
   assert.equal(harness.render().session, null);
   assert.equal(harness.appState().onboarded, false);
   assert.equal(harness.appState().vehicles.length, 0);
+});
+
+test('Android release uses its deployed HTTPS service and prevents local server changes', async () => {
+  const harness = providerHarness(async () => json({}), undefined, {
+    platform: 'android',
+    development: false,
+  });
+  const scope = harness.render();
+  assert.equal(scope.url, 'https://d2a3l7qimjk3ir.cloudfront.net');
+  assert.equal(scope.editableServer, false);
+  await assert.rejects(scope.configure('http://127.0.0.1:18085'), /자동으로 연결/);
 });
 
 test('logout hides the current account immediately and its late response cannot clear a newer login', async () => {

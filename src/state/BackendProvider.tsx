@@ -33,8 +33,27 @@ export interface GoogleAuthenticationResult {
 }
 
 const URL_KEY = '@drivemate/backend-url:v1';
+const productionApi = 'https://d2a3l7qimjk3ir.cloudfront.net';
+const localApi = 'http://127.0.0.1:18085';
+const secureWeb =
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.location.protocol === 'https:';
+const editableServer =
+  process.env.EXPO_PUBLIC_ENABLE_SERVER_SETTINGS === 'true' ||
+  (Platform.OS === 'web' ? !secureWeb : __DEV__);
+
+function initialServer() {
+  const fallback = secureWeb ? window.location.origin : editableServer ? localApi : productionApi;
+  try {
+    const configured = normalizeBackendUrl(process.env.EXPO_PUBLIC_API_BASE_URL || fallback);
+    return !editableServer && !configured.startsWith('https://') ? fallback : configured;
+  } catch {
+    return fallback;
+  }
+}
+
 interface BackendContextValue {
   url: string;
+  editableServer: boolean;
   session: BackendSession | null;
   sessionNotice: string;
   client: BackendClient;
@@ -59,19 +78,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
   const googlePending = useRef<{ controller: AbortController; returnCode: string | null } | null>(
     null,
   );
-  const [url, setUrl] = useState(() => {
-    const fallback =
-      Platform.OS === 'web' &&
-      typeof window !== 'undefined' &&
-      window.location.protocol === 'https:'
-        ? window.location.origin
-        : 'http://127.0.0.1:18085';
-    try {
-      return normalizeBackendUrl(process.env.EXPO_PUBLIC_API_BASE_URL || fallback);
-    } catch {
-      return fallback;
-    }
-  });
+  const [url, setUrl] = useState(initialServer);
   const [sessionData, setSessionData] = useState<{ value: BackendSession | null; notice: string }>({
     value: null,
     notice: '',
@@ -98,6 +105,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const cancelGoogleLogin = useCallback(() => googlePending.current?.controller.abort(), []);
   useEffect(() => {
+    if (!editableServer) return;
     const started = generation.current;
     let cancelled = false;
     void AsyncStorage.getItem(URL_KEY)
@@ -152,6 +160,8 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const configure = useCallback(async (input: string) => {
+    if (!editableServer)
+      throw new BackendError('이 앱은 배포된 DriveMate 서버에 자동으로 연결돼요.');
     if (sessionRef.current) throw new BackendError('로그아웃한 뒤 서버 주소를 변경해 주세요.');
     if (configuring.current)
       throw new BackendError('서버 주소를 저장하는 중이에요. 잠시 뒤 다시 시도해 주세요.');
@@ -383,6 +393,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     <Context.Provider
       value={{
         url,
+        editableServer,
         session,
         sessionNotice,
         client,

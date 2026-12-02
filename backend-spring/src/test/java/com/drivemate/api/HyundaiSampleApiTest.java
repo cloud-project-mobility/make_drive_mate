@@ -22,17 +22,23 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:hyundaisampletest;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
-        "DRIVEMATE_PROVIDER_MODE=mock"
+        "DRIVEMATE_PROVIDER_MODE=mock",
+        "DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS=" + HyundaiSampleApiTest.FIRST_ID + "," + HyundaiSampleApiTest.SECOND_ID
 })
 @AutoConfigureMockMvc
 class HyundaiSampleApiTest {
     private static final String PATH = "/api/v1/vehicles/hyundai-sample";
+    private static final String REGISTRATION = "/api/v1/vehicles/hyundai-registration";
+    static final String FIRST_ID = "00000000-0000-4000-8000-000000000001";
+    static final String SECOND_ID = "00000000-0000-4000-8000-000000000002";
+    private int sampleUsers;
     @Autowired MockMvc http;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -42,6 +48,8 @@ class HyundaiSampleApiTest {
     @MockitoBean HyundaiSampleProvider provider;
 
     @BeforeEach void response() {
+        store.deleteAccount(FIRST_ID);
+        store.deleteAccount(SECOND_ID);
         reset(provider);
         when(provider.fetch("EV")).thenReturn(sample(12500));
     }
@@ -54,10 +62,44 @@ class HyundaiSampleApiTest {
     }
 
     private String token() {
-        return (String) store.register(UUID.randomUUID() + "@example.test", "hyundai-sample-test-password").get("access_token");
+        String email = UUID.randomUUID() + "@example.test";
+        String password = "hyundai-sample-test-password";
+        String initial = (String) store.register(email, password).get("access_token");
+        String assignedId = owner(initial);
+        store.logout(initial);
+        jdbc.update("UPDATE accounts SET id=? WHERE id=?", List.of(FIRST_ID, SECOND_ID).get(sampleUsers++), assignedId);
+        return (String) store.login(email, password).get("access_token");
     }
 
     private String owner(String token) { return (String) store.authenticate(token).get("id"); }
+
+    @Test void emptySettingDefaultsToOwnerAndOnlyFullUuidsAreAccepted() {
+        var empty = new HyundaiRegistrationMode("");
+        assertThat(empty.isSample(FIRST_ID)).isFalse();
+        empty.requireOwner(FIRST_ID);
+        assertThatThrownBy(() -> new HyundaiRegistrationMode("sample@example.test")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HyundaiRegistrationMode(FIRST_ID + ",")).isInstanceOf(IllegalArgumentException.class);
+        var mode = new HyundaiRegistrationMode(FIRST_ID + ", " + SECOND_ID);
+        assertThat(mode.isSample(SECOND_ID)).isTrue();
+        assertThatThrownBy(() -> mode.requireOwner(SECOND_ID)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void authenticatedAccountIdSelectsModeAndRestrictsBothSampleOperations() throws Exception {
+        String sampleToken = token();
+        String ownerToken = (String) store.register(UUID.randomUUID() + "@example.test", "owner-test-password").get("access_token");
+        http.perform(get(REGISTRATION)).andExpect(status().isUnauthorized());
+        http.perform(get(REGISTRATION).header("Authorization", "Bearer " + sampleToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("sample"))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        http.perform(get(REGISTRATION).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("owner"));
+        http.perform(get(PATH).header("Authorization", "Bearer " + ownerToken)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("hyundai_sample_forbidden"));
+        http.perform(post(PATH).param("powertrain", "EV").header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("hyundai_sample_forbidden"));
+        verifyNoInteractions(provider);
+        assertThat(vehicles.list(owner(ownerToken))).isEmpty();
+    }
 
     private ObjectNode vehicle(String id) {
         return json.createObjectNode().put("id", id).put("name", "My existing car").put("model", "Manual model")

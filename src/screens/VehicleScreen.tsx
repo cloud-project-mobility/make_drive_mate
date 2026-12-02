@@ -17,13 +17,24 @@ import { createId, parseNonNegativeNumber } from '../domain/helpers';
 import { cancelDeparture } from '../services/notifications';
 import type { AppAction, Powertrain, Vehicle } from '../domain/types';
 import BackendVehicleStatus from './BackendVehicleStatus';
+import HyundaiRegistration from './HyundaiRegistration';
 export default function VehicleScreen() {
   const { id, onboarding: onboardingParam } = useLocalSearchParams<{
     id?: string;
     onboarding?: string;
   }>();
-  const onboarding = onboardingParam === '1';
-  const { state, dispatch } = useApp();
+  const { session, url } = useBackend();
+  return (
+    <VehicleForm
+      key={JSON.stringify([url, session?.user.id, id, onboardingParam])}
+      id={id}
+      onboarding={onboardingParam === '1'}
+    />
+  );
+}
+
+function VehicleForm({ id, onboarding }: { id?: string; onboarding: boolean }) {
+  const { state, dispatch, getCurrentState } = useApp();
   const { client, session, isCurrentClient } = useBackend();
   const { entries } = useVehicleCatalog();
   const isMounted = useMounted();
@@ -44,6 +55,7 @@ export default function VehicleScreen() {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
+  const [method, setMethod] = useState<'manual' | 'hyundai' | null>(null);
   const busyRef = useRef(false);
   const draftIdentity = useRef({
     id: existing?.id ?? createId('vehicle'),
@@ -53,6 +65,34 @@ export default function VehicleScreen() {
   const displayModel = selected ? `${selected.manufacturer} ${selected.model} · ${year}` : model;
   const locked = state.activeTrip?.vehicleId === existing?.id && !!existing;
   const disabled = locked || busy;
+  function complete() {
+    if (onboarding) router.replace('/(tabs)');
+    else router.dismissTo('/(tabs)');
+  }
+  function registerImported(vehicle: Vehicle) {
+    if (!session || !isMounted() || !isCurrentClient(client)) return;
+    const snapshot = getCurrentState();
+    const old = snapshot.vehicles.find((item) => item.id === vehicle.id);
+    const result = old
+      ? dispatch(
+          {
+            type: 'UPDATE_VEHICLE',
+            vehicle: {
+              ...old,
+              ...vehicle,
+              odometerKm: Math.max(old.odometerKm, vehicle.odometerKm),
+            },
+          },
+          { expectedState: snapshot },
+        )
+      : dispatch({ type: 'ADD_VEHICLE', vehicle }, { expectedState: snapshot });
+    if (!result.ok) throw new Error(`계정에는 저장됐어요. ${result.error}`);
+    if (old && getCurrentState().selectedVehicleId !== vehicle.id) {
+      const selected = dispatch({ type: 'SELECT_VEHICLE', vehicleId: vehicle.id });
+      if (!selected.ok) throw new Error(selected.error);
+    }
+    complete();
+  }
   function selectCatalog(entry: VehicleCatalogEntry) {
     setCatalogId(entry.id);
     setManufacturer(entry.manufacturer);
@@ -135,8 +175,7 @@ export default function VehicleScreen() {
           `${serverSaved ? '계정에는 저장됐어요. 내 차량에서 계정 차량을 불러와 주세요. ' : ''}${result.error}`,
         );
       setSaved(true);
-      if (onboarding) router.replace('/(tabs)');
-      else router.dismissTo('/(tabs)');
+      complete();
     } catch (error) {
       if (isMounted())
         setErrors({
@@ -211,6 +250,34 @@ export default function VehicleScreen() {
         <Button title="내 차량으로" onPress={() => router.dismissTo('/(tabs)')} />
       </Screen>
     );
+  if (!existing && session && method !== 'manual') {
+    return (
+      <Screen back title="내 차 등록" subtitle={`내 차량 ${state.vehicles.length}/3대`}>
+        {method === 'hyundai' ? (
+          <>
+            <HyundaiRegistration onImported={registerImported} />
+            <Button
+              title="수기로 차량 등록"
+              icon="edit-3"
+              variant="secondary"
+              onPress={() => setMethod('manual')}
+            />
+          </>
+        ) : (
+          <Card style={shared.stack}>
+            <Text style={shared.heading}>차량을 어떻게 등록할까요?</Text>
+            <Button title="현대 차량 불러오기" icon="link" onPress={() => setMethod('hyundai')} />
+            <Button
+              title="수기로 차량 등록"
+              icon="edit-3"
+              variant="secondary"
+              onPress={() => setMethod('manual')}
+            />
+          </Card>
+        )}
+      </Screen>
+    );
+  }
   return (
     <Screen
       back
@@ -231,6 +298,15 @@ export default function VehicleScreen() {
         />
       }
     >
+      {!existing && session && (
+        <Button
+          title="현대 차량 불러오기로 변경"
+          icon="link"
+          variant="ghost"
+          disabled={busy}
+          onPress={() => setMethod('hyundai')}
+        />
+      )}
       {onboarding && (
         <View style={shared.row}>
           <Chip label="계정 연결됨" selected />

@@ -608,6 +608,18 @@
                 }
               },
               {
+                "Name": "DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS",
+                "Value": {
+                  "Ref": "HyundaiSampleAccountIds"
+                }
+              },
+              {
+                "Name": "DRIVEMATE_HYUNDAI_OWNER_ENABLED",
+                "Value": {
+                  "Ref": "EnableHyundaiOwner"
+                }
+              },
+              {
                 "Name": "DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256",
                 "Value": {
                   "Ref": "PublicVehiclePointerSha256"
@@ -723,6 +735,62 @@
                     "Name": "HYUNDAI_SAMPLE_CAR_ID",
                     "ValueFrom": {
                       "Fn::Sub": "${AppSecretArn}:HYUNDAI_SAMPLE_CAR_ID::"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "HasHyundaiOwner",
+                  {
+                    "Name": "HYUNDAI_CLIENT_ID",
+                    "ValueFrom": {
+                      "Fn::Sub": "${AppSecretArn}:HYUNDAI_CLIENT_ID::"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "HasHyundaiOwner",
+                  {
+                    "Name": "HYUNDAI_CLIENT_SECRET",
+                    "ValueFrom": {
+                      "Fn::Sub": "${AppSecretArn}:HYUNDAI_CLIENT_SECRET::"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "HasHyundaiOwner",
+                  {
+                    "Name": "HYUNDAI_REDIRECT_URI",
+                    "ValueFrom": {
+                      "Fn::Sub": "${AppSecretArn}:HYUNDAI_REDIRECT_URI::"
+                    }
+                  },
+                  {
+                    "Ref": "AWS::NoValue"
+                  }
+                ]
+              },
+              {
+                "Fn::If": [
+                  "HasHyundaiOwner",
+                  {
+                    "Name": "HYUNDAI_TOKEN_ENCRYPTION_KEY",
+                    "ValueFrom": {
+                      "Fn::Sub": "${AppSecretArn}:HYUNDAI_TOKEN_ENCRYPTION_KEY::"
                     }
                   },
                   {
@@ -1506,6 +1574,20 @@
       "Default": "false",
       "Description": "Inject HYUNDAI_SAMPLE_TOKEN and HYUNDAI_SAMPLE_CAR_ID from AppSecretArn into the API."
     },
+    "HyundaiSampleAccountIds": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Comma-separated signed-in DriveMate account UUIDs designated for Hyundai Sample Test."
+    },
+    "EnableHyundaiOwner": {
+      "Type": "String",
+      "AllowedValues": [
+        "false",
+        "true"
+      ],
+      "Default": "false",
+      "Description": "Enable consent-based owner registration with Hyundai credentials from AppSecretArn."
+    },
     "PublicVehiclePointerSha256": {
       "Type": "String",
       "Default": "",
@@ -1565,6 +1647,14 @@
       "Fn::Equals": [
         {
           "Ref": "EnableHyundaiSample"
+        },
+        "true"
+      ]
+    },
+    "HasHyundaiOwner": {
+      "Fn::Equals": [
+        {
+          "Ref": "EnableHyundaiOwner"
         },
         "true"
       ]

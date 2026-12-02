@@ -39,6 +39,16 @@ ALTER TABLE google_login_attempts ADD COLUMN IF NOT EXISTS platform VARCHAR(16) 
 ALTER TABLE google_login_attempts ADD COLUMN IF NOT EXISTS browser_binding_hash VARCHAR(64);
 ALTER TABLE google_login_attempts ADD COLUMN IF NOT EXISTS return_code_hash VARCHAR(64);
 CREATE INDEX IF NOT EXISTS google_login_expiry_idx ON google_login_attempts(expires_at);
+CREATE TABLE IF NOT EXISTS hyundai_owner_sessions (
+  user_id VARCHAR(36) PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  state_hash VARCHAR(64) NOT NULL UNIQUE,
+  phase VARCHAR(12) NOT NULL,
+  access_cipher TEXT,
+  confirm_hash VARCHAR(64),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hyundai_owner_sessions_expiry_idx ON hyundai_owner_sessions(expires_at);
 CREATE TABLE IF NOT EXISTS snapshots (
   user_id VARCHAR(36) PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
   revision BIGINT NOT NULL,

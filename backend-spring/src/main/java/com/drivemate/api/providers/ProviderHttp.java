@@ -33,7 +33,7 @@ public class ProviderHttp {
     public record Reply(int status, byte[] body, String retryAfter) {}
     @FunctionalInterface public interface Transport { Reply send(HttpRequest request) throws IOException, InterruptedException; }
     private static final int LIMIT = 2_000_000;
-    private static final Set<String> HOSTS = Set.of("dapi.kakao.com", "apis-navi.kakaomobility.com", "www.googleapis.com", "oauth2.googleapis.com", "dev.kr-ccapi.hyundai.com");
+    private static final Set<String> HOSTS = Set.of("dapi.kakao.com", "apis-navi.kakaomobility.com", "www.googleapis.com", "oauth2.googleapis.com", "dev.kr-ccapi.hyundai.com", "prd.kr-ccapi.hyundai.com");
     private final ObjectMapper mapper;
     private final Transport transport;
     private final boolean testTransport;
@@ -109,6 +109,16 @@ public class ProviderHttp {
         if (Set.of("invalid_client", "unauthorized_client", "redirect_uri_mismatch").contains(error)) throw new ProviderException("oauth_not_configured", "Google 캘린더 OAuth 서버 설정을 확인해 주세요.", 503);
         if (reply.status() != 200 || data.has("error")) throw new ProviderException("provider_rejected", "Google 연결 요청을 완료하지 못했습니다.", 502);
         return data;
+    }
+    Reply hyundaiForm(String url, Map<String, String> fields, String basic) {
+        if (!HyundaiOwnerClient.TOKEN.equals(url)) throw new IllegalArgumentException("Unsupported Hyundai endpoint");
+        var builder = request(URI.create(url)).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form(fields)));
+        if (basic != null) builder.header("Authorization", basic);
+        return send(builder.build());
+    }
+    Reply hyundaiCars(String bearer) {
+        return send(request(URI.create(HyundaiOwnerClient.CARS)).GET().header("Authorization", "Bearer " + bearer).build());
     }
     private HttpRequest.Builder request(URI uri) {
         if (!"https".equals(uri.getScheme()) || !HOSTS.contains(uri.getHost()) || uri.getUserInfo() != null || uri.getFragment() != null || (uri.getPort() != -1 && uri.getPort() != 443)) throw new IllegalArgumentException("Provider endpoint is not allowed");

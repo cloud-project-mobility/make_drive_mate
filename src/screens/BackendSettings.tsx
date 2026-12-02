@@ -384,12 +384,20 @@ export default function BackendSettings({
         {mobileForm ? (
           <>
             <View style={a.brand}>
-              <View style={a.brandMark}><Icon name="navigation" size={19} color="#FFFFFF" /></View>
+              <View style={a.brandMark}>
+                <Icon name="navigation" size={19} color="#FFFFFF" />
+              </View>
               <Text style={a.brandText}>DriveMate</Text>
             </View>
             <View style={a.intro}>
-              <Text accessibilityRole="header" style={a.heading}>{authMode === 'register' ? '계정 만들기' : '내 계정 로그인'}</Text>
-              <Text style={shared.muted}>{authMode === 'register' ? '사용할 이메일과 비밀번호를 입력해 주세요.' : 'DriveMate에 가입한 이메일로 로그인해요.'}</Text>
+              <Text accessibilityRole="header" style={a.heading}>
+                {authMode === 'register' ? '계정 만들기' : '내 계정 로그인'}
+              </Text>
+              <Text style={shared.muted}>
+                {authMode === 'register'
+                  ? '사용할 이메일과 비밀번호를 입력해 주세요.'
+                  : 'DriveMate에 가입한 이메일로 로그인해요.'}
+              </Text>
             </View>
             <View style={a.tabs} accessibilityRole="tablist">
               {(['login', 'register'] as const).map((mode) => (
@@ -415,25 +423,36 @@ export default function BackendSettings({
             </View>
           </>
         ) : (
-          <SectionTitle title={backend.session ? '계정 정보' : authMode === 'register' ? '회원가입' : '로그인'} />
+          <SectionTitle
+            title={backend.session ? '계정 정보' : authMode === 'register' ? '회원가입' : '로그인'}
+          />
         )}
         {error ? <Notice title={error} tone="error" /> : null}
         {message ? <Notice title={message} /> : null}
         {backend.sessionNotice ? <Notice title={backend.sessionNotice} tone="warning" /> : null}
         {backend.session ? (
           <>
-            {backend.session.user.name ? <Text style={shared.heading}>{backend.session.user.name}</Text> : null}
+            {backend.session.user.name ? (
+              <Text style={shared.heading}>{backend.session.user.name}</Text>
+            ) : null}
             <Text style={shared.heading}>{backend.session.user.email}</Text>
             {backend.session.user.auth_provider === 'google' ? (
               <>
                 <Chip label="Google 계정으로 로그인됨" />
-                {(backend.session.user.family_name || backend.session.user.given_name) ? (
+                {backend.session.user.family_name || backend.session.user.given_name ? (
                   <Text style={shared.muted}>
-                    성: {backend.session.user.family_name || '제공되지 않음'} · 이름: {backend.session.user.given_name || '제공되지 않음'}
+                    성: {backend.session.user.family_name || '제공되지 않음'} · 이름:{' '}
+                    {backend.session.user.given_name || '제공되지 않음'}
                   </Text>
                 ) : null}
               </>
-            ) : <GoogleSignIn link disabled={busy} onAuthenticated={() => onAuthenticated?.('google')} />}
+            ) : (
+              <GoogleSignIn
+                link
+                disabled={busy}
+                onAuthenticated={() => onAuthenticated?.('google')}
+              />
+            )}
             <Text style={shared.muted}>
               로그인되어 있어요. 앱을 다시 열면 다시 로그인해 주세요.
             </Text>
@@ -446,12 +465,24 @@ export default function BackendSettings({
           </>
         ) : (
           <>
-            <GoogleSignIn disabled={busy || url !== backend.url} onAuthenticated={() => onAuthenticated?.('google')} />
-            {!mobileForm && <Text style={shared.muted}>
-              기존 DriveMate 계정은 아래 이메일·비밀번호로 로그인한 뒤 Google 계정을 연결할 수 있어요.
-            </Text>}
+            <GoogleSignIn
+              disabled={busy || url !== backend.url}
+              onAuthenticated={() => onAuthenticated?.('google')}
+            />
+            {!mobileForm && (
+              <Text style={shared.muted}>
+                기존 DriveMate 계정은 아래 이메일·비밀번호로 로그인한 뒤 Google 계정을 연결할 수
+                있어요.
+              </Text>
+            )}
             <Field
-              label={serviceWebsite ? (mobileForm ? '이메일' : 'DriveMate 계정 이메일') : '테스트 계정 이메일'}
+              label={
+                serviceWebsite
+                  ? mobileForm
+                    ? '이메일'
+                    : 'DriveMate 계정 이메일'
+                  : '테스트 계정 이메일'
+              }
               placeholder={mobileForm ? 'name@example.com' : undefined}
               autoCapitalize="none"
               autoCorrect={false}
@@ -465,7 +496,13 @@ export default function BackendSettings({
               editable={!busy}
             />
             <Field
-              label={serviceWebsite ? (mobileForm ? '비밀번호' : 'DriveMate 계정 비밀번호') : '테스트 계정 비밀번호'}
+              label={
+                serviceWebsite
+                  ? mobileForm
+                    ? '비밀번호'
+                    : 'DriveMate 계정 비밀번호'
+                  : '테스트 계정 비밀번호'
+              }
               inputRef={passwordInput}
               returnKeyType={mobileForm ? 'go' : undefined}
               onSubmitEditing={mobileForm ? authenticate : undefined}
@@ -491,26 +528,40 @@ export default function BackendSettings({
               loading={busy}
               disabled={busy}
             />
-            {!mobileForm && <Button
-              title={authMode === 'register' ? '로그인으로 전환' : '회원가입으로 전환'}
-              variant="ghost"
-              disabled={busy}
-              onPress={() => {
-                setAuthMode(authMode === 'register' ? 'login' : 'register');
-                setError('');
-                setMessage('');
-              }}
-            />}
-            {!mobileForm && <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>}
+            {!mobileForm && (
+              <Button
+                title={authMode === 'register' ? '로그인으로 전환' : '회원가입으로 전환'}
+                variant="ghost"
+                disabled={busy}
+                onPress={() => {
+                  setAuthMode(authMode === 'register' ? 'login' : 'register');
+                  setError('');
+                  setMessage('');
+                }}
+              />
+            )}
+            {!mobileForm && (
+              <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>
+            )}
           </>
         )}
-        <Button
-          title={mobileForm ? (showServerSettings ? '연결 설정 닫기' : '연결 설정') : (showServerSettings ? '서버 설정 접기' : '서버 설정 펼치기')}
-          onPress={() => setShowServerSettings(!showServerSettings)}
-          disabled={busy}
-          variant="ghost"
-        />
-        {showServerSettings && (
+        {backend.editableServer && (
+          <Button
+            title={
+              mobileForm
+                ? showServerSettings
+                  ? '연결 설정 닫기'
+                  : '연결 설정'
+                : showServerSettings
+                  ? '서버 설정 접기'
+                  : '서버 설정 펼치기'
+            }
+            onPress={() => setShowServerSettings(!showServerSettings)}
+            disabled={busy}
+            variant="ghost"
+          />
+        )}
+        {backend.editableServer && showServerSettings && (
           <View style={shared.stack}>
             <Text style={shared.muted}>
               안내받은 경우에만 주소를 변경해 주세요. 주소가 바뀌면 계정과 데이터도 달라져요.
@@ -552,22 +603,37 @@ export default function BackendSettings({
       </Card>
       {backend.session && (
         <View key={backend.url + ':' + backend.session.user.id} style={shared.stack}>
-          {backend.session.user.auth_provider !== 'google' && <SettingsDisclosure title="계정 보안" description="비밀번호 변경">
-            <AccountPasswordChange
-              onChanged={async () => {
-                setPassword('');
-                setError('');
-                setMessage(
-                  '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',
-                );
-                try {
-                  await backend.logout();
-                } finally {
-                  onSignedOut?.();
-                }
-              }}
-            />
-          </SettingsDisclosure>}
+          <SettingsDisclosure
+            title="계정 보안"
+            description={
+              backend.session.user.auth_provider === 'google'
+                ? '계정 ID 확인 · Google 로그인'
+                : '계정 ID 확인 · 비밀번호 변경'
+            }
+          >
+            <Text style={shared.muted}>DriveMate 계정 ID</Text>
+            <Text selectable style={shared.text}>
+              {backend.session.user.id}
+            </Text>
+            {backend.session.user.auth_provider !== 'google' ? (
+              <AccountPasswordChange
+                onChanged={async () => {
+                  setPassword('');
+                  setError('');
+                  setMessage(
+                    '비밀번호를 변경했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.',
+                  );
+                  try {
+                    await backend.logout();
+                  } finally {
+                    onSignedOut?.();
+                  }
+                }}
+              />
+            ) : (
+              <Text style={shared.muted}>로그인 정보는 Google 계정에서 관리해요.</Text>
+            )}
+          </SettingsDisclosure>
           <SettingsDisclosure title="외부 서비스 연결" description="지도·일정·차량 연동 상태">
             <BackendIntegrations />
           </SettingsDisclosure>
@@ -585,7 +651,14 @@ export default function BackendSettings({
 
 const a = StyleSheet.create({
   brand: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  brandMark: { width: 30, height: 30, borderRadius: 9, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  brandMark: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: C.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   brandText: { color: C.ink, fontSize: 19, fontWeight: '800' },
   intro: { gap: 4 },
   heading: { color: C.ink, fontSize: 27, fontWeight: '800', lineHeight: 36 },

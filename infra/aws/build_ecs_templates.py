@@ -136,6 +136,10 @@ def service():
         "AppSecretArn": {"Type": "String", "AllowedPattern": "arn:aws:secretsmanager:.*"},
         "EnableHyundaiSample": {"Type": "String", "AllowedValues": ["false", "true"], "Default": "false",
             "Description": "Inject HYUNDAI_SAMPLE_TOKEN and HYUNDAI_SAMPLE_CAR_ID from AppSecretArn into the API."},
+        "HyundaiSampleAccountIds": {"Type": "String", "Default": "",
+            "Description": "Comma-separated signed-in DriveMate account UUIDs designated for Hyundai Sample Test."},
+        "EnableHyundaiOwner": {"Type": "String", "AllowedValues": ["false", "true"], "Default": "false",
+            "Description": "Enable consent-based owner registration with Hyundai credentials from AppSecretArn."},
         "PublicVehiclePointerSha256": {"Type": "String", "Default": "", "AllowedPattern": "(|[a-f0-9]{64})",
             "Description": "Verified public vehicle collection pointer digest. The pgvector collection must already exist."},
         "KakaoSecretArn": {"Type": "String", "Default": "",
@@ -145,6 +149,7 @@ def service():
         "RefreshQueueArn": {"Type": "String", "AllowedPattern": "arn:aws:sqs:.*"}}
     data["Conditions"] = {"HasKakao": {"Fn::Not": [{"Fn::Equals": [ref("KakaoSecretArn"), ""]}]}}
     data["Conditions"]["HasHyundaiSample"] = {"Fn::Equals": [ref("EnableHyundaiSample"), "true"]}
+    data["Conditions"]["HasHyundaiOwner"] = {"Fn::Equals": [ref("EnableHyundaiOwner"), "true"]}
     data["Conditions"]["HasPublicVehicle"] = {"Fn::Not": [{"Fn::Equals": [ref("PublicVehiclePointerSha256"), ""]}]}
     resources = data["Resources"]
     for label, zone in [("A", 0), ("B", 1)]:
@@ -200,6 +205,8 @@ def service():
         "DRIVEMATE_RAG_POINTER_SHA256": ref("RagPointerSha256"), "DRIVEMATE_DB_HOST": ref("DbHost"),
         "DRIVEMATE_ANALYTICS_LATEST_KEY": "data/cycles/latest.json", "DRIVEMATE_ALLOW_LLM": "true",
         "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED": ref("EnableHyundaiSample"),
+        "DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS": ref("HyundaiSampleAccountIds"),
+        "DRIVEMATE_HYUNDAI_OWNER_ENABLED": ref("EnableHyundaiOwner"),
         "DRIVEMATE_PUBLIC_VEHICLE_POINTER_SHA256": ref("PublicVehiclePointerSha256"),
         "DRIVEMATE_PROVIDER_MODE": {"Fn::If": ["HasKakao", "live", "mock"]},
         "DRIVEMATE_LLM_DAILY_LIMIT": "20", "SPRING_SQL_INIT_MODE": "never"},
@@ -209,6 +216,8 @@ def service():
         ref("AWS::NoValue")]})
     for name in ("HYUNDAI_SAMPLE_TOKEN", "HYUNDAI_SAMPLE_CAR_ID"):
         api["Secrets"].append({"Fn::If": ["HasHyundaiSample", secret(name), ref("AWS::NoValue")]})
+    for name in ("HYUNDAI_CLIENT_ID", "HYUNDAI_CLIENT_SECRET", "HYUNDAI_REDIRECT_URI", "HYUNDAI_TOKEN_ENCRYPTION_KEY"):
+        api["Secrets"].append({"Fn::If": ["HasHyundaiOwner", secret(name), ref("AWS::NoValue")]})
     api["HealthCheck"] = {"Command": ["CMD", "/opt/drivemate/venv/bin/python", "/opt/drivemate/container/healthcheck.py", "api"],
                           "Interval": 15, "Timeout": 5, "Retries": 3, "StartPeriod": 120}
     api["MountPoints"] = [{"SourceVolume": "runtime", "ContainerPath": "/opt/drivemate/runtime"},

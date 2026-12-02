@@ -25,7 +25,7 @@ function validVehicle(value: unknown): value is Vehicle & { catalogId?: string }
   );
 }
 
-function copyVehicle(vehicle: Vehicle & { catalogId?: string }): Vehicle {
+export function copyVehicle(vehicle: Vehicle & { catalogId?: string }): Vehicle {
   return {
     id: vehicle.id,
     name: vehicle.name,

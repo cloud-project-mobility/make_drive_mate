@@ -130,6 +130,9 @@ jobs:
         env:
           SOURCE_REVISION: ${{ steps.verified.outputs.revision }}
           DRIVEMATE_HYUNDAI_SAMPLE_ENABLED: ${{ vars.DRIVEMATE_HYUNDAI_SAMPLE_ENABLED }}
+          DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS: ${{ vars.DRIVEMATE_HYUNDAI_SAMPLE_ACCOUNT_IDS }}
+          DRIVEMATE_HYUNDAI_OWNER_ENABLED: ${{ vars.DRIVEMATE_HYUNDAI_OWNER_ENABLED }}
+          HYUNDAI_OWNER_SECRET_ARN: ${{ vars.HYUNDAI_OWNER_SECRET_ARN }}
           HYUNDAI_SAMPLE_SECRET_ARN: ${{ vars.HYUNDAI_SAMPLE_SECRET_ARN }}
           GOOGLE_CALENDAR_SECRET_ARN: ${{ vars.GOOGLE_CALENDAR_SECRET_ARN }}
         run: python infra/aws/deploy_ecs.py deploy --image-file release-artifacts/image.json --revision "$SOURCE_REVISION" --report release-artifacts/ecs-deployment.json

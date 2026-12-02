@@ -102,7 +102,7 @@ jobs:
           PY
       - name: Build standalone release variant for arm64 and x86_64
         working-directory: android
-        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,x86_64
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --info --stacktrace -PreactNativeArchitectures=arm64-v8a,x86_64
       - name: Verify APK signature, package, permissions, ABIs and bundled API address
         shell: bash
         run: |

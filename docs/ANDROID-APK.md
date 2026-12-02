@@ -1,19 +1,28 @@
 # Android 내부 설치용 APK
 
-DriveMate는 Expo 57 / React Native 0.86.3 소스로 Android 앱과 웹 화면을 함께 만듭니다. 이 APK는 JavaScript 화면을 포함하는 `release` 빌드이며, 설치 후 PC나 Metro 개발 서버 없이 실행합니다. 기본 API 주소는 `https://d2a3l7qimjk3ir.cloudfront.net`입니다.
+DriveMate는 Expo 57 / React Native 0.86.3 소스로 Android 앱과 웹 화면을 함께 만듭니다. 이 APK는 JavaScript 화면을 포함하는 `release` 빌드이며, 설치 후 PC나 Metro 개발 서버 없이 실행합니다. 현재 빌드의 API 주소는 `https://d3p5p0ti3es5d7.cloudfront.net`입니다. 아래 날짜별 기록의 주소와 버전은 해당 시점의 결과입니다.
 
 서명은 Expo가 생성한 **내부 테스트용 debug 키**입니다. Play Store 배포용 서명이나 새 개발자 계정을 만들지 않았습니다. APK와 서명 파일은 Git에 올리지 않습니다. 별도 빌드 환경에서 생성한 debug 키가 다르면 기존 앱 위에 업데이트 설치할 수 없으므로, 배포용 앱은 추후 별도의 안전한 서명 키 관리가 필요합니다.
 
+## 2026-12-03 내부 검증 APK
+
+[APK 1.2.0 직접 다운로드](https://github.com/cloud-project-mobility/make_drive_mate/releases/download/v1.2.0-internal-20261203/drivemate-internal-release.apk) · [릴리스와 검증 파일](https://github.com/cloud-project-mobility/make_drive_mate/releases/tag/v1.2.0-internal-20261203) · [성공한 빌드 실행](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46987199745)
+
+- 소스: `c66a83ff95e90a751747203b1c59fd29e0c14000`, 버전 `1.2.0` / `8`, 크기 85,550,573바이트.
+- SHA-256: `4b720b2aac5fa1c23ecb53186f65729e0b420f6d26cb0d50bb667a23814e3c33`. 내려받은 파일과 GitHub 릴리스 자산의 digest가 빌드 요약과 일치했다.
+- 서명·패키지·차단/필수 권한·두 ABI·내장 서버 주소 검사는 통과했다. 실제 기기 설치는 이번 빌드에서 수행하지 않았다.
+- 새 차량 분석 API의 운영 반영은 아직 대기 중이다. 낙찰 DB 객체 1개의 ECS 읽기 권한 승인 후 서버를 배포해야 새 분석 기능까지 사용할 수 있다. 이 상태를 릴리스 설명에도 표시했다.
+
 ## 빌드 조건
 
-| 항목                 | 설정                                                |
-| -------------------- | --------------------------------------------------- |
-| 앱 ID / 버전         | `com.cloudprojectmobility.drivemate` / `1.0.2` (versionCode 3) |
-| 최소 Android         | API 24 / Android 7.0                                |
-| compile / target SDK | API 36                                              |
-| 포함 ABI             | `arm64-v8a`, `x86_64`                               |
-| 도구                 | Node.js 24, JDK 21, Gradle wrapper 9.3.1            |
-| Android 도구         | Build Tools 36.0.0, NDK 27.1.12297006, CMake 3.22.1 |
+| 항목                 | 설정                                                           |
+| -------------------- | -------------------------------------------------------------- |
+| 앱 ID / 버전         | `com.cloudprojectmobility.drivemate` / `1.2.0` (versionCode 8) |
+| 최소 Android         | API 24 / Android 7.0                                           |
+| compile / target SDK | API 36                                                         |
+| 포함 ABI             | `arm64-v8a`, `x86_64`                                          |
+| 도구                 | Node.js 24, JDK 21, Gradle wrapper 9.3.1                       |
+| Android 도구         | Build Tools 36.0.0, NDK 27.1.12297006, CMake 3.22.1            |
 
 일부 네이티브 의존성은 Build Tools 35.0.0도 설치합니다. `app.json`은 화면 위에 표시하는 권한과 외부 저장소 읽기·쓰기 권한을 차단합니다. 위치 측정과 알림은 앱 기능에서 필요한 시점에 사용자 허용을 받습니다.
 
@@ -26,7 +35,7 @@ npm ci
 export EXPO_NO_DOTENV=1
 export EXPO_NO_TELEMETRY=1
 export CI=1
-export EXPO_PUBLIC_API_BASE_URL=https://d2a3l7qimjk3ir.cloudfront.net
+export EXPO_PUBLIC_API_BASE_URL=https://d3p5p0ti3es5d7.cloudfront.net
 npx expo prebuild --platform android --no-install
 cd android
 ./gradlew :app:assembleRelease --no-daemon --max-workers=2 \

@@ -168,6 +168,14 @@ npx playwright test tests/e2e/ai-consultation.spec.ts
 
 Windows의 Playwright 서버 종료 단계에서 대기한 실행은 테스트 워커가 끝난 것을 확인한 뒤 해당 테스트 서버만 종료해 결과를 회수했다. 추가 검증의 첫 시도는 기본 브라우저 실행 파일 경로가 없어 테스트 시작 전에 실패했으며 설치되어 있는 Chromium 경로를 지정해 다시 실행했다. 이 환경 문제를 제품 테스트 통과로 세지 않았다. 웹 검사로 iOS·Android 실기기 검증을 대신했다고 주장하지 않는다.
 
+## 공개 CI와 Android 빌드의 추가 검증
+
+[최초 PR CI](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46986985247)에서 Spring 146건과 Python 전체 257건(backend 98, finops 19, scripts 10, AWS 114, container 16)이 통과했다. 웹 타입·린트·180개 테스트·내보내기도 통과했지만, 통합 브라우저 82건 중 9건이 실패했다. 실패를 숨기거나 검사를 제외하지 않았다.
+
+원인은 기존 분석 화면 검사에서 로그인 후 `page.goto('/analysis')`로 문서를 새로 열어, 의도적으로 메모리에만 보관하는 로컬 비밀번호 세션을 지운 것이었다. 분석 경로를 로그인 전에 열고 문서 화면의 로그인 링크와 뒤로 이동을 사용하도록 테스트를 수정했다. 운영 인증 코드와 세션 보관 정책은 바꾸지 않았다. 같은 소스로 CI가 만든 Spring JAR를 사용해 실패했던 9건이 로컬에서 모두 통과하는 것을 확인했고, [PR의 전체 CI](https://github.com/cloud-project-mobility/make_drive_mate/pull/16/checks)를 다시 실행한다. 추가 온보딩 22건도 데스크톱·모바일에서 통과했다.
+
+[Android 1.2.0 빌드](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46987199745)는 서명·버전·권한·ABI·내장 운영 API 주소 검사에 성공했다. 소스 SHA와 APK 해시·다운로드 링크는 [설치 안내](../ANDROID-APK.md)에 기록했다. 테스트 이동 방식과 문서만 수정한 후속 커밋은 앱 바이너리의 코드 변경이 아니다. 실제 기기 설치와 새 분석 API의 운영 반영을 빌드 성공으로 대신 주장하지 않는다.
+
 ## 실행과 운영 설정
 
 ```bash

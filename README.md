@@ -2,7 +2,7 @@
 
 등록한 내 차 조건에 맞는 실제 공매 낙찰 사례와 유지비를 살펴보고, 일정에 맞춰 언제 출발할지 계산하는 웹·Android 앱입니다. Google 캘린더에서 일정을 고르거나 목적지를 직접 입력하면 DriveMate 안에서 길안내를 시작할 수 있습니다.
 
-[웹에서 열기](https://d3p5p0ti3es5d7.cloudfront.net) · [Android 내부용 APK 받는 방법](docs/ANDROID-APK.md) · [단계별 개발 기록과 코드](docs/DEVELOPMENT-HISTORY.md)
+[웹에서 열기](https://d3p5p0ti3es5d7.cloudfront.net) · [Android 내부용 APK 1.2.0](https://github.com/cloud-project-mobility/make_drive_mate/releases/download/v1.2.0-internal-20261203/drivemate-internal-release.apk) · [설치·검증 안내](docs/ANDROID-APK.md) · [단계별 개발 기록과 코드](docs/DEVELOPMENT-HISTORY.md)
 
 ## 차량 분석 변경 · 2026-12-03
 

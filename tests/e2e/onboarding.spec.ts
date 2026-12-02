@@ -85,6 +85,8 @@ test('account registration is followed by one vehicle step and only successful s
   baseURL,
 }, testInfo) => {
   const { accounts, vehicles } = await mockService(page, baseURL!, true);
+  await expect(page.getByRole('heading', { name: 'DriveMate', exact: true })).toBeVisible();
+  await expect(page.getByText('차량 가격 및 일정 관리', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Google 로그인', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeEnabled();
   await expect(page.getByTestId('start-demo')).toHaveCount(0);

@@ -30,14 +30,19 @@ export default function WelcomeScreen() {
   return (
     <Screen>
       <View style={s.content}>
-        <View style={shared.row}>
-          <View style={s.mark}>
-            <Icon name="navigation" color="white" size={19} />
-          </View>
-          <Text style={s.brand}>DriveMate</Text>
-        </View>
         <Card style={s.card}>
           <View style={s.cover}>
+            <View style={s.identity}>
+              <View style={shared.row}>
+                <View style={s.mark}>
+                  <Icon name="navigation" color="white" size={19} />
+                </View>
+                <Text accessibilityRole="header" style={s.brand}>
+                  DriveMate
+                </Text>
+              </View>
+              <Text style={s.tagline}>차량 가격 및 일정 관리</Text>
+            </View>
             <Image
               source={require('../../assets/vehicles/cutouts/avante-cn7-pe.png')}
               style={s.vehicle}
@@ -51,11 +56,7 @@ export default function WelcomeScreen() {
             ) : (
               <>
                 {sessionNotice ? <Notice title={sessionNotice} /> : null}
-                <GoogleSignIn
-                  title="Google 로그인"
-                  description="캘린더 읽기를 허용하면 일정의 장소로 길안내를 시작할 수 있어요."
-                  onAuthenticated={enterGarage}
-                />
+                <GoogleSignIn title="Google 로그인" description="" onAuthenticated={enterGarage} />
                 <View style={s.emailLinks}>
                   <Button
                     title="이메일로 로그인"
@@ -105,7 +106,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.primary,
   },
-  brand: { color: C.ink, fontSize: 23, fontWeight: '700', letterSpacing: -0.7 },
+  brand: { color: C.ink, fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.7 },
+  identity: { alignSelf: 'stretch', paddingHorizontal: 22, gap: 8 },
+  tagline: { color: C.ink, fontSize: 18, lineHeight: 26, fontWeight: '600' },
   card: { padding: 0, overflow: 'hidden' },
   cover: {
     backgroundColor: '#EAF0FB',

@@ -110,12 +110,14 @@ export default function GoogleSignIn({
         disabled={disabled || checking || unavailable || googleSigningIn}
         testID={link ? 'google-link' : 'google-sign-in'}
       />
-      <Text style={shared.muted}>
-        {description ??
-          (link
-            ? '현재 계정과 같은 이메일의 Google 계정을 선택해 주세요.'
-            : 'Google 계정으로 로그인하고, 동의한 캘린더 일정을 불러와요.')}
-      </Text>
+      {description !== '' && (
+        <Text style={shared.muted}>
+          {description ??
+            (link
+              ? '현재 계정과 같은 이메일의 Google 계정을 선택해 주세요.'
+              : 'Google 계정으로 로그인하고, 동의한 캘린더 일정을 불러와요.')}
+        </Text>
+      )}
       {unavailable ? (
         <Notice title="Google 로그인 설정을 확인하고 있어요. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요." />
       ) : null}

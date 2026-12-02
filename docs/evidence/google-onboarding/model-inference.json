@@ -1,0 +1,130 @@
+{
+  "model_sha256": "9b9ddccbac7a206577b0c61cea3d8e6cff09d83a6808b5288474bacec4894e1a",
+  "source": "real_local_joblib_inference",
+  "request": {
+    "vehicle": {
+      "make": "현대",
+      "model": "아반떼",
+      "fuel": "휘발유",
+      "vehicle_category": null,
+      "age_years": 10,
+      "odometer_km": 100000,
+      "engine_cc": null,
+      "model_year": 2016
+    },
+    "monthly_km": 1000,
+    "months": [
+      0,
+      6,
+      12
+    ],
+    "monthly_upkeep_krw": 0,
+    "use_llm": false
+  },
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "scikit_learn": "1.8.0",
+    "joblib": "1.5.3",
+    "scipy": "1.17.0"
+  },
+  "ok": true,
+  "evidence": {
+    "status": "supported_exploratory",
+    "price_kind": "auction_award",
+    "selected_model": "extra_trees_log",
+    "model_created_at": "2026-12-01T18:25:40.079079+00:00",
+    "analysis_date": "2026-12-02",
+    "data_as_of": "2026-11-03",
+    "data_version": "57c4960619fd9df6486c4d5341f232cca47e04e25154b0cb7eaadc8f2fda20e6",
+    "model_version": "extra_trees_log@2026-12-01T18:25:40.079079+00:00",
+    "scope_policy": "domestic-nameplate-v1",
+    "model_dataset_scope": "domestic-nameplate-v1",
+    "input": {
+      "age_years": 10.0,
+      "odometer_km": 100000.0,
+      "engine_cc": null,
+      "make": "현대",
+      "model": "아반떼",
+      "fuel": "휘발유",
+      "vehicle_category": "unknown",
+      "model_year": 2016
+    },
+    "assumptions": {
+      "monthly_km": 1000.0,
+      "monthly_upkeep_krw": 0.0,
+      "months": [
+        0,
+        6,
+        12
+      ]
+    },
+    "training_same_model_count": 420,
+    "validation_mae_krw": 946219.0226086533,
+    "test_mae_krw": 1264164.4472754323,
+    "test_interval_coverage_pct": 91.07344632768361,
+    "defer_reasons": [],
+    "warnings": [
+      "unseen_category:vehicle_category"
+    ],
+    "limitations": [
+      "온비드 공매 낙찰가격이며 소비자 판매가격·딜러 매입가격이 아닙니다.",
+      "사고·수리·침수·트림·옵션은 확인된 입력이 없어 반영하지 않았습니다.",
+      "연식과 주행거리를 바꾼 결과는 시장 조건 고정 시나리오이며 미래 시세 예측이 아닙니다.",
+      "보정 구간의 오차로 만든 참고 범위이며 시장 변화에도 포함률이 유지된다는 보장은 없습니다.",
+      "유사 사례와 변수 중요도는 통계적 근거이며 가격 변화의 인과관계 증명이 아닙니다."
+    ],
+    "llm_status": "not_called",
+    "scenarios": [
+      {
+        "evidence_id": "scenario_0",
+        "months": 0,
+        "age_years": 10.0,
+        "odometer_km": 100000.0,
+        "market_assumption": "held_constant_not_calendar_forecast",
+        "status": "conditional_scenario",
+        "prediction_krw": 4229812,
+        "interval_low_krw": 1423750,
+        "interval_high_krw": 7035873,
+        "depreciation_krw": 0,
+        "assumed_upkeep_krw": 0,
+        "assumed_combined_cost_krw": 0
+      },
+      {
+        "evidence_id": "scenario_6",
+        "months": 6,
+        "age_years": 10.5,
+        "odometer_km": 106000.0,
+        "market_assumption": "held_constant_not_calendar_forecast",
+        "status": "conditional_scenario",
+        "prediction_krw": 3734622,
+        "interval_low_krw": 928561,
+        "interval_high_krw": 6540683,
+        "depreciation_krw": 495190,
+        "assumed_upkeep_krw": 0,
+        "assumed_combined_cost_krw": 495190
+      },
+      {
+        "evidence_id": "scenario_12",
+        "months": 12,
+        "age_years": 11.0,
+        "odometer_km": 112000.0,
+        "market_assumption": "held_constant_not_calendar_forecast",
+        "status": "conditional_scenario",
+        "prediction_krw": 3367235,
+        "interval_low_krw": 561174,
+        "interval_high_krw": 6173297,
+        "depreciation_krw": 862577,
+        "assumed_upkeep_krw": 0,
+        "assumed_combined_cost_krw": 862577
+      }
+    ],
+    "prediction_krw": 4229812,
+    "interval_low_krw": 1423750,
+    "interval_high_krw": 7035873
+  },
+  "explanation_mode": "template",
+  "historical_comparable_records_omitted": true,
+  "inconsistent_version_warnings_treated_as_errors": true
+}

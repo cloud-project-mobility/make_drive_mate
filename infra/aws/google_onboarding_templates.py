@@ -112,6 +112,7 @@ def application():
     policy = resources["ExecutionRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
     next(s for s in policy if "secretsmanager:GetSecretValue" in s["Action"])["Resource"].append(ref("GoogleSecretArn"))
     api = resources["ApiTask"]["Properties"]["ContainerDefinitions"][0]
+    api["Environment"] = [item for item in api["Environment"] if item.get("Name") != "DRIVEMATE_ALLOW_LLM"]
     next(e for e in api["Environment"] if e["Name"] == "DRIVEMATE_PROVIDER_MODE")["Value"] = "live"
     api["Environment"].append({"Name": "DRIVEMATE_KNOWLEDGE_ENABLED", "Value": "false"})
     api["Environment"].append({"Name": "DRIVEMATE_ANALYTICS_ENABLED", "Value": "false"})

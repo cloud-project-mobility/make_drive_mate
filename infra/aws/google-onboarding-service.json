@@ -528,10 +528,6 @@
                 "Value": "data/cycles/latest.json"
               },
               {
-                "Name": "DRIVEMATE_ALLOW_LLM",
-                "Value": "true"
-              },
-              {
                 "Name": "DRIVEMATE_HYUNDAI_SAMPLE_ENABLED",
                 "Value": {
                   "Ref": "EnableHyundaiSample"

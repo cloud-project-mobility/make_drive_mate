@@ -51,3 +51,23 @@ DRIVEMATE_ANALYTICS_ENABLED=false permits a verified model-only artifact without
 fabricating a completed pipeline report. Existing deployments retain strict
 report and knowledge requirements by default. Start with DesiredCount=1 only
 after database initialization and runtime secret configuration complete.
+
+
+Deployment evidence (2026-12-02, in progress):
+
+- Target account 229251310712, ap-southeast-2; account display name DriveMate.
+- Existing board-study CloudFormation stacks, EC2, CloudFront, S3 and ECR were preserved.
+- Foundation drivemate-google-foundation-20261202 completed. First-use ECS service-linked role propagation caused one rollback; all five retained new resources were imported into the replacement stack before the network was added. No orphan copies were created.
+- New RDS stack drivemate-google-database-20261202 uses PostgreSQL 18.6/db.t4g.micro; Sydney orderability verified with the RDS API.
+- Service drivemate-google-service-20261202 is initially created with zero desired tasks while database/schema/image checks run.
+- cfn-lint 1.61.0 reports no issues in all three templates. AWS Guard checks pass for applicable private/encrypted RDS and private/encrypted/versioned/TLS-only S3 resources.
+- No existing-account resources were imported into the application. The recovery import above covered only resources created by this deployment attempt.
+- Google, Kakao and OpenAI secret values were transferred directly to the new Secrets Manager records without logging plaintext. RDS master credentials are restricted to the one-off initializer; the API uses drivemate_app.
+- Artifact release contains only the verified model and metrics. There is no copied private document corpus or fabricated completed analytics report.
+
+The one-off schema initializer is `google_bootstrap_database.py`. Run it using a
+separate ECS task role that can read exactly the new database and application
+secrets. It reads schema.sql from the image JAR, creates the application role,
+applies the current schema as that role, and verifies the Google session/binding
+columns. Remove the temporary initializer role after a successful task. Never
+attach its master-secret permission or bootstrap variables to the API task.

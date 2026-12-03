@@ -43,8 +43,21 @@ class PersistentSessionTest {
         http.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT expires_at FROM sessions WHERE token_hash=?", Long.class, hash))
                 .isBetween(start + 7 * DAY, System.currentTimeMillis() + 7 * DAY);
-        long cap = start + 2 * DAY;
-        jdbc.update("UPDATE sessions SET expires_at=?,persistent_expires_at=? WHERE token_hash=?", start + 60000, cap, hash);
+    }
+
+    // Model an already-issued session close to its absolute deadline without waiting 28 days.
+    private String withRecordedDeadline(String token, Long deadline) {
+        String random = token.substring(0, token.indexOf('.'));
+        String previouslyIssued = deadline == null ? random : random + "." + deadline;
+        jdbc.update("UPDATE sessions SET token_hash=? WHERE token_hash=?",
+                Store.digest(previouslyIssued), Store.digest(token));
+        return previouslyIssued;
+    }
+
+    @Test void renewalStopsAtTheDeadlineBoundToTheIssuedCredential() throws Exception {
+        long cap = System.currentTimeMillis() + 2 * DAY;
+        String token = withRecordedDeadline(google(), cap);
+        jdbc.update("UPDATE sessions SET expires_at=? WHERE token_hash=?", System.currentTimeMillis() + 60000, Store.digest(token));
         http.perform(post("/api/v1/auth/session/resume").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.expires_at").value(Instant.ofEpochMilli(cap).toString()))
                 .andExpect(jsonPath("$.absolute_expires_at").value(Instant.ofEpochMilli(cap).toString()));
@@ -67,11 +80,10 @@ class PersistentSessionTest {
 
     @Test void idleAbsoluteRevokedAndUnlinkedSessionsCannotBeRevived() {
         for (String mode : new String[]{"idle", "absolute", "logout", "deleted", "identity"}) {
-            String token = google();
-            String user = (String) store.authenticate(token).get("id");
+            String token = mode.equals("absolute") ? withRecordedDeadline(google(), System.currentTimeMillis() - 1) : google();
+            String user = jdbc.queryForObject("SELECT user_id FROM sessions WHERE token_hash=?", String.class, Store.digest(token));
             switch (mode) {
                 case "idle" -> jdbc.update("UPDATE sessions SET expires_at=0 WHERE token_hash=?", Store.digest(token));
-                case "absolute" -> jdbc.update("UPDATE sessions SET persistent_expires_at=0 WHERE token_hash=?", Store.digest(token));
                 case "logout" -> store.logout(token);
                 case "deleted" -> store.deleteAccount(user);
                 case "identity" -> jdbc.update("DELETE FROM google_identities WHERE user_id=?", user);
@@ -90,8 +102,8 @@ class PersistentSessionTest {
         store.resolveGoogleIdentity(new GoogleIdentity(UUID.randomUUID().toString(), email, "Test", null, null, null), id);
         long passwordExpiry = Instant.parse((String) password.get("expires_at")).toEpochMilli();
         assertThat(passwordExpiry).isBetween(start + DAY / 2, System.currentTimeMillis() + DAY / 2);
-        String legacyToken = google();
-        jdbc.update("UPDATE sessions SET persistent_expires_at=NULL,expires_at=? WHERE token_hash=?", passwordExpiry, Store.digest(legacyToken));
+        String legacyToken = withRecordedDeadline(google(), null);
+        jdbc.update("UPDATE sessions SET expires_at=? WHERE token_hash=?", passwordExpiry, Store.digest(legacyToken));
         for (String token : new String[]{passwordToken, legacyToken}) {
             http.perform(post("/api/v1/auth/session/resume").header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.expires_at").value(password.get("expires_at")))

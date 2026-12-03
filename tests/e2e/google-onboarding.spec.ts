@@ -14,7 +14,7 @@ test.beforeEach(async ({ context }) => {
 // These tests exercise the app's UI/state flow, not a real OAuth consent or inference call.
 test.use({ timezoneId: 'Asia/Seoul' });
 const api = 'https://google-onboarding-fixture.example.test';
-const token = 'synthetic_google_session_'.padEnd(43, 'a');
+const token = 'synthetic_google_session_'.padEnd(43, 'a') + '.' + (Date.now() + 30 * 86400000);
 const ticket = 'synthetic_google_ticket_'.padEnd(43, 'b');
 const vehicle = {
   id: 'synthetic-avante-ad',

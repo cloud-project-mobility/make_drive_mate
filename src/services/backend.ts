@@ -15,6 +15,7 @@ export interface BackendUser {
 export interface BackendSession {
   access_token: string;
   token_type: 'bearer';
+  absolute_expires_at?: string;
   user: BackendUser;
   expires_at: string;
 }
@@ -26,7 +27,8 @@ function isSession(value: unknown): value is BackendSession {
     object(value.user) &&
     text(value.user.id) &&
     text(value.user.email, 254) &&
-    instant(value.expires_at)
+    instant(value.expires_at) &&
+    (value.absolute_expires_at === undefined || instant(value.absolute_expires_at))
   );
 }
 

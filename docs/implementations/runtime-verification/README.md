@@ -23,7 +23,7 @@ DRIVEMATE_WEB_STATIC=1 npm run test:integrated -- tests/e2e/google-onboarding.sp
 
 ## 로그인 복원
 
-기존에는 React 상태에만 로그인 자격을 두었고 푸시 알림을 열었을 때만 별도로 복원했다. 이제 비밀번호와 Google 로그인 모두 원래 세션을 재사용한다. 기본 12시간 안에 서버가 세션의 폐기 여부, 만료 시각과 계정 정보를 다시 확인한다. 세션 수명 연장이나 별도 refresh token 저장소가 필요한 방식은 도입하지 않았다.
+기존에는 React 상태에만 로그인 자격을 두었고 푸시 알림을 열었을 때만 별도로 복원했다. 이제 비밀번호와 Google 로그인 모두 원래 세션을 재사용한다. 서버가 세션의 폐기 여부, 만료 시각과 계정 정보를 확인한다. 비밀번호는 발급 시 정한 기한(기본 12시간), 새 Google 로그인은 7일 미사용 또는 최초 로그인 후 30일에 만료한다. [만료 정책과 호환성](../google-calendar/session-retention.md)
 
 - 웹은 로그인 후 `POST /api/v1/auth/session/bind`로 무작위 토큰을 두 부분으로 나누어 보관한다. 앞부분은 복원 경로 전용 HttpOnly·SameSite=Strict 쿠키로, 나머지는 발급 서버 URL과 함께 해당 웹 출처의 저장소에 둔다. HTTPS에서는 Secure 쿠키를 사용하며 로컬 HTTP는 루프백만 허용한다. 전체 bearer와 비밀번호는 Web Storage에 쓰지 않는다.
 - iOS와 Android는 Expo SecureStore에 세션 자격과 발급 서버를 보관한다. `POST /api/v1/auth/session/resume`가 성공하고 계정별 차고를 선택한 후 화면을 연다. 연결 실패 시 저장된 자격은 유지하고 다시 온라인이 되거나 앱이 전경에 들어오면 재확인한다.

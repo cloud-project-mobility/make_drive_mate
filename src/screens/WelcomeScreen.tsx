@@ -12,7 +12,7 @@ import { useWorkspaceAccess } from '../state/useWorkspaceAccess';
 
 export default function WelcomeScreen() {
   const { dispatch, getCurrentState } = useApp();
-  const { session, sessionNotice } = useBackend();
+  const { session, sessionNotice, sessionRetryable, retrySession } = useBackend();
   const { localPreview } = useWorkspaceAccess();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -93,6 +93,15 @@ export default function WelcomeScreen() {
             ) : (
               <>
                 {sessionNotice ? <Notice title={sessionNotice} /> : null}
+                {sessionRetryable ? (
+                  <Button
+                    title="저장된 로그인 다시 확인"
+                    variant="glass"
+                    onPress={() => {
+                      void retrySession();
+                    }}
+                  />
+                ) : null}
                 <GoogleSignIn
                   onDark
                   title="Google로 계속하기"

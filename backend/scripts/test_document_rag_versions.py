@@ -79,6 +79,7 @@ class RagVersionsTest(unittest.TestCase):
 
     def test_evaluation_compares_all_rankers_and_reports_llm_as_unmeasured(self):
         index = self.corpus()
+        index["vectors"] = [v + [0.0] * (rag.DIMENSIONS - len(v)) for v in index["vectors"]]
         questions = (("과거 예전 모델 선택 근거", "old", "선택 오차"),)
         vecs = [[1.0] + [0.0] * (rag.DIMENSIONS - 1)] * (1 + len(rag.UNANSWERABLE_QUESTIONS))
         with (

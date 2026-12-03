@@ -41,6 +41,19 @@ JWT가 없어서 생긴 문제는 아니다. 기존 서버는 무작위 256비�
 
 로컬 `npm run check`: TypeScript·ESLint 및 프런트 테스트 **187개 통과**. SDK 호환성 검사, 웹 export와 Android Hermes bundle export도 성공했다. 데스크톱·모바일 Chromium에서 재실행, 오프라인 재시도, 폐기된 세션, 푸시 목적지 복원 **8개 통과**.
 
-[PR #27](https://github.com/cloud-project-mobility/make_drive_mate/pull/27)의 [전체 CI](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/47003318344)에서 Spring **151개**, Python **257개** 통과를 확인했다. 전체 브라우저 검사 결과는 완료 후 기록한다. 브라우저의 Google/Calendar/Hyundai 응답은 합성 fixture이고 실제 Google 동의나 Android/iOS 강제 종료 후 복원 실기기 검증을 대신하지 않는다.
+[PR #27](https://github.com/cloud-project-mobility/make_drive_mate/pull/27)의 [전체 CI](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/47004316100)는 **성공**했다. 검사한 코드 커밋은 `d6a1e02091f94144179eb0b5402de852b84fac24`다.
+
+| 검사                          |    통과 |
+| ----------------------------- | ------: |
+| Spring 서버                   |     151 |
+| Python·데이터·배포 어댑터     |     257 |
+| 프런트 도메인·세션            |     187 |
+| 배포 워크플로 검사            |       4 |
+| 데스크톱/모바일 전체 브라우저 | 85 + 85 |
+| 별도 계정 전환 브라우저       |   4 + 4 |
+
+브라우저 검사는 합계 **178개**, 실패·건너뛰기 없이 통과했다. 기존 비밀번호 계정 fixture도 시작 시 세션 복원 요청 1회를 명시적으로 검사하며, 저장된 로그인 없음(401) 이후 가입·로그인·비밀번호 변경·로그아웃 동작을 확인한다. [검증 집계 JSON](../../evidence/session-retention-20261203/results.json).
+
+브라우저의 Google/Calendar/Hyundai 응답은 합성 fixture이고 실제 Google 동의나 Android/iOS 강제 종료 후 복원 실기기 검증을 대신하지 않는다. 이 결과는 `version1` 브랜치 검증이며 운영 배포나 새 APK 배포 완료를 뜻하지 않는다.
 
 참고: [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/), [Google OpenID Connect](https://developers.google.com/identity/openid-connect).

@@ -130,7 +130,7 @@ public class Store {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        Instant expires = Instant.now().plusSeconds(settings.sessionHours() * 3600L);
+        Instant expires = Instant.ofEpochMilli(System.currentTimeMillis()).plusSeconds(settings.sessionHours() * 3600L);
         jdbc.update("DELETE FROM sessions WHERE expires_at <= ?", System.currentTimeMillis());
         jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at,auth_provider) VALUES (?,?,?,?)",
                 digest(token), user.get("id"), expires.toEpochMilli(), user.get("auth_provider"));
@@ -138,8 +138,19 @@ public class Store {
     }
 
     public Map<String, Object> authenticate(String token) {
+        return activeSession(token).user();
+    }
+
+    record ActiveSession(Map<String, Object> user, long expiresAt) {
+        Map<String, Object> response(String token) {
+            return Map.of("access_token", token, "token_type", "bearer", "user", user,
+                    "expires_at", Instant.ofEpochMilli(expiresAt).toString());
+        }
+    }
+
+    ActiveSession activeSession(String token) {
         List<Map<String, Object>> users = jdbc.queryForList(
-                "SELECT a.id,CASE WHEN s.auth_provider='google' THEN g.email ELSE a.email END AS email," +
+                "SELECT s.expires_at,a.id,CASE WHEN s.auth_provider='google' THEN g.email ELSE a.email END AS email," +
                 "s.auth_provider,g.subject AS google_sub,g.name,g.given_name,g.family_name,g.picture " +
                 "FROM sessions s JOIN accounts a ON a.id=s.user_id LEFT JOIN google_identities g " +
                 "ON s.auth_provider='google' AND g.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
@@ -148,11 +159,13 @@ public class Store {
             throw new ApiException("unauthorized", "로그인이 필요하거나 세션이 만료됐어요.", 401);
         }
         Map<String, Object> user = users.get(0);
+        long expiresAt = ((Number) user.remove("expires_at")).longValue();
         if ("google".equals(user.get("auth_provider"))) {
             if (user.get("google_sub") == null) throw new ApiException("unauthorized", "Google 계정 연결을 확인할 수 없어요.", 401);
-            return user;
+        } else {
+            user = Map.of("id", user.get("id"), "email", user.get("email"), "auth_provider", user.get("auth_provider"));
         }
-        return Map.of("id", user.get("id"), "email", user.get("email"), "auth_provider", user.get("auth_provider"));
+        return new ActiveSession(user, expiresAt);
     }
 
     /** Called only with a server-verified Google identity. Email alone never links an existing account. */

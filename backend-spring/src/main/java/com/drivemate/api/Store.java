@@ -136,9 +136,12 @@ public class Store {
         boolean google = "google".equals(user.get("auth_provider"));
         Long deadline = google ? now + GOOGLE_MAX_MS : null;
         long expires = now + (google ? GOOGLE_IDLE_MS : settings.sessionHours() * 3_600_000L);
+        // The database verifies the digest of the whole credential, including the fixed deadline.
+        // Earlier tokens have no suffix and retain the expiry they were issued with.
+        if (deadline != null) token += "." + deadline;
         jdbc.update("DELETE FROM sessions WHERE expires_at <= ?", now);
-        jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at,auth_provider,persistent_expires_at) VALUES (?,?,?,?,?)",
-                digest(token), user.get("id"), expires, user.get("auth_provider"), deadline);
+        jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at,auth_provider) VALUES (?,?,?,?)",
+                digest(token), user.get("id"), expires, user.get("auth_provider"));
         return new ActiveSession(user, expires, deadline).response(token);
     }
 
@@ -159,7 +162,7 @@ public class Store {
         long now = System.currentTimeMillis();
         String hash = digest(token);
         List<Map<String, Object>> users = jdbc.queryForList(
-                "SELECT s.expires_at,s.persistent_expires_at,a.id,CASE WHEN s.auth_provider='google' THEN g.email ELSE a.email END AS email," +
+                "SELECT s.expires_at,a.id,CASE WHEN s.auth_provider='google' THEN g.email ELSE a.email END AS email," +
                 "s.auth_provider,g.subject AS google_sub,g.name,g.given_name,g.family_name,g.picture " +
                 "FROM sessions s JOIN accounts a ON a.id=s.user_id LEFT JOIN google_identities g " +
                 "ON s.auth_provider='google' AND g.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
@@ -169,16 +172,18 @@ public class Store {
         }
         Map<String, Object> user = users.get(0);
         long expiresAt = ((Number) user.remove("expires_at")).longValue();
-        Long deadline = (Long) user.remove("persistent_expires_at");
+        Long deadline = null;
         if ("google".equals(user.get("auth_provider"))) {
             if (user.get("google_sub") == null) throw new ApiException("unauthorized", "Google 계정 연결을 확인할 수 없어요.", 401);
-            if (deadline != null) {
+            int separator = token.indexOf('.');
+            if (separator >= 0) {
+                deadline = Long.parseLong(token.substring(separator + 1));
                 if (deadline <= now) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
                 long next = Math.min(deadline, now + GOOGLE_IDLE_MS);
                 if (expiresAt != next) {
                     // A slower concurrent request must never shorten a renewed session or recreate a revoked one.
-                    int updated = jdbc.update("UPDATE sessions SET expires_at=LEAST(persistent_expires_at,GREATEST(expires_at,?)) " +
-                            "WHERE token_hash=? AND expires_at>? AND persistent_expires_at>?", next, hash, now, now);
+                    int updated = jdbc.update("UPDATE sessions SET expires_at=LEAST(?,GREATEST(expires_at,?)) " +
+                            "WHERE token_hash=? AND expires_at>?", deadline, next, hash, now);
                     if (updated == 0) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
                     expiresAt = next;
                 }

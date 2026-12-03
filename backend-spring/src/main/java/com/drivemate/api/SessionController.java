@@ -52,7 +52,7 @@ class SessionController {
         if (request.getHeader(HttpHeaders.AUTHORIZATION) != null) {
             token = auth.token(request);
         } else {
-            if (body == null || body.proof() == null || !body.proof().matches("[A-Za-z0-9_-]{21}")
+            if (body == null || body.proof() == null || !body.proof().matches("[A-Za-z0-9_-]{21}(?:\\.[0-9]{1,16})?")
                     || !cookie.matches("[A-Za-z0-9_-]{22}"))
                 throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
             token = cookie + body.proof();

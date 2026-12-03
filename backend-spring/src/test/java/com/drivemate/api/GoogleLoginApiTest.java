@@ -22,6 +22,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "DRIVEMATE_TOKEN_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @AutoConfigureMockMvc
 class GoogleLoginApiTest {
+    @Autowired Store store;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.drivemate.api.providers.GoogleOAuthClient oauth;
     @Autowired MockMvc http;
     @Autowired ObjectMapper json;
     @Test void cookieBoundApiAndCallbackNeverExposeProviderParameters() throws Exception {
@@ -44,6 +47,28 @@ class GoogleLoginApiTest {
                 .andExpect(header().string("Referrer-Policy", "no-referrer")).andReturn().getResponse().getContentAsString();
         assertThat(denied).doesNotContain(state, ticket, "private-provider-error", "synthetic-secret");
     }
+    @Test void accountCanStartLinkingAndExplicitlyConnectAndDisconnectCalendar() throws Exception {
+        String bearer = "Bearer " + store.register("calendar-fixture@example.test", "account-test-password").get("access_token");
+        http.perform(get("/api/v1/auth/google/status")).andExpect(status().isOk()).andExpect(jsonPath("$.configured").value(true));
+        http.perform(post("/api/v1/auth/google/link/start").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.login_ticket").isString());
+        var start = http.perform(post("/api/v1/integrations/google/authorize").header("Authorization", bearer))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String state = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString(json.readTree(start.getContentAsString()).get("authorization_url").asText())
+                .build().getQueryParams().getFirst("state");
+        var tokens = new com.drivemate.api.providers.GoogleOAuthClient.Tokens("fixture-access", "fixture-refresh",
+                java.time.Instant.now().plusSeconds(3600).toString(), null);
+        org.mockito.Mockito.doReturn(tokens).when(oauth).exchange(org.mockito.ArgumentMatchers.eq("fixture-code"),
+                org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doNothing().when(oauth).revoke("fixture-refresh");
+        http.perform(get("/api/v1/integrations/google/callback").param("state", state).param("code", "fixture-code"))
+                .andExpect(status().isOk());
+        http.perform(delete("/api/v1/integrations/google").header("Authorization", bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.connected").value(false)).andExpect(jsonPath("$.provider_revoked").value(true));
+    }
+
     @Test void googleCorsAllowsOnlyConfiguredOriginAndNativeStartDoesNotSetCookie() throws Exception {
         http.perform(options("/api/v1/auth/google/start").header("Origin", "http://localhost:8081")
                 .header("Access-Control-Request-Method", "POST").header("Access-Control-Request-Headers", "Content-Type"))

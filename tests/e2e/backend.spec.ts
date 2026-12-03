@@ -347,7 +347,15 @@ async function openServiceAccount(page: Page, baseURL: string, successfulRegistr
       !(requested.pathname === '/api/v1/integrations' && route.request().method() === 'GET')
     )
       calls.push(requested.pathname);
-    if (requested.pathname.endsWith('/auth/login')) {
+    if (requested.pathname.endsWith('/auth/session/resume')) {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toEqual({});
+      expect(route.request().headers().authorization).toBeUndefined();
+      await route.fulfill({
+        status: 401,
+        json: { error: { code: 'unauthorized', message: '저장된 로그인 없음' } },
+      });
+    } else if (requested.pathname.endsWith('/auth/login')) {
       await route.fulfill({
         status: 401,
         json: { error: { code: 'invalid_credentials', message: '확인 필요' } },
@@ -462,7 +470,7 @@ test('HTTPS service account hides server settings and explains account-specific 
   await expect(page.getByRole('button', { name: 'Google로 시작하기', exact: true })).toBeDisabled();
   await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '서버 설정 펼치기', exact: true })).toHaveCount(0);
-  expect(calls).toEqual([]);
+  expect(calls).toEqual(['/api/v1/auth/session/resume']);
   await page
     .getByRole('textbox', { name: 'DriveMate 계정 이메일', exact: true })
     .fill('service-user@example.test');
@@ -484,7 +492,11 @@ test('HTTPS service account hides server settings and explains account-specific 
       { exact: true },
     ),
   ).toBeVisible();
-  expect(calls).toEqual(['/api/v1/auth/login', '/api/v1/auth/register']);
+  expect(calls).toEqual([
+    '/api/v1/auth/session/resume',
+    '/api/v1/auth/login',
+    '/api/v1/auth/register',
+  ]);
 });
 
 test('HTTPS service account registration preserves session and logout behavior without storing credentials', async ({
@@ -516,7 +528,11 @@ test('HTTPS service account registration preserves session and logout behavior w
   await expect(page.getByText('서버 설정 준비됨 · 계정 연결 전', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Google로 계속하기', exact: true })).toBeVisible();
-  expect(calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
+  expect(calls).toEqual([
+    '/api/v1/auth/session/resume',
+    '/api/v1/auth/register',
+    '/api/v1/auth/logout',
+  ]);
 });
 
 test('HTTPS service account password change validates confirmation and returns to login after success', async ({
@@ -542,7 +558,7 @@ test('HTTPS service account password change validates confirmation and returns t
   await expect(
     page.getByText('새 비밀번호와 확인 입력이 일치하지 않아요.', { exact: true }),
   ).toBeVisible();
-  expect(calls).toEqual(['/api/v1/auth/register']);
+  expect(calls).toEqual(['/api/v1/auth/session/resume', '/api/v1/auth/register']);
   await page.getByLabel('새 비밀번호 확인', { exact: true }).fill('synthetic-new-password');
   await page.getByRole('button', { name: '비밀번호 변경 확정', exact: true }).click();
   await expect(page.getByText('현재 비밀번호를 확인해 주세요.', { exact: true })).toBeVisible();
@@ -562,6 +578,7 @@ test('HTTPS service account password change validates confirmation and returns t
   expect(saved).not.toContain('synthetic-new-password');
   expect(saved).not.toContain('synthetic-service-session-token');
   expect(calls).toEqual([
+    '/api/v1/auth/session/resume',
     '/api/v1/auth/register',
     '/api/v1/auth/password',
     '/api/v1/auth/password',

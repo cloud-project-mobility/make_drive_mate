@@ -39,6 +39,8 @@ JWT가 없어서 생긴 문제는 아니다. 기존 서버는 무작위 256비�
 
 서버의 `PersistentSessionTest`, `GoogleLoginTests`, `GoogleLoginApiTest`: **16개 통과**. 기한 갱신·절대 기한 보존, 로그아웃/삭제/identity 해제 뒤 재사용 차단, 비밀번호 세션 승격 거절, HttpOnly/Secure 쿠키, 잘못된 Origin·JSON 외 요청 차단을 확인했다.
 
-프런트 도메인 및 브라우저 회귀 테스트 결과는 PR의 CI 결과와 함께 기록한다. 브라우저의 Google/Calendar/Hyundai 응답은 합성 fixture이고 실제 Google 동의나 Android/iOS 강제 종료 후 복원 실기기 검증을 대신하지 않는다.
+로컬 `npm run check`: TypeScript·ESLint 및 프런트 테스트 **187개 통과**. SDK 호환성 검사, 웹 export와 Android Hermes bundle export도 성공했다. 데스크톱·모바일 Chromium에서 재실행, 오프라인 재시도, 폐기된 세션, 푸시 목적지 복원 **8개 통과**.
 
-참고: [Expo SecureStore](https://docs.expo.dev/versions/v57.0.0/sdk/securestore/), [Google OpenID Connect](https://developers.google.com/identity/openid-connect).
+[PR #27](https://github.com/cloud-project-mobility/make_drive_mate/pull/27)의 [전체 CI](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/47003318344)에서 Spring **151개**, Python **257개** 통과를 확인했다. 전체 브라우저 검사 결과는 완료 후 기록한다. 브라우저의 Google/Calendar/Hyundai 응답은 합성 fixture이고 실제 Google 동의나 Android/iOS 강제 종료 후 복원 실기기 검증을 대신하지 않는다.
+
+참고: [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/), [Google OpenID Connect](https://developers.google.com/identity/openid-connect).

@@ -8,18 +8,16 @@ on:
       - '.github/workflows/hyundai-experiments.yml'
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, edited]
     paths:
       - 'experiments/hyundai-api-experiments/**'
       - '.github/workflows/hyundai-experiments.yml'
 permissions:
   contents: read
 concurrency:
-  group: hyundai-${{ github.event_name }}-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.ref }}
+  group: hyundai-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:
-    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     defaults:
       run:

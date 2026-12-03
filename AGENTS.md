@@ -16,3 +16,5 @@
 - Select the Hyundai registration flow on the server from the verified session. Keep official sample preview read-only until the user saves. General accounts require owner consent for vehicle import.
 - Validate due location sessions in a bounded batch and expire positions at their deadline. Start native GPS only on user action and cancel client timers when screens or sources change.
 - Use Spring on 18085, the disposable integration API on 18086 and the static web preview on 18087 for parallel local QA. See [local launch and validation](docs/implementations/runtime-verification/README.md).
+
+- Scope automatic CI to main pushes and PRs targeting main. Keep main-push CI cancellable by the next push and separate from manual validation. Allow one active production rollout and one replaceable pending candidate. Resolve the trusted CI artifact under that lock, recheck main immediately before automatic rollout, and finish any started ECS update, recovery and paired web publication together. See [CI and deployment](docs/CICD.md).

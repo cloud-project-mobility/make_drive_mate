@@ -1,16 +1,20 @@
 # 자동 검사와 ECS 배포 연결
 
-`ci.yml`은 main push와 PR을 검사한다. `deploy.yml`은 성공한 `DriveMate CI`의 main push 완료를 받아 기존 ECS Fargate API 서비스를 갱신한다. 정적 웹 CD를 켠 서비스에서는 같은 커밋의 S3 자산을 준비하고 API가 안정화된 뒤 CloudFront 웹 버전도 교체한다. 성공한 main CI 실행 번호를 지정하는 수동 실행도 유지한다. 기존 운영 배포의 대상은 [cloud-project-mobility/make_drive_mate](https://github.com/cloud-project-mobility/make_drive_mate)다. 소스 준비, 원격 CI 성공, AWS 권한 연결, 실제 배포 완료를 구분한다. 로컬 회귀 검사만으로 AWS 배포 성공을 주장하지 않는다.
+자동 CI는 `main` push와 `main` 대상 PR의 생성·재개·커밋 갱신 때 실행한다. 중간 스택 PR은 최종 변경이 `main` 대상 PR에 모일 때 함께 검증한다. 중간 브랜치를 따로 확인하려면 다음 명령을 사용한다.
 
-**현재 AWS OIDC 배포 연결은 완료되지 않았다.** 이전 운영 기록에 조직 정책으로 인한 OIDC 조회 거절이 있다. 2026-11-29에 저장소 수준 역할 변수가 없고 최근 배포 실행 세 건이 모두 건너뛰어진 것을 확인했다. 현재 AWS 역할·신뢰 정책을 확인하기 전에는 `AWS_ROLE_ARN`을 추정하여 등록하지 않는다. 해당 변수가 없으면 자동 배포 job은 건너뛴다. 수동 실행은 첫 검증 단계에서 연결 누락을 명시하며 실패한다. 다른 5개 변수를 설정하거나 workflow가 등록된 것만으로 자동 배포가 작동한다고 보지 않는다.
+```sh
+gh workflow run ci.yml --repo cloud-project-mobility/make_drive_mate --ref <branch>
+```
 
-조회 거절은 provider나 역할이 존재하지 않는다는 증거가 아니다. AWS Builder ID 간편 프로젝트 모드라면 AWS가 관리하는 조직 정책의 제한인지 먼저 확인하고, AWS Settings 및 [공식 고급 기능 활성화 안내](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html)에서 필요한 전환 조건을 확인한다. 공식 안내상 [Paid Plan 업그레이드](https://docs.aws.amazon.com/accounts/latest/reference/upgrade-account.html)가 선행되어야 하고, 고급 기능 활성화는 되돌릴 수 없으며 기존 지출 한도를 제거하고 다시 설정할 수 없게 한다. 단순 CD 설정 승인과 계정 모드·요금제 전환 승인을 구분하며, 이런 영향에 대한 사용자 확인 전에는 전환하지 않는다. 모드 확인 및 권한 해결 뒤 기존 provider·배포 역할을 실제 조회하고 신뢰 조건을 검증한다.
+동일 PR이나 `main`에 연속으로 커밋하면 GitHub가 이전 CI를 취소한다. 수동 검증은 별도 그룹에서 실행하므로 배포용 CI를 취소하지 않는다. 현대 실험 검사는 같은 브랜치 조건에 실험 경로 필터를 추가한다. Android APK와 기존 FastAPI 품질 검사는 수동 실행한다.
 
-자동 실행이 등록되지 않은 경우 CI를 `gh workflow run ci.yml --repo cloud-project-mobility/261128 --ref main`으로 수동 시작할 수 있다. 수동 CI는 검증용이며 release job을 건너뛴다. CD는 계속 **성공한 main push 실행만** 허용하므로 수동 CI 실행 번호로 배포할 수 없다.
+서울 운영 배포에서 GitHub OIDC 인증, ECR 이미지 확인, ECS revision 교체까지 성공한 기록이 있다. 자동 배포에는 저장소의 `AWS_ROLE_ARN`이 필요하며, 수동 배포에는 성공한 `main` push CI 실행 번호가 필요하다. [서울 CD 실행 기록](https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/46994088725)
 
 ## CI 산출물
 
-PR에서 명시된 문서·증거 경로만 바뀌면 Git이 실제 병합 커밋의 두 부모를 이벤트 SHA와 대조한 뒤 Spring 및 웹 빌드를 생략한다. Python 검사는 그대로 실행한다. main push·수동 CI·코드가 섞인 변경·판정 불확실 시에는 전체 빌드를 수행한다. 수동 품질 검사는 Java 17로 JAR를 패키징하고, 한 번 내보낸 웹을 브라우저 테스트에 사용한다. [교육용 아키텍처와 파이프라인](ACADEMY-ARCHITECTURE.md)
+PR의 실제 merge commit 부모가 이벤트의 base·head와 일치하고 문서·증거만 바뀌면 변경 범위 확인 후 종료한다. 코드가 섞였거나 판정이 불확실하면 Spring·Python·웹 검사를 모두 실행한다. `main` push는 마지막 커밋이 문서 변경이어도 전체 소스를 검증해 release를 만든다. 직전 코드 변경의 CI가 취소된 경우 그 수정까지 배포하기 위해서다. 수동 CI도 전체를 검사하며 release는 만들지 않는다.
+
+Maven·npm·pip 의존성 캐시를 사용한다. Android의 Gradle 캐시 키에는 Expo prebuild 전부터 존재하는 `package-lock.json`, `app.json`, APK 워크플로 파일이 들어간다. JAR·웹·APK는 해당 실행에서 빌드하고 검증한다.
 
 - Java 17에서 Spring Maven verify 후 JAR를 보관한다.
 - Python 3.12의 고정 의존성으로 ML·전처리·RAG·AWS·컨테이너 단위 테스트를 수행한다. 실제 OpenAI·온비드 호출은 하지 않는다.
@@ -42,7 +46,7 @@ PR에서 명시된 문서·증거 경로만 바뀌면 Git이 실제 병합 커�
 
 ## 배포와 복구
 
-1. 확인된 `AWS_ROLE_ARN`을 포함한 6개 변수가 설정되면 main push의 `DriveMate CI` 성공 완료가 자동 배포를 시작한다. 자동 실행은 이벤트의 CI 실행 번호를 사용하고, GitHub API로 같은 저장소·main push·정확한 ci.yml·성공 완료를 다시 검증한다. 현재 main SHA와 다르면 오래된 실행의 자동 배포를 거절한다. PR·수동 CI·실패 CI는 자동 배포하지 않는다. 수동 배포는 `Deploy reviewed DriveMate ECS release`에 성공한 main push CI 번호를 입력하며, 기존처럼 승인한 과거 실행을 선택할 수 있다.
+1. 실패·취소된 CI, PR, 수동 CI, 이벤트 시점에 이미 지난 SHA는 운영 배포 슬롯에 들어가지 않는다. 운영 슬롯은 실행 1개와 교체 가능한 대기 1개다. 새 후보가 오면 기존 대기 후보를 취소한다. 실행을 시작한 자동 후보는 GitHub API로 트리거한 CI의 저장소·워크플로·브랜치·성공 여부를 확인한다. 슬롯을 기다리는 동안 `main`이 바뀌었다면 현재 SHA에 성공한 `ci.yml` push 실행이 있는지 조회한다. 있으면 그 실행 번호와 SHA로 검증·배포하고, 없으면 AWS 인증 전에 종료한다. 이 과정은 이전 이벤트가 늦게 도착해 최신 후보의 대기 자리를 차지한 경우에도 최신 산출물을 보존한다. 수동 배포는 입력한 성공 실행을 사용하며 같은 운영 슬롯에서 대기한다.
 2. 해당 소스 SHA로 checkout하고 그 실행의 artifact만 받아 ZIP 정체성·허용 경로·전체/파일 해시를 검사한다.
 3. `deploy_ecs.py stage`는 JAR/dist만 새 checkout에 꺼낸다. 기존 파일은 덮어쓰지 않는다. `prepare_context.py`가 허용된 코드만 새 context로 모은다.
 4. OIDC로 인증하여 linux/amd64 이미지를 빌드하고 ECR에 소스 SHA 태그로 올린다. 저장소는 제외 규칙 없는 IMMUTABLE이어야 한다. 같은 SHA가 이미 있으면 재사용하며, 실행에는 `repository@sha256:...` digest를 사용한다. Docker 인증은 임시 config에만 저장한다.
@@ -66,7 +70,7 @@ cycle은 별도 스택에서 운영한다. 일일 요청은 03:00 KST에 예약�
 ```bash
 python -m unittest discover -s infra/aws -p test_deploy_ecs.py -v
 python -m unittest discover -s infra/aws -p test_cycle_worker.py -v
-node --test scripts/test-deploy-workflow.cjs
+node --test scripts/test-ci-workflow.cjs scripts/test-deploy-workflow.cjs
 cfn-lint --format json --regions ap-northeast-2 -t infra/aws/cicd-ecs.json
 ```
 

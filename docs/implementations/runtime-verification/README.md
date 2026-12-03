@@ -55,3 +55,14 @@ PostgreSQL의 임시 세션 100,000개 중 100개가 만료된 상태에서 `EXP
 | DB·worker | PostgreSQL 18과 pgvector에서 TLS, 재기동 후 차량 보존, 4개 동시 등록 중 3개 성공, 검색, 합성 모델 0·6·12개월 시뮬레이션을 확인했다. 별도의 로컬 HTTP 요청으로 Python 공매 worker에서 합성 사례 3건을 읽고, 상담 worker에서 외부 모델 호출 없이 정비 기록 질문에 응답했다. |
 | Python | worker 테스트 98개, 운영 도구 159개, 기존 FastAPI 테스트 230개와 재시작 검사 통과. 기존 API 분기 포함 커버리지 94%. Ruff 검사와 포맷 검사, 현대 개발자 실험의 오프라인 테스트 149개 통과. |
 | 네이티브 | Android API 37 에뮬레이터와 iOS 26.4 시뮬레이터에서 arm64 Release 앱으로 각각 로컬 비밀번호 계정에 로그인했다. 앱을 완전히 종료하고 다시 열어 계정 화면의 이메일을 확인했다. 로그아웃 후 다시 종료·실행했을 때 두 플랫폼 모두 로그인 화면을 표시했다. iOS 시뮬레이터에는 테스트 앱의 Keychain 접근 entitlement를 사용했다. |
+
+## GitHub Actions 검증
+
+스택 중간 변경은 필요할 때 수동 CI로 확인하고, 자동 검증은 `main` 대상 PR과 최종 병합에 집중한다. 연속 병합 때 대기 순서와 커밋 순서가 다를 수 있어 배포 슬롯에서 현재 SHA와 성공한 CI 실행을 함께 확인한다. ECS 갱신 이후에는 안정화·복구와 웹 버전 전환이 끝날 때까지 슬롯을 유지한다. [실행 조건과 산출물 확인](../../CICD.md)
+
+```sh
+npm ci
+node --test scripts/test-ci-workflow.cjs scripts/test-deploy-workflow.cjs
+python3 -m unittest discover -s scripts -p test_ci_scope.py
+actionlint
+```

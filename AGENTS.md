@@ -12,7 +12,7 @@
 
 - Keep Expo SDK patch dependencies and `package-lock.json` aligned with `npx expo install --check`. Fix compatibility failures with SDK-matched patch updates; do not bypass the CI check or exclude mismatched packages.
 
-- Restore the server-validated account before opening a protected garage. Scope recovery to the issuing URL, preserve the configured password expiry (default 12 hours), renew Google sessions for seven idle days up to 30 days from sign-in, store native credentials in Expo SecureStore, and keep the web bearer out of Web Storage.
+- Restore the server-validated account before opening a protected garage. Scope recovery to the issuing URL, bind the immutable Google deadline to the hash of its full opaque credential, preserve the configured password expiry (default 12 hours), renew Google sessions for seven idle days up to 30 days from sign-in, store native credentials in Expo SecureStore, and keep the web bearer out of Web Storage.
 - Select the Hyundai registration flow on the server from the verified session. Keep official sample preview read-only until the user saves. General accounts require owner consent for vehicle import.
 - Validate due location sessions in a bounded batch and expire positions at their deadline. Start native GPS only on user action and cancel client timers when screens or sources change.
 - Use Spring on 18085, the disposable integration API on 18086 and the static web preview on 18087 for parallel local QA. See [local launch and validation](docs/implementations/runtime-verification/README.md).

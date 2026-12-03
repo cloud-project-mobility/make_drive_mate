@@ -128,7 +128,7 @@ jobs:
       - name: Verify vehicle account switching with a fresh API login quota
         env:
           DRIVEMATE_WEB_STATIC: '1'
-        run: npm run test:integrated -- tests/e2e/vehicle-catalog.spec.ts
+        run: npm run test:integrated -- tests/e2e/vehicle-catalog.spec.ts tests/e2e/local-preview.spec.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: web-dist

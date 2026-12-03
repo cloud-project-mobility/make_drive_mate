@@ -12,7 +12,6 @@ import html
 import json
 import os
 import re
-import sys
 import uuid
 from collections import Counter
 from datetime import UTC, date, datetime
@@ -31,7 +30,9 @@ def timestamp():
 
 def write_json(path, value):
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    temporary.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
+    )
     temporary.replace(path)
 
 
@@ -52,9 +53,13 @@ def copy_verified_raw(source, destination):
     for page in manifest["pages"]:
         relative = PurePosixPath(page["path"])
         if (
-            relative.is_absolute() or ".." in relative.parts or "\\" in page["path"]
-            or len(relative.parts) != 2 or relative.parts[0] != "raw"
-            or relative.suffix != ".json" or str(relative) in seen
+            relative.is_absolute()
+            or ".." in relative.parts
+            or "\\" in page["path"]
+            or len(relative.parts) != 2
+            or relative.parts[0] != "raw"
+            or relative.suffix != ".json"
+            or str(relative) in seen
         ):
             raise ValueError("The collection contains an unsupported raw page path.")
         seen.add(str(relative))
@@ -74,7 +79,9 @@ def copy_verified_raw(source, destination):
 def histogram(values, upper_bounds, labels):
     counts = [0] * len(labels)
     for value in values:
-        index = next((index for index, bound in enumerate(upper_bounds) if value < bound), len(labels) - 1)
+        index = next(
+            (index for index, bound in enumerate(upper_bounds) if value < bound), len(labels) - 1
+        )
         counts[index] += 1
     return [{"label": label, "count": count} for label, count in zip(labels, counts, strict=True)]
 
@@ -83,21 +90,30 @@ def collection_provenance(mode, collection):
     """Keep calls made here separate from unverified upstream collection history."""
     source_format = collection.get("source_format", "onbid-api-v1")
     imported = source_format == "onbid-export-v1"
-    original_calls = collection.get("original_request_count",
-                                    None if imported else collection["request_count"])
+    original_calls = collection.get(
+        "original_request_count", None if imported else collection["request_count"]
+    )
     return {
-        "mode": mode, "date_start": collection["date_start"], "date_end": collection["date_end"],
+        "mode": mode,
+        "date_start": collection["date_start"],
+        "date_end": collection["date_end"],
         "api_calls_this_run": 0 if mode == "reuse" else collection["request_count"],
         "original_collection_calls": original_calls,
         "source_format": source_format,
-        "complete_scope": collection.get("complete_scope", "local_import" if imported else "api_collection"),
+        "complete_scope": collection.get(
+            "complete_scope", "local_import" if imported else "api_collection"
+        ),
         "upstream_collection_verified": collection.get(
-            "upstream_collection_verified", False if imported else collection.get("complete") is True),
+            "upstream_collection_verified",
+            False if imported else collection.get("complete") is True,
+        ),
     }
 
 
 def aggregate_summary(run_id, run_dir, mode, quality, metrics, collection):
-    with (run_dir / "data/processed/passenger_clean.csv").open(encoding="utf-8-sig", newline="") as handle:
+    with (run_dir / "data/processed/passenger_clean.csv").open(
+        encoding="utf-8-sig", newline=""
+    ) as handle:
         rows = list(csv.DictReader(handle))
     with (run_dir / "model/test_predictions.csv").open(encoding="utf-8-sig", newline="") as handle:
         predictions = list(csv.DictReader(handle))
@@ -106,23 +122,48 @@ def aggregate_summary(run_id, run_dir, mode, quality, metrics, collection):
     model_counts = Counter(safe_label(row["model"]) for row in rows)
     charts = {
         "price_histogram": histogram(
-            prices, [1e6, 2e6, 3e6, 5e6, 1e7, 2e7, 5e7, 1e8],
-            ["100만원 미만", "100~200만원", "200~300만원", "300~500만원", "500~1천만원",
-             "1천~2천만원", "2천~5천만원", "5천만원~1억원", "1억원 이상"],
+            prices,
+            [1e6, 2e6, 3e6, 5e6, 1e7, 2e7, 5e7, 1e8],
+            [
+                "100만원 미만",
+                "100~200만원",
+                "200~300만원",
+                "300~500만원",
+                "500~1천만원",
+                "1천~2천만원",
+                "2천~5천만원",
+                "5천만원~1억원",
+                "1억원 이상",
+            ],
         ),
-        "top_models": [{"label": label, "count": count} for label, count in model_counts.most_common(12)],
-        "monthly_counts": [{"label": label, "count": count} for label, count in quality["clean_month_counts"].items()],
+        "top_models": [
+            {"label": label, "count": count} for label, count in model_counts.most_common(12)
+        ],
+        "monthly_counts": [
+            {"label": label, "count": count}
+            for label, count in quality["clean_month_counts"].items()
+        ],
         "category_counts": [
             {"label": safe_label(label), "count": count}
-            for label, count in sorted(quality["category_counts"].items(), key=lambda item: -item[1])
+            for label, count in sorted(
+                quality["category_counts"].items(), key=lambda item: -item[1]
+            )
         ],
         "model_comparison": [
             {"label": label, "mae_manwon": values["mae_krw"] / 10000}
             for label, values in metrics["validation_scores"].items()
         ],
         "absolute_error_histogram": histogram(
-            errors, [5e5, 1e6, 2e6, 5e6, 1e7],
-            ["50만원 미만", "50~100만원", "100~200만원", "200~500만원", "500~1천만원", "1천만원 이상"],
+            errors,
+            [5e5, 1e6, 2e6, 5e6, 1e7],
+            [
+                "50만원 미만",
+                "50~100만원",
+                "100~200만원",
+                "200~500만원",
+                "500~1천만원",
+                "1천만원 이상",
+            ],
         ),
     }
     return {
@@ -134,10 +175,15 @@ def aggregate_summary(run_id, run_dir, mode, quality, metrics, collection):
         "production_promoted": False,
         "source": collection_provenance(mode, collection),
         "quality": {
-            "raw_rows": quality["raw_rows"], "passenger_rows": quality["passenger_category_rows"],
-            "clean_rows": quality["clean_passenger_rows"], "excluded_rows": quality["excluded_rows"],
+            "raw_rows": quality["raw_rows"],
+            "passenger_rows": quality["passenger_category_rows"],
+            "clean_rows": quality["clean_passenger_rows"],
+            "excluded_rows": quality["excluded_rows"],
             "usable_percent_of_passenger": quality["usable_percent_of_passenger"],
-            "missing_rates": {field: values["percent"] for field, values in quality["missing_among_passenger"].items()},
+            "missing_rates": {
+                field: values["percent"]
+                for field, values in quality["missing_among_passenger"].items()
+            },
             "exclusion_reason_counts": quality["exclusion_reason_counts"],
             "exact_duplicate_rows": quality["exact_duplicate_rows"],
             "repeated_vehicle_groups": quality["repeated_vehicle_groups"],
@@ -147,7 +193,9 @@ def aggregate_summary(run_id, run_dir, mode, quality, metrics, collection):
             "validation_scores": metrics["validation_scores"],
             "test_metrics": metrics["test_metrics"],
             "service_support_audit": metrics["service_support_audit"],
-            "split_counts": {name: segment["rows"] for name, segment in metrics["split"]["segments"].items()},
+            "split_counts": {
+                name: segment["rows"] for name, segment in metrics["split"]["segments"].items()
+            },
             "source_sha256": metrics["source_sha256"],
         },
         "charts": charts,
@@ -155,7 +203,8 @@ def aggregate_summary(run_id, run_dir, mode, quality, metrics, collection):
         "review_required": [
             "New model artifacts are candidates; serving-model promotion is a separate review.",
             "Auction prices are not verified retail or dealer-offer prices.",
-            "Report conditional supported-subset metrics together with full test metrics and coverage.",
+            "Report conditional supported-subset metrics together with full test "
+            "metrics and coverage.",
         ],
     }
 
@@ -166,9 +215,10 @@ def bar_svg(title, rows, value_field="count", unit="건", color="#17838b"):
     maximum = max([float(row[value_field]) for row in rows] or [1]) or 1
     drawing = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img">',
-        f'<title>{html.escape(title)}</title>',
+        f"<title>{html.escape(title)}</title>",
         '<rect width="100%" height="100%" fill="#fff" rx="14"/>',
-        f'<text x="20" y="30" font-size="17" font-weight="700" fill="#122b3c">{html.escape(title)}</text>',
+        '<text x="20" y="30" font-size="17" font-weight="700" fill="#122b3c">'
+        f"{html.escape(title)}</text>",
     ]
     for index, row in enumerate(rows):
         y = 54 + index * row_height
@@ -177,11 +227,16 @@ def bar_svg(title, rows, value_field="count", unit="건", color="#17838b"):
         label = safe_label(row["label"])
         short = label if len(label) < 22 else label[:20] + "…"
         formatted = f"{value:,.1f}" if value_field != "count" else f"{int(value):,}"
-        drawing.extend([
-            f'<text x="20" y="{y + 16}" font-size="13" fill="#43566a"><title>{html.escape(label)}</title>{html.escape(short)}</text>',
-            f'<rect x="{left}" y="{y}" width="{length:.2f}" height="23" fill="{color}" rx="4"/>',
-            f'<text x="{left + length + 9:.2f}" y="{y + 16}" font-size="12" fill="#122b3c">{formatted}{unit}</text>',
-        ])
+        drawing.extend(
+            [
+                f'<text x="20" y="{y + 16}" font-size="13" fill="#43566a"><title>'
+                f"{html.escape(label)}</title>{html.escape(short)}</text>",
+                f'<rect x="{left}" y="{y}" width="{length:.2f}" height="23" '
+                f'fill="{color}" rx="4"/>',
+                f'<text x="{left + length + 9:.2f}" y="{y + 16}" font-size="12" '
+                f'fill="#122b3c">{formatted}{unit}</text>',
+            ]
+        )
     return "".join(drawing) + "</svg>"
 
 
@@ -195,14 +250,52 @@ def render_reports(summary, run_dir):
     ]
     definitions = [
         ("quality", "수집에서 분석까지 남은 데이터", quality_rows, "count", "행"),
-        ("missing", "승용차 범주의 결측률 (정제 전)",
-         [{"label": field, "percent": rate or 0} for field, rate in summary["quality"]["missing_rates"].items()], "percent", "%"),
-        ("price_histogram", "정제 차량의 공매 낙찰가 분포", summary["charts"]["price_histogram"], "count", "행"),
-        ("top_models", "관측이 많은 모델 · 상위 12개", summary["charts"]["top_models"], "count", "행"),
-        ("monthly_counts", "개찰 월별 정제 건수", summary["charts"]["monthly_counts"], "count", "행"),
+        (
+            "missing",
+            "승용차 범주의 결측률 (정제 전)",
+            [
+                {"label": field, "percent": rate or 0}
+                for field, rate in summary["quality"]["missing_rates"].items()
+            ],
+            "percent",
+            "%",
+        ),
+        (
+            "price_histogram",
+            "정제 차량의 공매 낙찰가 분포",
+            summary["charts"]["price_histogram"],
+            "count",
+            "행",
+        ),
+        (
+            "top_models",
+            "관측이 많은 모델 · 상위 12개",
+            summary["charts"]["top_models"],
+            "count",
+            "행",
+        ),
+        (
+            "monthly_counts",
+            "개찰 월별 정제 건수",
+            summary["charts"]["monthly_counts"],
+            "count",
+            "행",
+        ),
         ("category_counts", "원본 차량 범주", summary["charts"]["category_counts"], "count", "행"),
-        ("model_comparison", "검증 MAE · 낮을수록 좋음", summary["charts"]["model_comparison"], "mae_manwon", "만원"),
-        ("absolute_error_histogram", "최종 시험의 절대오차 분포", summary["charts"]["absolute_error_histogram"], "count", "행"),
+        (
+            "model_comparison",
+            "검증 MAE · 낮을수록 좋음",
+            summary["charts"]["model_comparison"],
+            "mae_manwon",
+            "만원",
+        ),
+        (
+            "absolute_error_histogram",
+            "최종 시험의 절대오차 분포",
+            summary["charts"]["absolute_error_histogram"],
+            "count",
+            "행",
+        ),
     ]
     panels = []
     for name, title, rows, field, unit in definitions:
@@ -218,29 +311,100 @@ def render_reports(summary, run_dir):
     original_calls = source["original_collection_calls"]
     original_calls_label = "미확인" if original_calls is None else f"{original_calls:,}회"
     upstream_note = (
-        "파일 가져오기 결과입니다. 파일의 해시·건수·기간을 검사했지만 최초 API 수집의 완전성은 검증하지 않았습니다."
-        if source.get("upstream_collection_verified") is False else ""
+        "파일 가져오기 결과입니다. 파일의 해시·건수·기간을 검사했지만 최초 API "
+        "수집의 완전성은 검증하지 않았습니다."
+        if source.get("upstream_collection_verified") is False
+        else ""
     )
-    page = f'''<!doctype html><html lang="ko"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>DriveMate 데이터 사이클</title>
-<style>body{{margin:0;background:#edf3f6;color:#122b3c;font:15px/1.6 system-ui,sans-serif}}main{{max-width:1280px;margin:auto;padding:36px 24px}}h1{{font-size:32px;margin:8px 0}}.eyebrow{{color:#17838b;font-weight:700;letter-spacing:.08em}}.cards,.grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}.cards{{grid-template-columns:repeat(4,minmax(0,1fr));margin:26px 0}}.card,.note,.panel{{background:white;border:1px solid #dae5eb;border-radius:16px;padding:18px}}.number{{font-size:26px;font-weight:750}}.label{{color:#526678;font-size:13px}}.note{{margin-bottom:20px;border-left:5px solid #d99523}}.panel{{padding:7px}}svg{{width:100%;height:auto;font-family:system-ui,sans-serif}}footer{{margin:24px 0;color:#526678;font-size:13px}}@media(max-width:750px){{.cards,.grid{{grid-template-columns:1fr}}main{{padding:20px 12px}}}}</style>
-<main><div class="eyebrow">DRIVEMATE · DATA CYCLE</div><h1>수집부터 설명 가능한 평가까지</h1>
-<p>{source['date_start']} ~ {source['date_end']} · {html.escape(summary['run_id'])} · {html.escape(source['mode'])} 실행</p>
-<p>이번 실행 API 호출 {source['api_calls_this_run']:,}회 · 원수집 API 호출 {original_calls_label}. {upstream_note}</p>
-<div class="cards"><div class="card"><div class="label">수집 원본</div><div class="number">{summary['quality']['raw_rows']:,}행</div></div>
-<div class="card"><div class="label">단일 차량 정제</div><div class="number">{summary['quality']['clean_rows']:,}행</div></div>
-<div class="card"><div class="label">전체 시험 MAE</div><div class="number">{model['test_metrics']['mae_manwon']:,.2f}만원</div></div>
-<div class="card"><div class="label">시험 자료 중 가격 제공 대상</div><div class="number">{audit['supported_percent']:.2f}%</div></div></div>
-<div class="note"><strong>공매 낙찰가를 평가한 결과입니다.</strong> 소비자 시세와 다릅니다. 선택 모델은 {html.escape(model['selected_model'])}이며,
-검증 구간으로 선택한 뒤 최종 시험 {model['test_metrics']['rows']:,}행을 평가했습니다.
-가격 제공 대상 {audit['supported_rows']:,}행의 조건부 MAE는 {conditional_mae}입니다. 조건부 성능은 전체 성능을 대신하지 않습니다.
+    page = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DriveMate 데이터 사이클</title>
+<style>body{{margin:0;
+background:#edf3f6;
+color:#122b3c;
+font:15px/1.6 system-ui,sans-serif}}
+main{{max-width:1280px;
+margin:auto;
+padding:36px 24px}}
+h1{{font-size:32px;
+margin:8px 0}}
+.eyebrow{{color:#17838b;
+font-weight:700;
+letter-spacing:.08em}}
+.cards,.grid{{display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:18px}}
+.cards{{grid-template-columns:repeat(4,minmax(0,1fr));
+margin:26px 0}}
+.card,.note,.panel{{background:white;
+border:1px solid #dae5eb;
+border-radius:16px;
+padding:18px}}
+.number{{font-size:26px;
+font-weight:750}}
+.label{{color:#526678;
+font-size:13px}}
+.note{{margin-bottom:20px;
+border-left:5px solid #d99523}}
+.panel{{padding:7px}}
+svg{{width:100%;
+height:auto;
+font-family:system-ui,sans-serif}}
+footer{{margin:24px 0;
+color:#526678;
+font-size:13px}}
+@media(max-width:750px){{.cards,.grid{{grid-template-columns:1fr}}
+main{{padding:20px 12px}}}}</style>
+<main>
+<div class="eyebrow">DRIVEMATE · DATA CYCLE</div>
+<h1>수집부터 설명 가능한 평가까지</h1>
+<p>{source["date_start"]} ~ {source["date_end"]} ·
+{html.escape(summary["run_id"])} · {html.escape(source["mode"])} 실행</p>
+<p>이번 실행 API 호출 {source["api_calls_this_run"]:,}회 · 
+원수집 API 호출 {original_calls_label}. {upstream_note}</p>
+<div class="cards">
+<div class="card">
+<div class="label">수집 원본</div>
+<div class="number">{summary["quality"]["raw_rows"]:,}행</div>
+</div>
+<div class="card">
+<div class="label">단일 차량 정제</div>
+<div class="number">{summary["quality"]["clean_rows"]:,}행</div>
+</div>
+<div class="card">
+<div class="label">전체 시험 MAE</div>
+<div class="number">{model["test_metrics"]["mae_manwon"]:,.2f}만원</div>
+</div>
+<div class="card">
+<div class="label">시험 자료 중 가격 제공 대상</div>
+<div class="number">{audit["supported_percent"]:.2f}%</div>
+</div>
+</div>
+<div class="note">
+<strong>공매 낙찰가를 평가한 결과입니다.</strong> 소비자 시세와 다릅니다. 
+선택 모델은 {html.escape(model["selected_model"])}이며,
+검증 구간으로 선택한 뒤 최종 시험 {model["test_metrics"]["rows"]:,}행을 평가했습니다.
+가격 제공 대상 {audit["supported_rows"]:,}행의 조건부 MAE는 {conditional_mae}입니다. 
+조건부 성능은 전체 성능을 대신하지 않습니다.
 새 모델은 검토 후보로만 저장하며 운영 모델을 자동 교체하지 않습니다.</div>
-<div class="grid">{''.join(panels)}</div><footer>집계 정보만 표시합니다. 원문 물건명·차량 식별번호·API 키는 포함하지 않습니다.
-기간을 달리한 실행은 표본 구성이 다를 수 있습니다. 생성 시각: {html.escape(summary['generated_at'])}</footer></main></html>'''
+<div class="grid">{"".join(panels)}</div>
+<footer>집계 정보만 표시합니다. 원문 물건명·차량 식별번호·API 키는 포함하지 않습니다.
+기간을 달리한 실행은 표본 구성이 다를 수 있습니다. 
+생성 시각: {html.escape(summary["generated_at"])}</footer>
+</main></html>"""
     (run_dir / "report.html").write_text(page, encoding="utf-8")
 
 
-def run_cycle(output_root, *, reuse_run=None, start=None, end=None, env_path=None, max_calls=100, n_estimators=200):
+def run_cycle(
+    output_root,
+    *,
+    reuse_run=None,
+    start=None,
+    end=None,
+    env_path=None,
+    max_calls=100,
+    n_estimators=200,
+):
     if not 1 <= max_calls <= 100:
         raise ValueError("The collection request budget must be between 1 and 100.")
     if reuse_run is None and (start is None or end is None):
@@ -255,9 +419,13 @@ def run_cycle(output_root, *, reuse_run=None, start=None, end=None, env_path=Non
     run_dir = output_root / "runs" / run_id
     run_dir.mkdir(parents=True)
     manifest = {
-        "schema_version": SCHEMA_VERSION, "run_id": run_id, "status": "running",
-        "started_at": timestamp(), "mode": "reuse" if reuse_run else "collect",
-        "production_promoted": False, "stages": [],
+        "schema_version": SCHEMA_VERSION,
+        "run_id": run_id,
+        "status": "running",
+        "started_at": timestamp(),
+        "mode": "reuse" if reuse_run else "collect",
+        "production_promoted": False,
+        "stages": [],
         "code_sha256": {
             name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
             for name in ("onbid_data.py", "onbid_model.py", "onbid_pipeline.py")
@@ -289,7 +457,9 @@ def run_cycle(output_root, *, reuse_run=None, start=None, end=None, env_path=Non
         quality = preprocess(data_dir)
         finish()
         begin("train_and_evaluate")
-        metrics = train(data_dir / "processed/passenger_clean.csv", run_dir / "model", n_estimators, n_jobs=2)
+        metrics = train(
+            data_dir / "processed/passenger_clean.csv", run_dir / "model", n_estimators, n_jobs=2
+        )
         finish()
         begin("aggregate")
         summary = aggregate_summary(run_id, run_dir, manifest["mode"], quality, metrics, collection)
@@ -330,15 +500,37 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
-        result = run_cycle(args.output_root, reuse_run=args.reuse_run, start=args.start, end=args.end,
-                           env_path=args.env, max_calls=args.max_calls, n_estimators=args.n_estimators)
-        print(json.dumps({"run_id": result["run_id"], "status": result["status"],
-                          "clean_rows": result["quality"]["clean_rows"], "production_promoted": False}))
+        result = run_cycle(
+            args.output_root,
+            reuse_run=args.reuse_run,
+            start=args.start,
+            end=args.end,
+            env_path=args.env,
+            max_calls=args.max_calls,
+            n_estimators=args.n_estimators,
+        )
+        print(
+            json.dumps(
+                {
+                    "run_id": result["run_id"],
+                    "status": result["status"],
+                    "clean_rows": result["quality"]["clean_rows"],
+                    "production_promoted": False,
+                }
+            )
+        )
         return 0
     except Exception as error:
         # Provider messages and filesystem errors can contain private request/path data.
-        print(json.dumps({"status": "failed", "error_type": type(error).__name__,
-                          "message": "Inspect the run manifest; request details are omitted."}))
+        print(
+            json.dumps(
+                {
+                    "status": "failed",
+                    "error_type": type(error).__name__,
+                    "message": "Inspect the run manifest; request details are omitted.",
+                }
+            )
+        )
         return 1
 
 

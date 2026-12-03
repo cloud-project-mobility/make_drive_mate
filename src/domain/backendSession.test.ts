@@ -149,6 +149,7 @@ function providerHarness(
       };
     if (name === '@react-native-async-storage/async-storage')
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };
+    if (name === '../services/sessionPersistence') return { rememberSession: async () => {}, forgetSession: async () => {}, restoreSession: async () => null };
     if (name === '../services/backend')
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
     if (name === '../services/notifications') return { logoutWebReminders: async () => {}, resumeWebPushSession: async () => null };

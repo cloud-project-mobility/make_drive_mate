@@ -355,7 +355,9 @@ export class BackendClient {
     return this.validated(
       '/auth/session/bind',
       (value): value is { proof: string } =>
-        object(value) && typeof value.proof === 'string' && /^[A-Za-z0-9_-]{21}$/.test(value.proof),
+        object(value) &&
+        typeof value.proof === 'string' &&
+        /^[A-Za-z0-9_-]{21}(?:\.[0-9]{1,16})?$/.test(value.proof),
       { method: 'POST', credentials: 'include', timeoutMs: 5000 },
     );
   }

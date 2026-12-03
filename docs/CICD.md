@@ -50,12 +50,12 @@ Maven·npm·pip 의존성 캐시를 사용한다. Android의 Gradle 캐시 키�
 2. 해당 소스 SHA로 checkout하고 그 실행의 artifact만 받아 ZIP 정체성·허용 경로·전체/파일 해시를 검사한다.
 3. `deploy_ecs.py stage`는 JAR/dist만 새 checkout에 꺼낸다. 기존 파일은 덮어쓰지 않는다. `prepare_context.py`가 허용된 코드만 새 context로 모은다.
 4. OIDC로 인증하여 linux/amd64 이미지를 빌드하고 ECR에 소스 SHA 태그로 올린다. 저장소는 제외 규칙 없는 IMMUTABLE이어야 한다. 같은 SHA가 이미 있으면 재사용하며, 실행에는 `repository@sha256:...` digest를 사용한다. Docker 인증은 임시 config에만 저장한다.
-5. 빌드 뒤 OIDC 자격 증명을 다시 받아 배포·복구 시간을 확보한다. 서비스가 안정된 단일 task인지, API family·Fargate·awsvpc·api/nginx 두 health check·회로 차단기 rollback·0/100 배포 비율인지 확인한다.
+5. 빌드 뒤 OIDC 자격 증명을 다시 받아 배포·복구 시간을 확보한다. 서비스가 안정된 단일 task인지, API family·Fargate·awsvpc·api/nginx 두 health check·회로 차단기 rollback·허용된 배포 비율(100/200 또는 0/100)을 확인한다.
 6. 자동 모드는 이미지 빌드·업로드 뒤 ECS 배포 직전에도 main SHA를 다시 조회한다. 준비 중 main이 바뀌면 ECS 갱신을 시작하지 않는다. 수동 모드에는 이 최신 SHA 제한을 적용하지 않는다. 기본 모드는 현재 task의 역할·환경·비밀 참조·볼륨·CPU/메모리를 유지하고 두 컨테이너의 이미지를 같은 digest로 교체한다. Hyundai Sample 설정을 명시하면 API 컨테이너의 해당 환경 플래그와 비밀 참조도 함께 반영한다. 준비 중 서비스가 바뀌면 중단한다.
 7. 새 revision으로 갱신하고 최대 약 20분 안정화를 기다린다. waiter가 성공해도 **기대한 새 revision이 COMPLETED인지** 재확인한다. 회로 차단기가 이전 revision으로 복구한 경우는 배포 실패다.
 8. 실패하면 이번/이전 revision일 때만 이전 revision 복구 및 안정화를 확인한다. 다른 운영자 revision이 관찰되면 덮어쓰지 않는다. 복구 미확인은 재시도 전에 ECS를 점검한다. 비밀 없는 image.json/ecs-deployment.json을 artifact로 남긴다.
 
-위치 중계가 단일 프로세스 메모리를 사용하므로 task 1개, minimumHealthyPercent 0 / maximumPercent 100의 **중단 배포**를 유지한다. 연결이 끊기면 사용자가 다시 공유를 시작해야 한다. workflow는 같은 배포를 직렬화하지만 콘솔/다른 도구를 잠그지 않으므로 배포 중 수동 갱신을 병행하지 않는다.
+서울 서비스 템플릿은 ECS 배포 비율을 100/200으로 설정한다. 이전 0/100 서비스도 배포 도구가 지원한다. 운영 배포 슬롯은 ECS 안정화, 실패 시 복구, 필요한 웹 버전 전환이 끝날 때까지 유지한다. 같은 서비스에 콘솔이나 다른 도구로 갱신을 병행하면 이 잠금이 적용되지 않는다. [서울 서비스 정의](../infra/aws/google-seoul-service.json)
 
 모델/RAG/개인 데이터는 이미지에 없다. 컨테이너는 현재 task의 비공개 release 위치와 SHA를 유지해 허용된 데이터 파일만 가져온다. CD는 이 위치나 운영 모델을 변경하지 않는다. 의존성은 새 이미지에서 고정 requirements로 설치·검사한다. DB 스키마·모델 인터페이스는 별도 호환성 검토가 필요하며 이미지 rollback은 DB 변경을 취소하지 않는다.
 

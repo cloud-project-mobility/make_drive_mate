@@ -341,6 +341,13 @@ async function openServiceAccount(page: Page, baseURL: string, successfulRegistr
       await route.fulfill({ status: 200, json: { configured: false } });
       return;
     }
+    if (requested.pathname === '/api/v1/auth/session/bind') {
+      expect(route.request().headers().authorization).toBe(
+        'Bearer synthetic-service-session-token',
+      );
+      await route.fulfill({ status: 404, json: { error: { code: 'unsupported' } } });
+      return;
+    }
     // The public reference catalog is read on mount, independently of account actions.
     if (
       requested.pathname !== '/api/v1/vehicle-catalog' &&
@@ -599,24 +606,21 @@ test('real local account stores a revisioned backup, restores after confirmation
   );
   const storage = await page.evaluate(() => JSON.stringify(localStorage));
   expect(storage).not.toContain('access_token');
+  expect(storage).not.toContain(credentials.token);
   expect(storage).not.toContain(credentials.password);
+  const restore = page.waitForResponse((r) => r.url().endsWith('/auth/session/resume'));
   await page.reload();
-  await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '서버 설정 펼치기', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveValue(
-    backendUrl!,
-  );
-  await page
-    .getByRole('textbox', { name: '테스트 계정 이메일', exact: true })
-    .fill(credentials.email);
-  await page.getByLabel('테스트 계정 비밀번호', { exact: true }).fill(credentials.password);
-  await page.getByRole('button', { name: '로컬 서버 로그인', exact: true }).click();
+  expect((await restore).status()).toBe(200);
+  await expect(page.getByText(credentials.email, { exact: true })).toBeVisible();
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
     await page.getByRole('button', { name: /^데이터 관리(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(page.getByText(/서버 버전 1 · 차량 3대/)).toBeVisible();
   await page.getByRole('button', { name: '로컬 서버 로그아웃', exact: true }).click();
   await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('@drivemate/session:v1'))).toBeNull();
 });
 
 test('real mock providers import timed and all-day events, calculate selected coordinates, and preserve source labels', async ({

@@ -360,7 +360,7 @@ main{{padding:20px 12px}}}}</style>
 <h1>수집부터 설명 가능한 평가까지</h1>
 <p>{source["date_start"]} ~ {source["date_end"]} ·
 {html.escape(summary["run_id"])} · {html.escape(source["mode"])} 실행</p>
-<p>이번 실행 API 호출 {source["api_calls_this_run"]:,}회 · 
+<p>이번 실행 API 호출 {source["api_calls_this_run"]:,}회 ·
 원수집 API 호출 {original_calls_label}. {upstream_note}</p>
 <div class="cards">
 <div class="card">
@@ -381,15 +381,15 @@ main{{padding:20px 12px}}}}</style>
 </div>
 </div>
 <div class="note">
-<strong>공매 낙찰가를 평가한 결과입니다.</strong> 소비자 시세와 다릅니다. 
+<strong>공매 낙찰가를 평가한 결과입니다.</strong> 소비자 시세와 다릅니다.
 선택 모델은 {html.escape(model["selected_model"])}이며,
 검증 구간으로 선택한 뒤 최종 시험 {model["test_metrics"]["rows"]:,}행을 평가했습니다.
-가격 제공 대상 {audit["supported_rows"]:,}행의 조건부 MAE는 {conditional_mae}입니다. 
+가격 제공 대상 {audit["supported_rows"]:,}행의 조건부 MAE는 {conditional_mae}입니다.
 조건부 성능은 전체 성능을 대신하지 않습니다.
 새 모델은 검토 후보로만 저장하며 운영 모델을 자동 교체하지 않습니다.</div>
 <div class="grid">{"".join(panels)}</div>
 <footer>집계 정보만 표시합니다. 원문 물건명·차량 식별번호·API 키는 포함하지 않습니다.
-기간을 달리한 실행은 표본 구성이 다를 수 있습니다. 
+기간을 달리한 실행은 표본 구성이 다를 수 있습니다.
 생성 시각: {html.escape(summary["generated_at"])}</footer>
 </main></html>"""
     (run_dir / "report.html").write_text(page, encoding="utf-8")

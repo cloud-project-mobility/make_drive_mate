@@ -151,8 +151,18 @@ function providerHarness(
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };
     if (name === '../services/backend')
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
-    if (name === '../services/notifications') return { logoutWebReminders: async () => {}, resumeWebPushSession: async () => null };
+    if (name === '../services/notifications')
+      return { logoutWebReminders: async () => {}, resumeWebPushSession: async () => null };
     if (name === '../services/googleLogin') return googleLogin;
+    if (name === '../services/savedSession')
+      return {
+        savedSession: {
+          available: () => false,
+          forget: async () => {},
+          restore: async () => null,
+          remember: async (_client: BackendClient, value: BackendSession) => value,
+        },
+      };
     if (name === '../services/hyundaiMock') return hyundaiMock;
     throw new Error(`Unexpected provider dependency: ${name}`);
   };
@@ -323,7 +333,7 @@ test('Android release uses its deployed HTTPS service and prevents local server 
     development: false,
   });
   const scope = harness.render();
-  assert.equal(scope.url, 'https://d2a3l7qimjk3ir.cloudfront.net');
+  assert.equal(scope.url, 'https://d3p5p0ti3es5d7.cloudfront.net');
   assert.equal(scope.editableServer, false);
   await assert.rejects(scope.configure('http://127.0.0.1:18085'), /자동으로 연결/);
 });
@@ -403,7 +413,7 @@ test('a login superseded by a server change discards and revokes its late token 
   ]);
 });
 
-test('old session timers and unauthorized responses cannot invalidate a newer account', async () => {
+test('old session timers and unauthorized responses cannot invalidate a newer account', async (t) => {
   let account = 'first';
   const harness = providerHarness(async (url) => {
     if (url.endsWith('/state'))
@@ -426,6 +436,8 @@ test('old session timers and unauthorized responses cannot invalidate a newer ac
   scope = harness.render();
   assert.equal(scope.session?.user.id, 'second');
   assert.equal(scope.isCurrentClient(scope.client), true);
+  const expiredAt = Date.parse(scope.session!.expires_at) + 1;
+  t.mock.method(Date, 'now', () => expiredAt);
   harness.timers.at(-1)!.run();
   assert.equal(scope.isCurrentClient(scope.client), false);
   assert.equal(harness.render().session, null);

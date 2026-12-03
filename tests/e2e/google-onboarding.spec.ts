@@ -102,6 +102,9 @@ async function fixture(
     calendarWeeks: 0,
     logout: 0,
     googlePopup: 0,
+    resume: 0,
+    resumeOffline: false,
+    sessionRevoked: false,
     browserWarnings: [] as string[],
     places: [] as string[],
     routes: [] as Record<string, unknown>[],
@@ -126,6 +129,7 @@ async function fixture(
     location: '서울시청',
   };
   let cancelledCompletionReleased = false;
+  let remembered = false;
   await page.route(`${api}/**`, async (route) => {
     const url = new URL(route.request().url());
     const response = await page.request.get(
@@ -160,6 +164,31 @@ async function fixture(
   await page.route('**/api/v1/**', async (route) => {
     if (route.request().method() === 'OPTIONS') return fulfill(route, {});
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/session/remember')) {
+      remembered = true;
+      return fulfill(route, {
+        access_token: token,
+        token_type: 'bearer',
+        user: profile,
+        expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+      });
+    }
+    if (path.endsWith('/auth/session/resume')) {
+      calls.resume++;
+      if (calls.resumeOffline) return route.abort('internetdisconnected');
+      if (!remembered || calls.sessionRevoked)
+        return fulfill(
+          route,
+          { error: { code: 'unauthorized', message: '다시 로그인해 주세요.' } },
+          401,
+        );
+      return fulfill(route, {
+        access_token: token,
+        token_type: 'bearer',
+        user: profile,
+        expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+      });
+    }
     if (path.endsWith('/web-push/resume')) {
       expect(route.request().postDataJSON()).toEqual({
         token: 'synthetic-drive-click',
@@ -216,6 +245,7 @@ async function fixture(
       });
     }
     if (path.endsWith('/auth/logout')) {
+      remembered = false;
       calls.logout++;
       return fulfill(route, { ok: true });
     }
@@ -684,6 +714,52 @@ test('direct directions show emergency GPS and only save a drive after confirmat
   }
   expect(setup.calls.calendar).toBe(0);
   expect(setup.calls.calendarWeeks).toBe(0);
+});
+
+test('Google login survives reload without notification permission and logout stays signed out', async ({
+  page,
+}) => {
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  await page.reload();
+  await expect(page.getByRole('button', { name: '주행 시작', exact: true })).toBeVisible();
+  expect(setup.calls.start).toBe(1);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(token);
+  await account(page);
+  await page.getByRole('button', { name: '로그아웃', exact: true }).click();
+  await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  const resumes = setup.calls.resume;
+  await page.reload();
+  await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  expect(setup.calls.resume).toBe(resumes);
+});
+
+test('offline cold restore retains login for retry without another Google consent', async ({
+  page,
+}) => {
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  setup.calls.resumeOffline = true;
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: '저장된 로그인 다시 확인', exact: true }),
+  ).toBeVisible();
+  setup.calls.resumeOffline = false;
+  await page.getByRole('button', { name: '저장된 로그인 다시 확인', exact: true }).click();
+  await expect(page.getByRole('button', { name: '주행 시작', exact: true })).toBeVisible();
+  expect(setup.calls.start).toBe(1);
+});
+
+test('revoked remembered Google login is rejected after reload', async ({ page }) => {
+  const setup = await fixture(page);
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  setup.calls.sessionRevoked = true;
+  await page.reload();
+  await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  await expect(page.getByRole('button', { name: '주행 시작', exact: true })).toHaveCount(0);
 });
 
 test('a cold web app restores the valid account and opens the clicked calendar destination', async ({

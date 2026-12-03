@@ -202,6 +202,29 @@ public class Store {
 
     public Map<String, Object> newGoogleSession(String userId) { return newSession(googleUser(userId)); }
 
+    /** Persist only an already verified Google session. Neither resume nor repeated remember
+     * can move the original 30-day authentication deadline. The idle limit is seven days. */
+    public Map<String, Object> persistentGoogleSession(String token, boolean remember) {
+        return transactions.execute(status -> {
+            long now = System.currentTimeMillis();
+            var rows = jdbc.queryForList("SELECT user_id,expires_at,auth_provider,persistent_expires_at " +
+                    "FROM sessions WHERE token_hash=? FOR UPDATE", digest(token));
+            if (rows.isEmpty()) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
+            var row = rows.get(0);
+            Long deadline = row.get("persistent_expires_at") instanceof Number n ? n.longValue() : null;
+            if (!"google".equals(row.get("auth_provider")) || ((Number) row.get("expires_at")).longValue() <= now
+                    || (!remember && deadline == null) || (deadline != null && deadline <= now))
+                throw new ApiException("unauthorized", "Google 로그인을 다시 확인해 주세요.", 401);
+            var user = googleUser((String) row.get("user_id"));
+            if (deadline == null) deadline = now + 30L * 24 * 3600 * 1000;
+            long expires = Math.min(deadline, now + 7L * 24 * 3600 * 1000);
+            jdbc.update("UPDATE sessions SET expires_at=?,persistent_expires_at=? WHERE token_hash=?",
+                    expires, deadline, digest(token));
+            return Map.of("access_token", token, "token_type", "bearer", "user", user,
+                    "expires_at", Instant.ofEpochMilli(expires).toString());
+        });
+    }
+
     public void logout(String token) { jdbc.update("DELETE FROM sessions WHERE token_hash=?", digest(token)); }
 
     public record SessionIdentity(String userId, String tokenHash, long expiresAt) { }

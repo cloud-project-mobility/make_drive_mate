@@ -4,6 +4,10 @@
 
 [웹에서 열기](https://d3p5p0ti3es5d7.cloudfront.net) · [Android 내부용 APK 1.2.0](https://github.com/cloud-project-mobility/make_drive_mate/releases/download/v1.2.0-internal-20261203/drivemate-internal-release.apk) · [설치·검증 안내](docs/ANDROID-APK.md) · [단계별 개발 기록과 코드](docs/DEVELOPMENT-HISTORY.md)
 
+## 로그인 유지 수정 · version1
+
+앱 재실행 때 Google 로그인이 풀리던 문제를 보안 저장소·HttpOnly 쿠키와 서버 검증으로 수정하는 브랜치입니다. 7일 미사용/30일 절대 만료, 네트워크 오류 재시도, 로그아웃·계정 전환 경합 처리를 포함합니다. [원인·코드 변경·선택 이유·검증 보고서](docs/implementations/google-calendar/session-retention.md). 운영 반영과 새 APK 발행은 별도 릴리스 단계입니다.
+
 ## 차량 분석 변경 · 2026-12-03
 
 차량 분석은 **실제 낙찰 가격 그래프 + GPT 설명**을 사용합니다. 가격 숫자·날짜·유지비 합계는 서버가 원본으로 계산하고, GPT는 확인된 근거를 설명합니다. 실제 운영 반영 여부와 소스 revision은 [배포 실행 기록](https://github.com/cloud-project-mobility/make_drive_mate/actions/workflows/deploy.yml)에서 확인할 수 있습니다.

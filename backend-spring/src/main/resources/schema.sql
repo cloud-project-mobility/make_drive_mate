@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider VARCHAR(16) NOT NULL DEFAULT 'password';
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS persistent_expires_at BIGINT;
 CREATE TABLE IF NOT EXISTS google_identities (
   subject VARCHAR(255) PRIMARY KEY,
   user_id VARCHAR(36) NOT NULL UNIQUE REFERENCES accounts(id) ON DELETE CASCADE,

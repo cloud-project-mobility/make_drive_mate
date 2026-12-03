@@ -119,6 +119,7 @@ function RecordingBanner() {
 }
 function AppShell() {
   const { ready, error, recoveryData, retryStorage, discardCorruptData } = useApp();
+  const { sessionRestoring } = useBackend();
   const { canOpenGarage } = useWorkspaceAccess();
   const [confirm, setConfirm] = useState(false);
   const [recovering, setRecovering] = useState(false);
@@ -135,11 +136,13 @@ function AppShell() {
       document.title = 'DriveMate · 나의 드라이브 메이트';
     }
   }, []);
-  if (!ready)
+  if (!ready || (sessionRestoring && !error))
     return (
       <View style={s.loading}>
         <ActivityIndicator size="large" color={C.primary} />
-        <Text style={s.loadingText}>내 차량 기록을 준비하고 있어요</Text>
+        <Text style={s.loadingText}>
+          {ready ? '저장된 로그인을 확인하고 있어요' : '내 차량 기록을 준비하고 있어요'}
+        </Text>
       </View>
     );
   if (error?.kind === 'load' || error?.kind === 'corrupt')

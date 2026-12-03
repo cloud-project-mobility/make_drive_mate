@@ -1,5 +1,5 @@
 import { useApp } from './AppProvider';
-import { logoutWebReminders, resumeWebPushSession } from '../services/notifications';
+import { logoutWebReminders } from '../services/notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState as NativeAppState, Linking, Platform } from 'react-native';
 import React, {
@@ -25,6 +25,7 @@ import {
   waitForGooglePoll,
 } from '../services/googleLogin';
 import type { GoogleLoginCompletion } from '../services/googleLogin';
+import { savedSession } from '../services/savedSession';
 
 export interface GoogleAuthenticationResult {
   calendarConnected: boolean;
@@ -32,7 +33,7 @@ export interface GoogleAuthenticationResult {
 }
 
 const URL_KEY = '@drivemate/backend-url:v1';
-const productionApi = 'https://d2a3l7qimjk3ir.cloudfront.net';
+const productionApi = 'https://d3p5p0ti3es5d7.cloudfront.net';
 const localApi = 'http://127.0.0.1:18085';
 const secureWeb =
   Platform.OS === 'web' && typeof window !== 'undefined' && window.location.protocol === 'https:';
@@ -55,6 +56,9 @@ interface BackendContextValue {
   editableServer: boolean;
   session: BackendSession | null;
   sessionNotice: string;
+  sessionRestoring: boolean;
+  sessionRetryable: boolean;
+  retrySession: () => Promise<void>;
   client: BackendClient;
   isCurrentClient: (client: BackendClient) => boolean;
   configure: (url: string) => Promise<void>;
@@ -78,6 +82,10 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     null,
   );
   const [url, setUrl] = useState(initialServer);
+  const [serverReady, setServerReady] = useState(!editableServer);
+  const [sessionRestoring, setSessionRestoring] = useState(true);
+  const [sessionRetryable, setSessionRetryable] = useState(false);
+  const resuming = useRef(false);
   const [sessionData, setSessionData] = useState<{ value: BackendSession | null; notice: string }>({
     value: null,
     notice: '',
@@ -87,6 +95,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
   const generation = useRef(0);
   // These refs change synchronously, before React renders the next account/server scope.
   const sessionRef = useRef<BackendSession | null>(null);
+  const rememberedToken = useRef<string | null>(null);
   const urlRef = useRef(url);
   const configuring = useRef(false);
   useEffect(() => {
@@ -115,55 +124,148 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
           setUrl(next);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setServerReady(true);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+  const retrySession = useCallback(async () => {
+    if (!ready || !serverReady || resuming.current || configuring.current || googlePending.current)
+      return;
+    const version = generation.current;
+    const original = sessionRef.current;
+    const startedUrl = urlRef.current;
+    if (original && rememberedToken.current !== original.access_token) return;
+    const current = () => generation.current === version && urlRef.current === startedUrl;
+    resuming.current = true;
+    try {
+      const previous = await savedSession.restore(startedUrl, current);
+      if (!current()) return;
+      if (!previous) {
+        if (original && savedSession.available(startedUrl)) {
+          generation.current += 1;
+          sessionRef.current = null;
+          setSessionData({
+            value: null,
+            notice: '로그인이 만료되거나 해제됐어요. 다시 로그인해 주세요.',
+          });
+        }
+        setSessionRetryable(false);
+        return;
+      }
+      if (
+        original &&
+        (original.user.id !== previous.user.id || original.access_token !== previous.access_token)
+      ) {
+        // A cookie changed in another browser tab. Never replace an active account implicitly.
+        generation.current += 1;
+        sessionRef.current = null;
+        setSessionData({
+          value: null,
+          notice: '다른 탭에서 계정이 바뀌었어요. 로그인 계정을 다시 확인해 주세요.',
+        });
+        setSessionRetryable(false);
+        return;
+      }
+      if (!original) await selectAccountGarage(startedUrl, previous.user.id, current);
+      if (!current()) return;
+      sessionRef.current = previous;
+      rememberedToken.current = previous.access_token;
+      setSessionData({ value: previous, notice: '' });
+      setSessionRetryable(false);
+    } catch {
+      if (current()) {
+        setSessionRetryable(true);
+        setSessionData({
+          value: original,
+          notice: '저장된 로그인을 서버에서 확인하지 못했어요. 연결 후 다시 확인해 주세요.',
+        });
+      }
+    } finally {
+      resuming.current = false;
+      setSessionRestoring(false);
+    }
+  }, [ready, serverReady, selectAccountGarage]);
+  useEffect(() => {
+    if (!ready || !serverReady) return;
+    // The restore awaits storage/network before updating state; this is initial hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void retrySession();
+    const subscription = NativeAppState.addEventListener('change', (state) => {
+      if (state === 'active') void retrySession();
+    });
+    const receive = (event: MessageEvent) => {
+      if (event.data?.type === 'drivemate-drive-action') void retrySession();
+    };
+    const online = () => {
+      void retrySession();
+    };
+    if (Platform.OS === 'web') {
+      navigator.serviceWorker?.addEventListener('message', receive);
+      window.addEventListener('online', online);
+    }
+    return () => {
+      subscription.remove();
+      if (Platform.OS === 'web') {
+        navigator.serviceWorker?.removeEventListener('message', receive);
+        window.removeEventListener('online', online);
+      }
+    };
+  }, [ready, serverReady, url, retrySession]);
   useEffect(() => {
     if (!session) return;
-    const remaining = Date.parse(session.expires_at) - Date.now();
-    const timer = setTimeout(
-      () => {
-        if (sessionRef.current?.access_token !== session.access_token) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const persistent =
+      rememberedToken.current === session.access_token && savedSession.available(url);
+    const tick = async () => {
+      if (!active || sessionRef.current?.access_token !== session.access_token) return;
+      if (persistent) {
+        await retrySession();
+        if (active)
+          timer = setTimeout(() => {
+            void tick();
+          }, 60_000);
+      } else if (Date.parse(session.expires_at) <= Date.now()) {
         generation.current += 1;
         sessionRef.current = null;
         setSessionData({ value: null, notice: '서버 세션이 만료됐어요. 다시 로그인해 주세요.' });
+      }
+    };
+    timer = setTimeout(
+      () => {
+        void tick();
       },
-      Math.max(0, Math.min(remaining, 2_147_483_647)),
+      Math.max(
+        0,
+        Math.min(
+          Date.parse(session.expires_at) - Date.now() - (persistent ? 300_000 : 0),
+          2_147_483_647,
+        ),
+      ),
     );
-    return () => clearTimeout(timer);
-  }, [session]);
-  useEffect(() => {
-    if (!ready || Platform.OS !== 'web' || !secureWeb || sessionRef.current) return;
-    const version = generation.current;
-    let active = true;
-    const current = () => active && generation.current === version && !sessionRef.current;
-    const resume = async () => {
-      const previous = await resumeWebPushSession(new BackendClient(url));
-      if (!previous || !current()) return;
-      await selectAccountGarage(url, previous.user.id, current);
-      if (!current()) return;
-      sessionRef.current = previous;
-      setSessionData({value:previous,notice:''});
+    return () => {
+      active = false;
+      clearTimeout(timer);
     };
-    const receive = (event: MessageEvent) => {
-      if (event.data?.type === 'drivemate-drive-action') void resume().catch(() => {});
-    };
-    void resume().catch(() => {});
-    navigator.serviceWorker?.addEventListener('message',receive);
-    return () => { active = false; navigator.serviceWorker?.removeEventListener('message',receive); };
-  }, [ready, url, selectAccountGarage]);
+  }, [session, url, retrySession]);
   const onUnauthorized = useCallback(() => {
     if (!session || sessionRef.current?.access_token !== session.access_token) return;
     generation.current += 1;
+    void savedSession.forget().catch(() => {});
     sessionRef.current = null;
     setSessionData({
       value: null,
       notice: '서버 세션이 만료되거나 해제됐어요. 기기 기록은 유지돼요. 다시 로그인해 주세요.',
     });
   }, [session]);
-  const client = useMemo(() => new BackendClient(url, session?.access_token), [url, session]);
+  const client = useMemo(
+    () => new BackendClient(url, session?.access_token),
+    [url, session?.access_token],
+  );
   const clientScope = useRef({ client, token: session?.access_token });
   useLayoutEffect(() => {
     clientScope.current = { client, token: session?.access_token };
@@ -203,6 +305,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         throw new BackendError('서버 주소를 저장하는 중이에요. 잠시 뒤 로그인해 주세요.');
       const current = ++generation.current;
       const startedUrl = urlRef.current;
+      await savedSession.forget();
       const next = await new BackendClient(startedUrl).authenticate(mode, email, password);
       if (
         !next.access_token ||
@@ -325,16 +428,30 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
           let notice = result.google_calendar.connected
             ? 'Google 로그인과 캘린더 연결을 완료했어요.'
             : 'Google 로그인은 완료됐어요. 캘린더를 사용하려면 읽기 권한 연결을 완료해 주세요.';
+          let remembered = false;
+          try {
+            issued = await savedSession.remember(
+              new BackendClient(startedUrl, issued.access_token),
+              issued,
+              currentRequest,
+            );
+            remembered = savedSession.available(startedUrl);
+          } catch {
+            await savedSession.forget().catch(() => {});
+            notice += ' 로그인 유지 설정에 실패했어요. 앱을 다시 열면 재로그인이 필요할 수 있어요.';
+          }
           requireCurrent();
           // Commit the accepted session and onboarding synchronously before protected navigation
           // can unmount the sign-in button. Vehicle registration is always a separate user action.
           sessionRef.current = issued;
+          rememberedToken.current = remembered ? issued.access_token : null;
           accepted = true;
           if (!getCurrentState().onboarded) {
             const onboarded = dispatch({ type: 'COMPLETE_ONBOARDING', demo: false });
             if (!onboarded.ok) notice += ' ' + onboarded.error;
           }
           setSessionData({ value: issued, notice });
+          setSessionRetryable(false);
           setGoogleLoginNotice(notice);
           if (originalToken && originalToken !== issued.access_token)
             void new BackendClient(startedUrl, originalToken).logout().catch(() => undefined);
@@ -374,12 +491,18 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     const current = sessionRef.current;
     generation.current += 1;
     sessionRef.current = null;
+    setSessionRetryable(false);
     setSessionData({ value: null, notice });
+    const forgetting = savedSession.forget();
     if (current) {
       const signedOutGeneration = generation.current;
       try {
-        await logoutWebReminders(current.user.id).catch(() => {});
-        await new BackendClient(urlRef.current, current.access_token).logout();
+        try {
+          await forgetting;
+        } finally {
+          await logoutWebReminders(current.user.id).catch(() => {});
+          await new BackendClient(urlRef.current, current.access_token).logout();
+        }
       } catch (error) {
         if (signedOutGeneration === generation.current)
           setSessionData({
@@ -388,7 +511,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
           });
         throw error;
       }
-    }
+    } else await forgetting;
   }, []);
   return (
     <Context.Provider
@@ -397,6 +520,9 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         editableServer,
         session,
         sessionNotice,
+        sessionRestoring,
+        sessionRetryable,
+        retrySession,
         client,
         isCurrentClient,
         configure,

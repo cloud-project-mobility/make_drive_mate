@@ -18,7 +18,7 @@ Google 로그인은 차량을 조회·생성하지 않는다. 기존 계정 차�
 | `POST /api/v1/auth/google/complete`        | `{login_ticket,return_code?}` → `{status:"pending"}` 또는 `{status:"complete",session,google_calendar:{connected},profile}`. 완료 결과는 한 번만 소비. |
 | `GET /api/v1/integrations/google/callback` | 기존 경로 유지. 무작위 state로 로그인 또는 기존 캘린더 연결 흐름을 구분.                                                                               |
 
-Spring 서버가 state, PKCE, nonce, Google ID token 검증과 암호화된 access/refresh token을 관리한다. Spring Security의 Nimbus JWT 검증기로 Google의 고정 HTTPS JWKS에서 서명을 확인하고 issuer·audience·authorized party·만료·nonce·검증된 이메일을 검사한다. Google token과 client secret은 앱에 반환하지 않는다. 앱은 별도 DriveMate 세션만 메모리에 보관하며, 앱을 완전히 종료하면 다시 로그인해야 한다.
+Spring 서버가 state, PKCE, nonce, Google ID token 검증과 암호화된 access/refresh token을 관리한다. Spring Security의 Nimbus JWT 검증기로 Google의 고정 HTTPS JWKS에서 서명을 확인하고 issuer·audience·authorized party·만료·nonce·검증된 이메일을 검사한다. Google token과 client secret은 앱에 반환하지 않는다. 별도 DriveMate 세션은 로그인 완료 뒤 네이티브 보안 저장소 또는 같은 출처 웹의 HttpOnly 쿠키로 유지한다. 재실행 때 서버 확인 후 계정 차고를 복원한다. 7일 미사용 또는 최초 유지 설정으로부터 30일이 지나면 다시 로그인한다. [원인·구현·검증](session-retention.md).
 
 웹 시작 응답은 `drivemate_google_binding` 쿠키를 설정한다. `HttpOnly`, `SameSite=Lax`, `/api/v1` 경로와 HTTPS 배포의 `Secure`를 사용한다. callback과 완료 API 모두 시작한 브라우저의 쿠키를 검사한다. ticket만 아는 다른 브라우저는 세션을 받을 수 없다. 프런트는 Google 시작·완료 API에만 쿠키를 포함한다.
 

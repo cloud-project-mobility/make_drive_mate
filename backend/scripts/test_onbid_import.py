@@ -1,36 +1,54 @@
 """Offline export import, provenance, privacy and clean-data contract regressions."""
+
 import csv
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from onbid_data import DataError, ENDPOINT, decode_export, import_exports, normalize_record, parse_export, preprocess
+from onbid_data import (
+    ENDPOINT,
+    DataError,
+    decode_export,
+    import_exports,
+    normalize_record,
+    parse_export,
+    preprocess,
+)
 from test_onbid_data import award
 
 
 def export(rows, **changes):
-    metadata = {"endpoint": ENDPOINT, "count": len(rows), "totalCount": len(rows),
-                "params": {"opbdDtStart": "20260101", "opbdDtEnd": "20261103"},
-                "collected_at": "2026-11-04 16:11 KST"}
+    metadata = {
+        "endpoint": ENDPOINT,
+        "count": len(rows),
+        "totalCount": len(rows),
+        "params": {"opbdDtStart": "20260101", "opbdDtEnd": "20261103"},
+        "collected_at": "2026-11-04 16:11 KST",
+    }
     metadata.update(changes)
     return {"meta": metadata, "items": rows}
 
 
 class ExportTests(unittest.TestCase):
     def test_json_duplicate_keys_and_non_finite_values_are_rejected(self):
-        for raw in (b'{"meta": {}, "meta": {}, "items": []}', b'{"value": NaN}', b'not-json'):
+        for raw in (b'{"meta": {}, "meta": {}, "items": []}', b'{"value": NaN}', b"not-json"):
             with self.subTest(raw=raw), self.assertRaises(DataError):
                 decode_export(raw)
 
     def test_format_and_metadata_fail_closed(self):
-        for payload in ({}, {"meta": {}, "items": {}}, export([], count=True),
-                        export([], totalCount=1), export([], endpoint=ENDPOINT + "?serviceKey=x"),
-                        export([], collected_at="2026-11-04T16:11"),
-                        export([], params={"opbdDtStart": "20260230", "opbdDtEnd": "20261103"}),
-                        export([], params={"opbdDtStart": "20261103", "opbdDtEnd": "20260101"}),
-                        export([], params={"serviceKey": "test-only-credential"})):
+        for payload in (
+            {},
+            {"meta": {}, "items": {}},
+            export([], count=True),
+            export([], totalCount=1),
+            export([], endpoint=ENDPOINT + "?serviceKey=x"),
+            export([], collected_at="2026-11-04T16:11"),
+            export([], params={"opbdDtStart": "20260230", "opbdDtEnd": "20261103"}),
+            export([], params={"opbdDtStart": "20261103", "opbdDtEnd": "20260101"}),
+            export([], params={"serviceKey": "test-only-credential"}),
+        ):
             with self.subTest(payload=payload), self.assertRaises(DataError):
                 parse_export(payload)
         self.assertEqual(parse_export(export([]))[0], [])
@@ -62,12 +80,14 @@ class ExportTests(unittest.TestCase):
                 preprocess(run)
 
     def test_sale_award_codes_and_age_match_model_contract(self):
-        for changes, expected in (({"pbctStatCd": "0001"}, "not_awarded"),
-                                  ({"pbctStatCd": 10}, "not_awarded"),
-                                  ({"pbctStatCd": None}, "not_awarded"),
-                                  ({"dspsMthodCd": "0002"}, "not_sale"),
-                                  ({"yrmdl": "2027"}, "age_outside_model_contract"),
-                                  ({"yrmdl": "1945"}, "age_outside_model_contract")):
+        for changes, expected in (
+            ({"pbctStatCd": "0001"}, "not_awarded"),
+            ({"pbctStatCd": 10}, "not_awarded"),
+            ({"pbctStatCd": None}, "not_awarded"),
+            ({"dspsMthodCd": "0002"}, "not_sale"),
+            ({"yrmdl": "2027"}, "age_outside_model_contract"),
+            ({"yrmdl": "1945"}, "age_outside_model_contract"),
+        ):
             with self.subTest(changes=changes):
                 row = normalize_record(award(**changes), "2026-11-04", "2026-01-01", "2026-11-03")
                 self.assertIn(expected, row["exclusion_reasons"])
@@ -86,9 +106,18 @@ class ExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             first, second = root / "first.json", root / "second.json"
-            first.write_text(json.dumps(export([award(), award(cltrMngNo="sample-car-2")])) )
-            second.write_text(json.dumps(export([award(), award(cltrMngNo="sample-car-2", scfbAmt="11000000"),
-                                                   award(cltrMngNo="sample-car-3")])) )
+            first.write_text(json.dumps(export([award(), award(cltrMngNo="sample-car-2")])))
+            second.write_text(
+                json.dumps(
+                    export(
+                        [
+                            award(),
+                            award(cltrMngNo="sample-car-2", scfbAmt="11000000"),
+                            award(cltrMngNo="sample-car-3"),
+                        ]
+                    )
+                )
+            )
             baseline = root / "baseline.csv"
             row = normalize_record(award(), "2026-11-04", "2026-01-01", "2026-11-03")
             with baseline.open("w", encoding="utf-8-sig", newline="") as handle:

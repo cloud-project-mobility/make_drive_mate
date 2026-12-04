@@ -106,6 +106,18 @@ class HyundaiGoogleSampleApiTest {
                 .andExpect(jsonPath("$.odometer_km").value(12500));
     }
 
+    @Test void anotherGoogleAccountReachesOwnerConsentAfterTheSampleIsSaved() throws Exception {
+        String eligible = google(EMAIL);
+        save(eligible, details());
+        String other = google("ordinary@example.test");
+        http.perform(get("/api/v1/vehicles/hyundai-registration").header("Authorization", "Bearer " + other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("owner"));
+        http.perform(get(PATH).header("Authorization", "Bearer " + other)).andExpect(status().isForbidden());
+        assertThat(vehicles.list(owner(other))).isEmpty();
+        assertThat(vehicles.list(owner(eligible))).hasSize(1);
+        verify(provider, times(1)).fetch("ICE");
+    }
+
     @Test void refreshPreservesAccumulatedTripDistanceAndChosenIdentity() throws Exception {
         String token = google(EMAIL);
         JsonNode first = save(token, details());

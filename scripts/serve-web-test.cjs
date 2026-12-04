@@ -29,9 +29,22 @@ const types = {
 
 function proxyApi(request, response, url) {
   const headers = { host: api.host, connection: 'close' };
-  for (const name of ['authorization', 'content-type', 'content-length', 'accept', 'origin']) {
+  for (const name of [
+    'authorization',
+    'content-type',
+    'content-length',
+    'accept',
+    'origin',
+    'sec-fetch-site',
+  ]) {
     if (request.headers[name]) headers[name] = request.headers[name];
   }
+  // Loopback cookies span ports. Only DriveMate's scoped browser flows need cookies.
+  const cookies = (request.headers.cookie || '')
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => /^(drivemate_google_binding|drivemate_push_session|drivemate_session)=/.test(part));
+  if (cookies.length) headers.cookie = cookies.join('; ');
   const upstream = http.request(
     {
       hostname: api.hostname,
@@ -49,6 +62,7 @@ function proxyApi(request, response, url) {
         'referrer-policy',
         'x-frame-options',
         'location',
+        'set-cookie',
         'retry-after',
         'access-control-allow-origin',
         'access-control-allow-methods',
@@ -82,6 +96,64 @@ function proxyApi(request, response, url) {
   request.on('aborted', () => upstream.destroy());
   response.on('close', () => upstream.destroy());
   request.pipe(upstream);
+}
+
+// Spring validates the ticket and origin and negotiates the application subprotocol.
+function proxyLocationSocket(request, client, head) {
+  if (
+    !api ||
+    request.method !== 'GET' ||
+    request.url !== '/api/v1/location/stream' ||
+    request.headers.upgrade?.toLowerCase() !== 'websocket'
+  ) {
+    client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  const headers = { host: api.host, connection: 'Upgrade', upgrade: 'websocket' };
+  for (const name of [
+    'origin',
+    'sec-websocket-key',
+    'sec-websocket-version',
+    'sec-websocket-protocol',
+  ]) {
+    if (request.headers[name]) headers[name] = request.headers[name];
+  }
+  const upstream = http.request(api, { path: request.url, headers });
+  const cancel = () => upstream.destroy();
+  client.once('close', cancel);
+  client.on('error', () => client.destroy());
+  upstream.on('error', () => client.destroy());
+  upstream.setTimeout(12_000, cancel);
+  upstream.once('response', (reply) => {
+    reply.resume();
+    client.end(
+      `HTTP/1.1 ${reply.statusCode} Handshake rejected\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+    );
+  });
+  upstream.once('upgrade', (reply, server, pending) => {
+    server.setTimeout(0);
+    client.removeListener('close', cancel);
+    client.once('close', () => server.destroy());
+    server.on('error', () => server.destroy());
+    server.once('close', () => client.destroy());
+    if (client.destroyed) {
+      server.destroy();
+      return;
+    }
+    const fields = [
+      'HTTP/1.1 101 Switching Protocols',
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+    ];
+    for (const name of ['sec-websocket-accept', 'sec-websocket-protocol']) {
+      if (reply.headers[name]) fields.push(`${name}: ${reply.headers[name]}`);
+    }
+    client.write(fields.join('\r\n') + '\r\n\r\n');
+    if (pending.length) client.write(pending);
+    if (head.length) server.write(head);
+    client.pipe(server).pipe(client);
+  });
+  upstream.end();
 }
 
 async function handle(request, response) {
@@ -159,6 +231,7 @@ access(path.join(root, 'index.html'))
       console.error(error.code || 'Preview failed');
       process.exitCode = 1;
     });
+    server.on('upgrade', proxyLocationSocket);
     server.listen(port, '127.0.0.1');
   })
   .catch(() => {

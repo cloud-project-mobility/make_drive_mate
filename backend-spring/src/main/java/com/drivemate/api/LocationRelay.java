@@ -278,27 +278,41 @@ public class LocationRelay implements SessionDisconnect {
 
     void maintain() {
         List<Connection> inspect;
+        List<Connection> due;
+        long tick = clock.millis();
         synchronized (monitor) {
             tickets.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= clock.millis());
             inspect = List.copyOf(connections.values());
+            due = inspect.stream().filter(c -> tick - c.lastPing >= 20_000 || c.identity.expiresAt() <= tick).toList();
+            due.forEach(c -> c.lastPing = tick);
+        }
+        // This snapshot is bounded by the 100-connection cap and is used only for this heartbeat.
+        Set<Connection> checking = Set.copyOf(due);
+        Set<String> active;
+        try {
+            active = store.activeSessions(due.stream().filter(c -> c.identity.expiresAt() > tick)
+                    .map(c -> c.identity.tokenHash()).distinct().toList());
+        } catch (org.springframework.dao.DataAccessException exception) {
+            LOG.warn("Location heartbeat could not validate {} due connections", due.size());
+            due.forEach(c -> close(c.socket.getId(), CloseStatus.SERVER_ERROR));
+            active = Set.of();
         }
         for (Connection connection : inspect) {
             synchronized (lane(connection.identity.userId())) {
                 Delivery expired;
-                boolean checkSession;
+                boolean missedPong;
                 synchronized (monitor) {
                     if (connections.get(connection.socket.getId()) != connection) continue;
                     long now = clock.millis();
                     expired = connection.latest != null && now - connection.updatedAt >= POSITION_TTL_MS ? forget(connection) : null;
-                    checkSession = now - connection.lastPing >= 20_000 || connection.identity.expiresAt() <= now;
-                    if (checkSession) connection.lastPing = now;
+                    missedPong = now - connection.lastPong >= 60_000;
                 }
                 deliver(expired);
-                if (!checkSession) continue;
+                if (!checking.contains(connection)) continue;
                 try {
-                    if (connection.identity.expiresAt() <= clock.millis() || !store.sessionActive(connection.identity)) {
+                    if (connection.identity.expiresAt() <= clock.millis() || !active.contains(connection.identity.tokenHash())) {
                         close(connection.socket.getId(), UNAUTHORIZED);
-                    } else if (clock.millis() - connection.lastPong >= 60_000) {
+                    } else if (missedPong) {
                         close(connection.socket.getId(), CloseStatus.GOING_AWAY);
                     } else {
                         sendFrame(connection, new PingMessage(ByteBuffer.allocate(0)));

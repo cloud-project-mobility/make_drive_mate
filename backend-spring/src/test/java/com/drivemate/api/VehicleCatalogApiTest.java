@@ -71,6 +71,7 @@ class VehicleCatalogApiTest {
         VehicleCatalogEntry entry = firstEntry();
         http.perform(get("/api/v1/vehicle-catalog").param("limit", "1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.vehicles.length()").value(1))
+                .andExpect(jsonPath("$.total").value(jdbc.queryForObject("SELECT COUNT(*) FROM vehicle_catalog", Integer.class)))
                 .andExpect(jsonPath("$.vehicles[0].imageSourceUrl").isString())
                 .andExpect(jsonPath("$.vehicles[0].imageLicenseUrl").isString())
                 .andExpect(jsonPath("$.vehicles[0].representative").value(true))

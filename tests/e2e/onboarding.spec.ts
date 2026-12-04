@@ -335,7 +335,7 @@ test('an owner completes consent in the Hyundai window and refreshes only their 
   await expect(page.getByRole('button', { name: '현대 API로 차량 정보 불러오기' })).toHaveCount(0);
 });
 
-test('returning account login reaches registration but a reload cannot silently save as a signed-out account', async ({
+test('a server without session recovery requires login again before a reloaded form can save', async ({
   page,
   baseURL,
 }) => {

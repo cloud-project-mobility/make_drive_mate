@@ -13,6 +13,7 @@
     "expo-location": "~57.0.24",
     "expo-notifications": "~57.0.26",
     "expo-router": "~57.0.32",
+    "expo-secure-store": "~57.0.4",
     "expo-speech": "~57.0.3",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
@@ -37,7 +38,8 @@
     "eslint-config-expo": "~57.0.2",
     "prettier": "^3.9.10",
     "tsx": "^4.23.15",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "yaml": "2.9.1"
   },
   "scripts": {
     "start": "expo start",

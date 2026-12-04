@@ -44,7 +44,7 @@ cd android
 
 Windows PowerShell에서는 `export NAME=value` 대신 `$env:NAME='value'`, `./gradlew` 대신 `./gradlew.bat`를 사용합니다. 생성 파일은 `android/app/build/outputs/apk/release/app-release.apk`입니다. 생성된 native 폴더나 debug keystore를 공개 저장소에 추가하지 않습니다.
 
-GitHub [Actions](https://github.com/cloud-project-mobility/make_drive_mate/actions)의 `android-apk.yml` 워크플로도 같은 빌드를 수행합니다. 워크플로 파일 자체의 변경 시 실행하며, 이후 앱 소스 변경분은 `Run workflow`로 명시적으로 빌드합니다. 성공한 실행에서 APK, SHA-256 목록, 빌드 요약을 artifact로 받아 사용하며 보관 기간은 7일입니다. 실행 성공 여부는 해당 Actions 기록으로 확인합니다.
+GitHub [Actions](https://github.com/cloud-project-mobility/make_drive_mate/actions)의 `android-apk.yml` 워크플로도 같은 빌드를 수행합니다. 배포할 브랜치를 선택한 뒤 `Run workflow`로 빌드합니다. 성공한 실행에서 APK, SHA-256 목록, 빌드 요약을 artifact로 받아 사용하며 보관 기간은 7일입니다. 실행 성공 여부는 해당 Actions 기록으로 확인합니다.
 
 검사에는 Android SDK의 `apksigner verify --verbose`와 `aapt dump badging`, `aapt dump permissions`를 사용합니다. APK의 `assets/index.android.bundle` 존재 및 AWS HTTPS 주소 포함을 확인하고, 압축을 푼 각 항목에 보관된 서버 비밀값의 UTF-8/UTF-16 원문이 없는지도 별도로 대조합니다.
 

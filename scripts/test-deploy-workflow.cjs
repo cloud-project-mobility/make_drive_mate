@@ -84,3 +84,41 @@ test('check main under lock and immediately before rollout, preserving explicit 
   assert.equal(await checkCurrent(rollout, 'b'.repeat(40)), false);
   assert.equal(await checkCurrent(rollout, 'b'.repeat(40), 'workflow_dispatch'), true);
 });
+
+test('only eligible completions can compete for the one replaceable pending production slot', () => {
+  assert.equal(workflow.concurrency, undefined);
+  assert.deepEqual(deploy.concurrency, { group: 'drivemate-production-deploy', 'cancel-in-progress': false });
+  for (const options of [{ result: 'cancelled' }, { result: 'skipped' }, { upstreamSha: 'b'.repeat(40) }]) {
+    assert.equal(jobAllowed('workflow_run', options), false);
+  }
+});
+
+test('a late candidate that displaced a newer one can only recover the trusted current main artifact', async () => {
+  const main = 'b'.repeat(40);
+  const candidate = { id: 55, head_sha: main };
+  const recovery = await preflight({ main, candidate });
+  assert.deepEqual(recovery.calls, ['run', 'main', 'lookup']);
+  assert.deepEqual(recovery.outputs, { revision: main, run_id: '55' });
+  for (const change of [
+    { head_sha: current }, { event: 'pull_request' }, { head_repository: { full_name: 'other/repo' } },
+    { path: '.github/workflows/other.yml' }, { conclusion: 'failure' }, { status: 'in_progress' },
+  ]) {
+    await assert.rejects(preflight({ main, candidate: { ...candidate, ...change } }),
+      /Only a successful main push|different revision/);
+  }
+  const download = deploy.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
+  assert.equal(download.with['run-id'], '${{ steps.verified.outputs.run_id }}');
+  assert.equal(download.with.name, 'code-release-${{ steps.verified.outputs.revision }}');
+});
+
+test('when the latest CI has not succeeded, neither AWS setup nor publication can start', async () => {
+  assert.deepEqual((await preflight({ main: 'b'.repeat(40) })).outputs, {});
+  for (const step of deploy.steps.slice(1, deploy.steps.indexOf(rollout))) {
+    const guard = step.run?.includes('static_web_cd.py stage')
+      ? "steps.web.outputs.mode == 'static'" : "steps.verified.outputs.revision != ''";
+    assert.equal(step.if, guard, step.name ?? step.uses ?? step.run);
+  }
+  assert.equal(rollout.if, "steps.verified.outputs.revision != ''");
+  const promote = deploy.steps.find(step => step.run?.includes('static_web_cd.py promote'));
+  assert.equal(promote.if, "steps.rollout.outputs.result == 'true' && steps.web.outputs.mode == 'static'");
+});

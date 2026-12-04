@@ -57,6 +57,38 @@ class RuntimeRouteTest {
         return (String) store.register(UUID.randomUUID() + "@example.test", "route-test-password").get("access_token");
     }
 
+    @Test void browserResumesTheOriginalSessionUntilLogout() throws Exception {
+        String token = token();
+        String origin = "http://127.0.0.1:8081";
+        var bound = http.perform(post("/api/v1/auth/session/bind").header("Origin", origin)
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
+        Cookie cookie = bound.getCookie("drivemate_session");
+        org.assertj.core.api.Assertions.assertThat(cookie).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(cookie.isHttpOnly()).isTrue();
+        String proof = json.readTree(bound.getContentAsByteArray()).get("proof").asText();
+        var resume = post("/api/v1/auth/session/resume").cookie(cookie)
+                .contentType("application/json").content(json.writeValueAsBytes(Map.of("proof", proof)));
+        var original = store.activeSession(token);
+        http.perform(resume).andExpect(status().isOk()).andExpect(jsonPath("$.access_token").value(token))
+                .andExpect(jsonPath("$.expires_at").value(java.time.Instant.ofEpochMilli(original.expiresAt()).toString()))
+                .andExpect(jsonPath("$.user.id").value(original.user().get("id")));
+        http.perform(post("/api/v1/auth/session/resume").cookie(cookie)).andExpect(status().isUnauthorized());
+        store.logout(token);
+        http.perform(resume).andExpect(status().isUnauthorized());
+    }
+
+    @Test void nativeRecoveryKeepsTheGoogleIdentityAndRejectsExpiredCredentials() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        String id = store.resolveGoogleIdentity(new GoogleIdentity(UUID.randomUUID().toString(), email, "Test", null, null, null), null);
+        String token = (String) store.newGoogleSession(id).get("access_token");
+        var resume = post("/api/v1/auth/session/resume").header("Authorization", "Bearer " + token);
+        http.perform(resume).andExpect(status().isOk()).andExpect(jsonPath("$.user.auth_provider").value("google"))
+                .andExpect(jsonPath("$.user.email").value(email));
+        jdbc.update("UPDATE sessions SET expires_at=0 WHERE user_id=?", id);
+        http.perform(resume).andExpect(status().isUnauthorized());
+    }
+
     @Test void planningAndReportsUseAuthenticatedLocalSources() throws Exception {
         String auth = "Bearer " + token();
         http.perform(get("/api/v1/places").param("q","서울").header("Authorization", auth))

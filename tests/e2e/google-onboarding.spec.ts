@@ -86,6 +86,7 @@ async function fixture(
     delayedCompletion?: boolean;
     delayedCalendar?: boolean;
     owner?: boolean;
+    persistentSession?: boolean;
     road?: keyof typeof paths;
     eventAt?: Date;
   } = {},
@@ -96,6 +97,7 @@ async function fixture(
     start: 0,
     complete: 0,
     mockImport: 0,
+    resumed: 0,
     samplePreview: 0,
     sampleSave: 0,
     hyundaiRequests: [] as string[],
@@ -161,6 +163,20 @@ async function fixture(
   await page.route('**/api/v1/**', async (route) => {
     if (route.request().method() === 'OPTIONS') return fulfill(route, {});
     const path = new URL(route.request().url()).pathname;
+    if (options.persistentSession && path.endsWith('/auth/session/bind')) {
+      expect(route.request().headers().authorization).toBe('Bearer ' + token);
+      return fulfill(route, { proof: token.slice(22) });
+    }
+    if (options.persistentSession && path.endsWith('/auth/session/resume')) {
+      calls.resumed++;
+      expect(route.request().postDataJSON()).toEqual({ proof: token.slice(22) });
+      return fulfill(route, {
+        access_token: token,
+        token_type: 'bearer',
+        user: profile,
+        expires_at: new Date(Date.now() + 3600000).toISOString(),
+      });
+    }
     if (path.endsWith('/web-push/resume')) {
       expect(route.request().postDataJSON()).toEqual({
         token: 'synthetic-drive-click',
@@ -309,7 +325,11 @@ async function fixture(
     if (path.endsWith('/vehicles/hyundai-registration'))
       return fulfill(route, { mode: options.owner ? 'owner' : 'sample' });
     if (path.endsWith('/integrations/hyundai/vehicles') && options.owner)
-      return fulfill(route, { error: { code: 'hyundai_consent_required', message: '동의가 필요해요.' } }, 403);
+      return fulfill(
+        route,
+        { error: { code: 'hyundai_consent_required', message: '동의가 필요해요.' } },
+        403,
+      );
     if (path.endsWith('/places')) {
       const query = new URL(route.request().url()).searchParams.get('q')!;
       calls.places.push(query);
@@ -420,11 +440,28 @@ async function signIn(page: Page) {
   await expect(page.getByRole('button', { name: '수기로 작성', exact: true })).toBeVisible();
 }
 
-test('ordinary Google accounts reach Hyundai owner consent with an empty garage', async ({ page }) => {
+test('restoring a Google login keeps the sample preview available without importing a car', async ({
+  page,
+}) => {
+  const { calls } = await fixture(page, { persistentSession: true });
+  await signIn(page);
+  await page.reload();
+  await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '현대 API로 차량 정보 불러오기', exact: true }),
+  ).toBeVisible();
+  expect([calls.start, calls.resumed, calls.samplePreview, calls.sampleSave]).toEqual([1, 1, 0, 0]);
+});
+
+test('ordinary Google accounts reach Hyundai owner consent with an empty garage', async ({
+  page,
+}) => {
   const { calls } = await fixture(page, { owner: true });
   await signIn(page);
   await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
-  await expect(page.getByRole('button', { name: '현대 계정 연결 시작', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '현대 계정 연결 시작', exact: true }),
+  ).toBeVisible();
   expect([calls.samplePreview, calls.sampleSave, calls.mockImport]).toEqual([0, 0, 0]);
 });
 

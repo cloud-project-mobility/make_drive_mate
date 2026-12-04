@@ -85,6 +85,7 @@ async function fixture(
   options: {
     delayedCompletion?: boolean;
     delayedCalendar?: boolean;
+    owner?: boolean;
     road?: keyof typeof paths;
     eventAt?: Date;
   } = {},
@@ -305,7 +306,10 @@ async function fixture(
             : [event],
       });
     }
-    if (path.endsWith('/vehicles/hyundai-registration')) return fulfill(route, { mode: 'sample' });
+    if (path.endsWith('/vehicles/hyundai-registration'))
+      return fulfill(route, { mode: options.owner ? 'owner' : 'sample' });
+    if (path.endsWith('/integrations/hyundai/vehicles') && options.owner)
+      return fulfill(route, { error: { code: 'hyundai_consent_required', message: '동의가 필요해요.' } }, 403);
     if (path.endsWith('/places')) {
       const query = new URL(route.request().url()).searchParams.get('q')!;
       calls.places.push(query);
@@ -415,6 +419,14 @@ async function signIn(page: Page) {
   await expect(page.getByRole('button', { name: '현대 계정 연동', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '수기로 작성', exact: true })).toBeVisible();
 }
+
+test('ordinary Google accounts reach Hyundai owner consent with an empty garage', async ({ page }) => {
+  const { calls } = await fixture(page, { owner: true });
+  await signIn(page);
+  await page.getByRole('button', { name: '현대 계정 연동', exact: true }).click();
+  await expect(page.getByRole('button', { name: '현대 계정 연결 시작', exact: true })).toBeVisible();
+  expect([calls.samplePreview, calls.sampleSave, calls.mockImport]).toEqual([0, 0, 0]);
+});
 
 async function registerOfficialSample(
   page: Page,

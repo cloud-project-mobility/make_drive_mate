@@ -216,6 +216,11 @@ test('another account on the same device cannot inherit the previous garage and 
       if (expectedCount === 0)
         await expect(page.getByText('나의 아반떼', { exact: true })).toHaveCount(0);
       await page.reload();
+      await page.getByRole('button', { name: '계정 및 설정', exact: true }).click();
+      await expect(page.getByText(account.email, { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: '로컬 서버 로그아웃', exact: true }).click();
+      await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+      await page.getByRole('tab', { name: '내 차', exact: true }).click();
     }
   } finally {
     for (const account of accounts)

@@ -47,8 +47,8 @@ class PersistentSessionTest {
 
     // Model an already-issued session close to its absolute deadline without waiting 28 days.
     private String withRecordedDeadline(String token, Long deadline) {
-        String random = token.substring(0, token.indexOf('.'));
-        String previouslyIssued = deadline == null ? random : random + "." + deadline;
+        String random = token.substring(0, 43);
+        String previouslyIssued = deadline == null ? random : random + "_" + deadline;
         jdbc.update("UPDATE sessions SET token_hash=? WHERE token_hash=?",
                 Store.digest(previouslyIssued), Store.digest(token));
         return previouslyIssued;

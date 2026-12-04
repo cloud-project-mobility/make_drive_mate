@@ -14,7 +14,8 @@ test.beforeEach(async ({ context }) => {
 // These tests exercise the app's UI/state flow, not a real OAuth consent or inference call.
 test.use({ timezoneId: 'Asia/Seoul' });
 const api = 'https://google-onboarding-fixture.example.test';
-const token = 'synthetic_google_session_'.padEnd(43, 'a');
+const deadline = Date.now() + 30 * 86400000;
+const token = 'synthetic_google_session_'.padEnd(43, 'a') + '_' + deadline;
 const ticket = 'synthetic_google_ticket_'.padEnd(43, 'b');
 const vehicle = {
   id: 'synthetic-avante-ad',
@@ -98,6 +99,8 @@ async function fixture(
     complete: 0,
     mockImport: 0,
     resumed: 0,
+    resumeOffline: false,
+    sessionRevoked: false,
     samplePreview: 0,
     sampleSave: 0,
     hyundaiRequests: [] as string[],
@@ -169,12 +172,15 @@ async function fixture(
     }
     if (options.persistentSession && path.endsWith('/auth/session/resume')) {
       calls.resumed++;
+      if (calls.resumeOffline) return route.abort();
+      if (calls.sessionRevoked) return fulfill(route, { error: { code: 'unauthorized' } }, 401);
       expect(route.request().postDataJSON()).toEqual({ proof: token.slice(22) });
       return fulfill(route, {
         access_token: token,
         token_type: 'bearer',
         user: profile,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        absolute_expires_at: new Date(deadline).toISOString(),
       });
     }
     if (path.endsWith('/web-push/resume')) {
@@ -187,6 +193,7 @@ async function fixture(
         token_type: 'bearer',
         user: profile,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        absolute_expires_at: new Date(deadline).toISOString(),
       });
     }
     if (path.includes('/hyundai')) calls.hyundaiRequests.push(path);
@@ -227,6 +234,7 @@ async function fixture(
           access_token: token,
           token_type: 'bearer',
           expires_at: new Date(Date.now() + 3600000).toISOString(),
+          absolute_expires_at: new Date(deadline).toISOString(),
           user: profile,
         },
         google_calendar: { connected: true },
@@ -451,6 +459,52 @@ test('restoring a Google login keeps the sample preview available without import
     page.getByRole('button', { name: '현대 API로 차량 정보 불러오기', exact: true }),
   ).toBeVisible();
   expect([calls.start, calls.resumed, calls.samplePreview, calls.sampleSave]).toEqual([1, 1, 0, 0]);
+});
+
+test('Google login survives reload without notification permission and logout stays signed out', async ({
+  page,
+}) => {
+  const setup = await fixture(page, { persistentSession: true });
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  await page.reload();
+  await expect(page.getByRole('button', { name: '주행 시작', exact: true })).toBeVisible();
+  expect(setup.calls.start).toBe(1);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(token);
+  await account(page);
+  await page.getByRole('button', { name: '로그아웃', exact: true }).click();
+  await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  const resumes = setup.calls.resumed;
+  await page.reload();
+  await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  expect(setup.calls.resumed).toBe(resumes);
+});
+
+test('offline cold restore retains login for retry without another Google consent', async ({
+  page,
+}) => {
+  const setup = await fixture(page, { persistentSession: true });
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  setup.calls.resumeOffline = true;
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: '저장된 로그인 다시 확인', exact: true }),
+  ).toBeVisible();
+  setup.calls.resumeOffline = false;
+  await page.getByRole('button', { name: '저장된 로그인 다시 확인', exact: true }).click();
+  await expect(page.getByRole('button', { name: '주행 시작', exact: true })).toBeVisible();
+  expect(setup.calls.start).toBe(1);
+});
+
+test('revoked remembered Google login is rejected after reload', async ({ page }) => {
+  const setup = await fixture(page, { persistentSession: true });
+  await signIn(page);
+  await registerOfficialSample(page, setup.calls);
+  setup.calls.sessionRevoked = true;
+  await page.reload();
+  await expect(page.getByTestId('google-sign-in')).toBeVisible();
+  await expect(page.getByRole('button', { name: '주행 시작', exact: true })).toHaveCount(0);
 });
 
 test('ordinary Google accounts reach Hyundai owner consent with an empty garage', async ({

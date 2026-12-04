@@ -29,3 +29,18 @@ python -m unittest discover -s infra/aws -p test_migrate_launch_specs.py -v
 서울 운영 DB에 `infra/aws/migrate_web_push.py`를 위와 같은 단발성 Fargate 태스크로 실행한다. `web_push_identity`에는 알림 발송용 VAPID 키 한 쌍을 보관하고 `web_drive_reminders`에는 기기별 예약을 보관한다. 경로가 있는 계획은 선택 열 `route_plan`을 사용한다. `web_drive_due_idx`는 발송할 예약을 시간순으로 조회하는 인덱스다. 마이그레이션은 예약과 키 값을 조회하지 않는다.
 
 태스크는 한 트랜잭션에서 두 테이블과 인덱스를 추가한 뒤 열·필수 여부·PK·계정 FK·기기별 고유 제약·인덱스를 확인한다. 완료된 DB에 같은 검증을 한 번 더 실행한다. 로그에서 `verified`, `repeat_verified`가 모두 `true`이고 태스크 종료 코드가 0인지 확인한다. 마지막으로 알림 권한을 허용한 테스트 계정에서 웹 푸시 발송과 주행 열기를 확인한다.
+
+
+## 로그인 세션 만료 인덱스
+
+신규 DB에는 `schema.sql`이 `sessions_expires_at_idx`를 만든다. 기존 RDS에서는 앱 DB 역할로 별도 트랜잭션 밖에서 다음 문장을 실행한다. 기존 로그인 데이터와 세션 만료 정책은 인덱스 생성 전후에 동일하다. 운영 롤아웃에는 로그인 관련 새 열이 필요하지 않다.
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_expires_at_idx ON public.sessions (expires_at);
+SELECT pg_get_indexdef(indexrelid), indisready, indisvalid
+FROM pg_index
+WHERE indexrelid = to_regclass('public.sessions_expires_at_idx')
+  AND indrelid = 'public.sessions'::regclass;
+```
+
+결과가 `btree (expires_at)`이고 두 상태 값이 모두 true인지 확인한다. 빌드 중단으로 생긴 무효 인덱스는 재실행 전 점검한다.

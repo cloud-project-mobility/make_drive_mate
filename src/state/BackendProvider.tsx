@@ -1,3 +1,4 @@
+import { rememberSession, forgetSession, restoreSession } from '../services/sessionPersistence';
 import { useApp } from './AppProvider';
 import { logoutWebReminders, resumeWebPushSession } from '../services/notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -31,6 +32,7 @@ export interface GoogleAuthenticationResult {
   mockVehicleImported: boolean;
 }
 
+const persistenceNotice = '이번 로그인은 앱을 닫으면 다시 필요할 수 있어요.';
 const URL_KEY = '@drivemate/backend-url:v1';
 const productionApi = 'https://d2a3l7qimjk3ir.cloudfront.net';
 const localApi = 'http://127.0.0.1:18085';
@@ -53,6 +55,7 @@ function initialServer() {
 interface BackendContextValue {
   url: string;
   editableServer: boolean;
+  sessionReady: boolean;
   session: BackendSession | null;
   sessionNotice: string;
   client: BackendClient;
@@ -77,6 +80,8 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
   const googlePending = useRef<{ controller: AbortController; returnCode: string | null } | null>(
     null,
   );
+  const [urlReady, setUrlReady] = useState(!editableServer);
+  const [sessionReady, setSessionReady] = useState(false);
   const [url, setUrl] = useState(initialServer);
   const [sessionData, setSessionData] = useState<{ value: BackendSession | null; notice: string }>({
     value: null,
@@ -115,11 +120,53 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
           setUrl(next);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setUrlReady(true);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+  useEffect(() => {
+    if (!ready || !urlReady) return;
+    const version = generation.current;
+    let active = true;
+    let busy = false;
+    const current = () => active && version === generation.current && !sessionRef.current;
+    async function resume() {
+      if (!current() || busy) return;
+      busy = true;
+      try {
+        const previous = await restoreSession(url);
+        if (!previous || !current()) return;
+        await selectAccountGarage(url, previous.user.id, current);
+        if (!current()) return;
+        sessionRef.current = previous;
+        setSessionData({ value: previous, notice: '' });
+      } catch {
+        if (current())
+          setSessionData({
+            value: null,
+            notice: '저장된 로그인을 확인하지 못했어요. 연결 후 다시 시도해 주세요.',
+          });
+      } finally {
+        busy = false;
+        if (active) setSessionReady(true);
+      }
+    }
+    void resume();
+    const onActive = (state: string) => {
+      if (state === 'active') void resume();
+    };
+    const sub = Platform.OS === 'web' ? null : NativeAppState.addEventListener('change', onActive);
+    if (Platform.OS === 'web') window.addEventListener('online', resume);
+    return () => {
+      active = false;
+      sub?.remove();
+      if (Platform.OS === 'web') window.removeEventListener('online', resume);
+    };
+  }, [ready, urlReady, url, selectAccountGarage]);
   useEffect(() => {
     if (!session) return;
     const remaining = Date.parse(session.expires_at) - Date.now();
@@ -127,6 +174,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
       () => {
         if (sessionRef.current?.access_token !== session.access_token) return;
         generation.current += 1;
+        void forgetSession(urlRef.current, session).catch(() => undefined);
         sessionRef.current = null;
         setSessionData({ value: null, notice: '서버 세션이 만료됐어요. 다시 로그인해 주세요.' });
       },
@@ -135,7 +183,8 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [session]);
   useEffect(() => {
-    if (!ready || Platform.OS !== 'web' || !secureWeb || sessionRef.current) return;
+    if (!ready || !sessionReady || Platform.OS !== 'web' || !secureWeb || sessionRef.current)
+      return;
     const version = generation.current;
     let active = true;
     const current = () => active && generation.current === version && !sessionRef.current;
@@ -145,18 +194,22 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
       await selectAccountGarage(url, previous.user.id, current);
       if (!current()) return;
       sessionRef.current = previous;
-      setSessionData({value:previous,notice:''});
+      setSessionData({ value: previous, notice: '' });
     };
     const receive = (event: MessageEvent) => {
       if (event.data?.type === 'drivemate-drive-action') void resume().catch(() => {});
     };
     void resume().catch(() => {});
-    navigator.serviceWorker?.addEventListener('message',receive);
-    return () => { active = false; navigator.serviceWorker?.removeEventListener('message',receive); };
-  }, [ready, url, selectAccountGarage]);
+    navigator.serviceWorker?.addEventListener('message', receive);
+    return () => {
+      active = false;
+      navigator.serviceWorker?.removeEventListener('message', receive);
+    };
+  }, [ready, sessionReady, url, selectAccountGarage]);
   const onUnauthorized = useCallback(() => {
     if (!session || sessionRef.current?.access_token !== session.access_token) return;
     generation.current += 1;
+    void forgetSession(urlRef.current, session).catch(() => undefined);
     sessionRef.current = null;
     setSessionData({
       value: null,
@@ -217,8 +270,13 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         void new BackendClient(startedUrl, next.access_token).logout().catch(() => undefined);
         throw new BackendError('서버 설정이 변경됐어요. 다시 로그인해 주세요.');
       }
+      let notice = '';
       try {
-        await selectAccountGarage(startedUrl, next.user.id, () => generation.current === current);
+        const active = () => generation.current === current;
+        await selectAccountGarage(startedUrl, next.user.id, active);
+        await rememberSession(startedUrl, next, active).catch(() => {
+          notice = persistenceNotice;
+        });
         if (generation.current !== current)
           throw new BackendError('서버 설정이 변경됐어요. 다시 로그인해 주세요.');
       } catch (error) {
@@ -226,7 +284,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
       sessionRef.current = next;
-      setSessionData({ value: next, notice: '' });
+      setSessionData({ value: next, notice });
     },
     [selectAccountGarage],
   );
@@ -325,6 +383,9 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
           let notice = result.google_calendar.connected
             ? 'Google 로그인과 캘린더 연결을 완료했어요.'
             : 'Google 로그인은 완료됐어요. 캘린더를 사용하려면 읽기 권한 연결을 완료해 주세요.';
+          await rememberSession(startedUrl, issued, currentRequest).catch(() => {
+            notice += ' ' + persistenceNotice;
+          });
           requireCurrent();
           // Commit the accepted session and onboarding synchronously before protected navigation
           // can unmount the sign-in button. Vehicle registration is always a separate user action.
@@ -378,8 +439,13 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
     if (current) {
       const signedOutGeneration = generation.current;
       try {
-        await logoutWebReminders(current.user.id).catch(() => {});
-        await new BackendClient(urlRef.current, current.access_token).logout();
+        const signedOutUrl = urlRef.current;
+        await Promise.all([
+          forgetSession(signedOutUrl, current),
+          logoutWebReminders(current.user.id)
+            .catch(() => {})
+            .then(() => new BackendClient(signedOutUrl, current.access_token).logout()),
+        ]);
       } catch (error) {
         if (signedOutGeneration === generation.current)
           setSessionData({
@@ -395,6 +461,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
       value={{
         url,
         editableServer,
+        sessionReady,
         session,
         sessionNotice,
         client,

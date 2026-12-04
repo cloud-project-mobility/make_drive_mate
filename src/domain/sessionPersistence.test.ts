@@ -94,3 +94,20 @@ test('revocation, expiry, stale logout and account mismatches keep the correct g
   assert.equal(await store.restoreSession(url), null);
   assert.equal(store.calls.length, calls);
 });
+
+test('a Google recovery credential survives its cached idle expiry until the issuing server checks it', async () => {
+  const session = account('google');
+  const cap = new Date(Date.now() + 30 * 86400000).toISOString();
+  const store = nativeStorage(() => ({ ...session, absolute_expires_at: cap }));
+  await store.rememberSession(
+    url,
+    { ...session, absolute_expires_at: cap, expires_at: new Date(0).toISOString() },
+    () => true,
+  );
+  assert.equal(await store.restoreSession(url, account('other').access_token), null);
+  assert.equal(
+    (await store.restoreSession(url, session.access_token))?.access_token,
+    session.access_token,
+  );
+  assert.equal(store.calls.length, 1);
+});

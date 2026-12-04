@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from onbid_model import (
     FEATURES,
     build_evidence,
@@ -23,20 +22,22 @@ from onbid_model import (
 def fixture_data(count=400):
     dates = pd.date_range("2024-01-01", periods=count, freq="D", tz="UTC")
     mileage = np.asarray([10000 + (index % 50) * 3000 for index in range(count)])
-    return pd.DataFrame({
-        "source_record_id": ["fixture-event-" + str(index) for index in range(count)],
-        "vehicle_group_id": ["fixture-vehicle-" + str(index) for index in range(count)],
-        "event_date": dates.strftime("%Y-%m-%d"),
-        "price_kind": "auction_award",
-        "make": "현대자동차",
-        "model": ["아반떼" if index % 2 else "쏘나타" for index in range(count)],
-        "model_year": [2018 + index % 3 for index in range(count)],
-        "odometer_km": mileage,
-        "displacement_cc": [None if index % 4 else 1600 for index in range(count)],
-        "fuel": [None if index % 3 else "fixture_fuel" for index in range(count)],
-        "vehicle_category": "승용차",
-        "price_krw": 15000000 - mileage * 40,
-    })
+    return pd.DataFrame(
+        {
+            "source_record_id": ["fixture-event-" + str(index) for index in range(count)],
+            "vehicle_group_id": ["fixture-vehicle-" + str(index) for index in range(count)],
+            "event_date": dates.strftime("%Y-%m-%d"),
+            "price_kind": "auction_award",
+            "make": "현대자동차",
+            "model": ["아반떼" if index % 2 else "쏘나타" for index in range(count)],
+            "model_year": [2018 + index % 3 for index in range(count)],
+            "odometer_km": mileage,
+            "displacement_cc": [None if index % 4 else 1600 for index in range(count)],
+            "fuel": [None if index % 3 else "fixture_fuel" for index in range(count)],
+            "vehicle_category": "승용차",
+            "price_krw": 15000000 - mileage * 40,
+        }
+    )
 
 
 class ModelContractTests(unittest.TestCase):
@@ -57,9 +58,12 @@ class ModelContractTests(unittest.TestCase):
         for part in splits.values():
             self.assertFalse(seen.intersection(part.vehicle_group_id))
             seen.update(part.vehicle_group_id)
-        for invalid in ([edges[1], edges[0], edges[2]], edges[:2],
-                        [edges[0], edges[1], "2026-01-01"],
-                        ["2024-01-01", edges[1], edges[2]]):
+        for invalid in (
+            [edges[1], edges[0], edges[2]],
+            edges[:2],
+            [edges[0], edges[1], "2026-01-01"],
+            ["2024-01-01", edges[1], edges[2]],
+        ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 chronological_group_split(frame, boundaries=invalid)
 
@@ -67,7 +71,9 @@ class ModelContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.csv"
             data = fixture_data()
-            data.loc[len(data) - 1, "vehicle_group_id"] = " " + data.loc[0, "vehicle_group_id"] + " "
+            data.loc[len(data) - 1, "vehicle_group_id"] = (
+                " " + data.loc[0, "vehicle_group_id"] + " "
+            )
             data.to_csv(path, index=False)
             splits, dropped, _ = chronological_group_split(load_data(path))
         self.assertEqual(len(dropped), 2)
@@ -84,10 +90,14 @@ class ModelContractTests(unittest.TestCase):
 
     def test_training_rejects_missing_sale_date_and_inconsistent_event_ids(self):
         for column, value, message in [
-                ("event_date", "", "invalid core records"),
-                ("source_record_id", " ", "source_record_id"),
-                ("source_record_id", " fixture-event-1 ", "Duplicate event IDs")]:
-            with self.subTest(column=column, value=value), tempfile.TemporaryDirectory() as directory:
+            ("event_date", "", "invalid core records"),
+            ("source_record_id", " ", "source_record_id"),
+            ("source_record_id", " fixture-event-1 ", "Duplicate event IDs"),
+        ]:
+            with (
+                self.subTest(column=column, value=value),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 path = Path(directory) / "fixture.csv"
                 data = fixture_data(4)
                 data.loc[0, column] = value

@@ -15,10 +15,14 @@ def compare_holding(evidence, criteria):
         checks["holding_budget_met"] = budget is None or item["assumed_combined_cost_krw"] <= budget
         # Sensitivity to the scenario's low price, keeping today's point estimate fixed.
         # At month zero both sides are the same sale, so there is no additional holding cost.
-        downside = (evidence["prediction_krw"] - item["interval_low_krw"] + item["assumed_upkeep_krw"]
-                    if month else 0)
-        low_ok = ((target is None or item["interval_low_krw"] >= target)
-                  and (budget is None or downside <= budget))
+        downside = (
+            evidence["prediction_krw"] - item["interval_low_krw"] + item["assumed_upkeep_krw"]
+            if month
+            else 0
+        )
+        low_ok = (target is None or item["interval_low_krw"] >= target) and (
+            budget is None or downside <= budget
+        )
         if month and item["prediction_krw"] > evidence["prediction_krw"]:
             status = "non_monotonic"
         elif not all(checks.values()):
@@ -33,5 +37,9 @@ def compare_holding(evidence, criteria):
         status, month = "no_match", None
     else:
         month, status = max(eligible)
-    return {"criteria": criteria, "preference": "longest_eligible_requested_horizon",
-            "status": status, "months": month}
+    return {
+        "criteria": criteria,
+        "preference": "longest_eligible_requested_horizon",
+        "status": status,
+        "months": month,
+    }

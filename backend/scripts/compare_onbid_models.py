@@ -1,16 +1,22 @@
 """Evaluate two frozen trusted bundles on the same previously unused domestic award events."""
+
 import argparse
-from collections import Counter
 import hashlib
 import json
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
-from onbid_model import (FEATURES, domestic_training_frame, load_bundle, load_data,
-                         regression_metrics, service_support)
+from onbid_model import (
+    FEATURES,
+    domestic_training_frame,
+    load_bundle,
+    load_data,
+    regression_metrics,
+    service_support,
+)
 
 
 def evaluated_rows(bundle, events):
@@ -28,21 +34,36 @@ def evaluated_rows(bundle, events):
     mask = np.array(supported)
     labels = events["canonical_model"].to_numpy()
     covered = np.abs(actual - predicted) <= radius
+
     def summarize(indices):
         if not indices.any():
             return None
-        return {**regression_metrics(actual[indices], predicted[indices]),
-                "interval_coverage_pct": float(100 * np.mean(covered[indices])),
-                "mean_interval_width_krw": float(np.mean(
-                    (predicted + radius - np.maximum(0, predicted - radius))[indices]))}
+        return {
+            **regression_metrics(actual[indices], predicted[indices]),
+            "interval_coverage_pct": float(100 * np.mean(covered[indices])),
+            "mean_interval_width_krw": float(
+                np.mean((predicted + radius - np.maximum(0, predicted - radius))[indices])
+            ),
+        }
+
     return {
-        "data_version": meta["source_sha256"], "model_created_at": meta["created_at"],
-        "selected_model": meta["selected_model"], "all_before_deferral": summarize(np.ones(len(events), dtype=bool)),
-        "supported": summarize(mask), "coverage_pct": float(100 * mask.mean()),
-        "supported_rows": int(mask.sum()), "deferred_rows": int((~mask).sum()), "reasons": dict(reason_counts),
-        "by_model": {model: {"rows": len(group), "supported": summarize(mask & (labels == model)),
-                             "all": summarize(labels == model)}
-                     for model, group in events.groupby("canonical_model")},
+        "data_version": meta["source_sha256"],
+        "model_created_at": meta["created_at"],
+        "selected_model": meta["selected_model"],
+        "all_before_deferral": summarize(np.ones(len(events), dtype=bool)),
+        "supported": summarize(mask),
+        "coverage_pct": float(100 * mask.mean()),
+        "supported_rows": int(mask.sum()),
+        "deferred_rows": int((~mask).sum()),
+        "reasons": dict(reason_counts),
+        "by_model": {
+            model: {
+                "rows": len(group),
+                "supported": summarize(mask & (labels == model)),
+                "all": summarize(labels == model),
+            }
+            for model, group in events.groupby("canonical_model")
+        },
     }
 
 
@@ -52,20 +73,27 @@ def compare(baseline, candidate, holdout, start, end):
     all_events = load_data(holdout, require_event_id=True)
     period = all_events[all_events.sold_at.dt.date.between(start, end)]
     domestic, scope = domestic_training_frame(period)
-    # Group the report by reviewed nameplate; each fitted service receives the actual input spelling.
+    # Group the report by reviewed nameplate; each fitted service receives the actual
+    # input spelling.
     events = period.loc[domestic.index].assign(canonical_model=domestic["model"])
     bundles, seen_groups, seen_events = {}, set(), set()
     for name, model_dir in (("baseline", baseline), ("candidate", candidate)):
         bundle = load_bundle(model_dir / "model_bundle.joblib")
         observed_through = pd.Timestamp(bundle["metadata"]["split"]["end_exclusive"])
         if pd.Timestamp(start, tz="UTC") < observed_through:
-            raise ValueError("Holdout must follow both frozen models' complete development periods.")
+            raise ValueError(
+                "Holdout must follow both frozen models' complete development periods."
+            )
         for file in ("split_assignments.csv", "excluded_boundary_groups.csv"):
-            inventory = pd.read_csv(model_dir / file, usecols=["vehicle_group_id", "source_record_id"], dtype=str)
+            inventory = pd.read_csv(
+                model_dir / file, usecols=["vehicle_group_id", "source_record_id"], dtype=str
+            )
             groups = inventory.vehicle_group_id.str.strip()
             ids = inventory.source_record_id.str.strip()
             if groups.fillna("").eq("").any() or ids.fillna("").eq("").any():
-                raise ValueError("Development inventory contains a missing vehicle group or event ID.")
+                raise ValueError(
+                    "Development inventory contains a missing vehicle group or event ID."
+                )
             seen_groups.update(groups)
             seen_events.update(ids)
         bundles[name] = bundle
@@ -76,13 +104,20 @@ def compare(baseline, candidate, holdout, start, end):
     if events.empty:
         raise ValueError("No new in-scope events after event, group and time exclusions.")
     return {
-        "start": start.isoformat(), "end": end.isoformat(), "price_kind": "auction_award",
-        "source_sha256": hashlib.sha256(holdout.read_bytes()).hexdigest(), "domestic_selection": scope,
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "price_kind": "auction_award",
+        "source_sha256": hashlib.sha256(holdout.read_bytes()).hexdigest(),
+        "domestic_selection": scope,
         "previously_observed_group_rows": int(seen_group.sum()),
         "previously_observed_event_rows": int(seen_event.sum()),
-        "previously_observed_rows": int(repeated.sum()), "rows": len(events),
-        "common_event_ids_sha256": hashlib.sha256(json.dumps(sorted(events.source_record_id)).encode()).hexdigest(),
-        "policy": "frozen_models_no_promotion", "already_reviewed": "unknown",
+        "previously_observed_rows": int(repeated.sum()),
+        "rows": len(events),
+        "common_event_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(events.source_record_id)).encode()
+        ).hexdigest(),
+        "policy": "frozen_models_no_promotion",
+        "already_reviewed": "unknown",
         "models": {name: evaluated_rows(bundle, events) for name, bundle in bundles.items()},
     }
 

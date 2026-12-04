@@ -7,10 +7,6 @@ on:
         description: Public HTTPS API origin (blank uses DRIVEMATE_GOOGLE_API_BASE_URL)
         required: false
         type: string
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/android-apk.yml
 
 permissions:
   contents: read
@@ -72,6 +68,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          # Expo generates the Android project after setup-java.
+          cache-dependency-path: |
+            package-lock.json
+            app.json
+            .github/workflows/android-apk.yml
       - run: npm ci
       - name: Install matching Android build tools
         shell: bash

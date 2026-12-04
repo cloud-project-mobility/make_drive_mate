@@ -13,14 +13,28 @@ import math
 import os
 import re
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 MAX_REQUEST_BYTES = 32768
-REQUEST_FIELDS = {"vehicle", "monthly_km", "months", "monthly_upkeep_krw", "holding_criteria", "use_llm"}
+REQUEST_FIELDS = {
+    "vehicle",
+    "monthly_km",
+    "months",
+    "monthly_upkeep_krw",
+    "holding_criteria",
+    "use_llm",
+}
 VEHICLE_FIELDS = {
-    "make", "model", "fuel", "vehicle_category", "age_years", "odometer_km", "engine_cc", "model_year"
+    "make",
+    "model",
+    "fuel",
+    "vehicle_category",
+    "age_years",
+    "odometer_km",
+    "engine_cc",
+    "model_year",
 }
 
 
@@ -63,9 +77,7 @@ def parse_request(raw):
     if len(raw) > MAX_REQUEST_BYTES:
         raise WorkerError("REQUEST_TOO_LARGE", "Request must not exceed 32768 bytes.")
     try:
-        request = json.loads(
-            raw, parse_constant=_reject_constant, object_pairs_hook=_unique_object
-        )
+        request = json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_unique_object)
     except (ValueError, UnicodeError, RecursionError):
         raise WorkerError("INVALID_JSON", "Expected one valid UTF-8 JSON object.") from None
     if not isinstance(request, dict) or set(request) - REQUEST_FIELDS:
@@ -80,7 +92,9 @@ def parse_request(raw):
             clean_vehicle[field] = "unknown"
             continue
         if not isinstance(value, str) or not value.strip() or len(value) > 100:
-            raise WorkerError("INVALID_INPUT", f"{field} must be a nonempty string of at most 100 characters.")
+            raise WorkerError(
+                "INVALID_INPUT", f"{field} must be a nonempty string of at most 100 characters."
+            )
         if any(ord(character) < 32 for character in value):
             raise WorkerError("INVALID_INPUT", f"{field} contains unsupported control characters.")
         clean_vehicle[field] = value.strip()
@@ -97,7 +111,8 @@ def parse_request(raw):
         clean_vehicle["age_years"] = current_year - year
     months = request.get("months", [0, 6, 12])
     if (
-        not isinstance(months, list) or not 1 <= len(months) <= 25
+        not isinstance(months, list)
+        or not 1 <= len(months) <= 25
         or any(type(month) is not int or not 0 <= month <= 24 for month in months)
         or len(set(months)) != len(months)
     ):
@@ -106,11 +121,19 @@ def parse_request(raw):
     if not isinstance(use_llm, bool):
         raise WorkerError("INVALID_INPUT", "use_llm must be a JSON boolean.")
     criteria = request.get("holding_criteria", {})
-    limits = {"minimum_hold_months": 24, "target_sale_krw": 1_000_000_000,
-              "holding_budget_krw": 1_000_000_000}
-    if (not isinstance(criteria, dict) or set(criteria) - set(limits)
-            or any(type(value) is not int or not 0 <= value <= limits[key]
-                   for key, value in criteria.items())):
+    limits = {
+        "minimum_hold_months": 24,
+        "target_sale_krw": 1_000_000_000,
+        "holding_budget_krw": 1_000_000_000,
+    }
+    if (
+        not isinstance(criteria, dict)
+        or set(criteria) - set(limits)
+        or any(
+            type(value) is not int or not 0 <= value <= limits[key]
+            for key, value in criteria.items()
+        )
+    ):
         raise WorkerError("INVALID_INPUT", "Invalid ownership comparison conditions.")
     return {
         "holding_criteria": criteria,
@@ -135,7 +158,8 @@ def _safe_llm_metadata(value):
     usage = value.get("usage")
     if isinstance(usage, dict):
         result["usage"] = {
-            field: usage[field] for field in ("input_tokens", "output_tokens", "total_tokens")
+            field: usage[field]
+            for field in ("input_tokens", "output_tokens", "total_tokens")
             if isinstance(usage.get(field), int) and usage[field] >= 0
         }
     return result
@@ -154,19 +178,27 @@ def process_request(request, bundle, *, allow_llm=False, env_file=None):
     if request["use_llm"] and not allow_llm:
         raise WorkerError("LLM_DISABLED", "LLM calls are disabled by server configuration.")
     evidence = build_evidence(
-        bundle, request["vehicle"], monthly_km=request["monthly_km"], months=request["months"],
+        bundle,
+        request["vehicle"],
+        monthly_km=request["monthly_km"],
+        months=request["months"],
         monthly_upkeep_krw=request["monthly_upkeep_krw"],
     )
     if request.get("holding_criteria"):
         from holding_comparison import compare_holding
+
         evidence["holding_comparison"] = compare_holding(evidence, request["holding_criteria"])
     selector = None
     if request["use_llm"]:
         try:
-            config = load_openai_config(env_file) if env_file else {
-                "api_key": os.environ.get("OPENAI_API_KEY", ""),
-                "model": os.environ.get("OPENAI_MODEL", DEFAULT_OPENAI_MODEL),
-            }
+            config = (
+                load_openai_config(env_file)
+                if env_file
+                else {
+                    "api_key": os.environ.get("OPENAI_API_KEY", ""),
+                    "model": os.environ.get("OPENAI_MODEL", DEFAULT_OPENAI_MODEL),
+                }
+            )
             selector = openai_selector(config["api_key"], config["model"])
         except (ValueError, OSError):
             evidence["llm_status"] = "not_configured"
@@ -176,31 +208,47 @@ def process_request(request, bundle, *, allow_llm=False, env_file=None):
         explanation["fallback_reason"] = "llm_not_configured"
     if selector is not None:
         evidence["llm_status"] = (
-            "called_verified" if explanation["mode"] == "llm_selected_verified_facts"
+            "called_verified"
+            if explanation["mode"] == "llm_selected_verified_facts"
             else "call_or_validation_failed"
         )
         explanation["provider_call"] = _safe_llm_metadata(selector.last_call)
-    return {"ok": True, "api_version": "onbid-worker-v1", "evidence": evidence, "explanation": explanation}
+    return {
+        "ok": True,
+        "api_version": "onbid-worker-v1",
+        "evidence": evidence,
+        "explanation": explanation,
+    }
 
 
 def verified_bundle(args):
     if not args.model_bundle or not Path(args.model_bundle).is_file():
         raise WorkerError("MODEL_UNAVAILABLE", "The server model artifact is unavailable.", 3)
-    if (args.resident or args.model_sha256) and not re.fullmatch(r"[a-fA-F0-9]{64}", args.model_sha256 or ""):
+    if (args.resident or args.model_sha256) and not re.fullmatch(
+        r"[a-fA-F0-9]{64}", args.model_sha256 or ""
+    ):
         raise WorkerError("MODEL_UNAVAILABLE", "The server model checksum is required.", 3)
     from onbid_model import load_bundle
+
     with open(args.model_bundle, "rb") as source:
         if args.model_sha256:
             checksum = hashlib.file_digest(source, "sha256").hexdigest()
             if checksum != args.model_sha256.lower():
-                raise WorkerError("MODEL_UNAVAILABLE", "The server model checksum does not match.", 3)
+                raise WorkerError(
+                    "MODEL_UNAVAILABLE", "The server model checksum does not match.", 3
+                )
             source.seek(0)
         try:
             bundle = load_bundle(source)
-            if not isinstance(bundle, dict) or not {"model", "metadata", "reference_train"} <= bundle.keys():
+            if (
+                not isinstance(bundle, dict)
+                or not {"model", "metadata", "reference_train"} <= bundle.keys()
+            ):
                 raise ValueError("Invalid model artifact")
         except Exception:
-            raise WorkerError("MODEL_UNAVAILABLE", "The verified model could not be loaded.", 3) from None
+            raise WorkerError(
+                "MODEL_UNAVAILABLE", "The verified model could not be loaded.", 3
+            ) from None
     # TransformedTargetRegressor keeps its fitted pipeline in regressor_.
     fitted = getattr(bundle["model"], "regressor_", bundle["model"])
     if hasattr(fitted, "steps"):
@@ -236,7 +284,11 @@ def main(argv=None):
             if not frame:
                 return 0
             prefix, separator, raw = frame.partition(b"\t")
-            if not separator or not re.fullmatch(rb"[0-9a-f-]{36}", prefix) or not raw.endswith(b"\n"):
+            if (
+                not separator
+                or not re.fullmatch(rb"[0-9a-f-]{36}", prefix)
+                or not raw.endswith(b"\n")
+            ):
                 return 2
             request_id = prefix.decode("ascii")
             raw = raw[:-1]
@@ -248,16 +300,26 @@ def main(argv=None):
                 raise WorkerError("LLM_DISABLED", "LLM calls are disabled by server configuration.")
             if bundle is None:
                 bundle = verified_bundle(args)
-            result = process_request(request, bundle, allow_llm=args.allow_llm, env_file=args.env_file)
+            result = process_request(
+                request, bundle, allow_llm=args.allow_llm, env_file=args.env_file
+            )
         except WorkerError as error:
             exit_code = error.exit_code
             result = {"ok": False, "error": {"code": error.code, "message": error.message}}
         except Exception:
             exit_code = 3
-            result = {"ok": False, "error": {
-                "code": "WORKER_FAILED", "message": "Model inference could not be completed."}}
+            result = {
+                "ok": False,
+                "error": {
+                    "code": "WORKER_FAILED",
+                    "message": "Model inference could not be completed.",
+                },
+            }
         payload = {"id": request_id, "exit": exit_code, "body": result} if args.resident else result
-        print(json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")), flush=True)
+        print(
+            json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+            flush=True,
+        )
         if not args.resident:
             return exit_code
         del raw, frame, payload, result

@@ -15,7 +15,9 @@ def validate_job(body):
     job = json.loads(body)
     if not isinstance(job, dict) or set(job) != {"run_id", "sha256"}:
         raise ValueError("invalid job schema")
-    if not isinstance(job["run_id"], str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,96}", job["run_id"]):
+    if not isinstance(job["run_id"], str) or not re.fullmatch(
+        r"[A-Za-z0-9_-]{1,96}", job["run_id"]
+    ):
         raise ValueError("invalid run id")
     if not isinstance(job["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", job["sha256"]):
         raise ValueError("invalid digest")

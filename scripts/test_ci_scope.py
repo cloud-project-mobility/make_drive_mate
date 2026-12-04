@@ -10,7 +10,7 @@ import unittest
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 CI = (WORKFLOWS / "ci.yml").read_text()
-SCOPE = CI.split("        id: scope\n", 1)[1].split("      - uses:", 1)[0]
+SCOPE = CI.split("        id: scope\n", 1)[1].split("\n  spring:", 1)[0]
 SCRIPT = textwrap.dedent(SCOPE.split("        run: |\n", 1)[1])
 
 
@@ -90,9 +90,9 @@ class PullRequestScopeTest(unittest.TestCase):
         self.assertIn("if: github.event_name == 'pull_request'", SCOPE)
         jobs = dict(re.findall(r"^  (spring|web|python|release):\n(.*?)(?=^  \w+:\n|\Z)",
                                CI, re.MULTILINE | re.DOTALL))
-        self.assertNotIn("docs_only", jobs["python"])
-        self.assertIn("needs: spring\n    if: needs.spring.outputs.docs_only != 'true'", jobs["web"])
-        self.assertEqual(jobs["spring"].count("if: steps.scope.outputs.docs_only != 'true'"), 3)
+        for job in ("python", "spring"):
+            self.assertIn("needs: scope\n    if: needs.scope.outputs.docs_only != 'true'", jobs[job])
+        self.assertIn("needs: spring", jobs["web"])
         self.assertIn("needs: [spring, python, web]", jobs["release"])
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", jobs["release"])
         for job in ("spring", "web", "release"):

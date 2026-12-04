@@ -26,6 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class Store {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final long GOOGLE_IDLE_MS = java.time.Duration.ofDays(7).toMillis();
+    private static final long GOOGLE_MAX_MS = java.time.Duration.ofDays(30).toMillis();
     private static final int PASSWORD_ITERATIONS = 600_000;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -130,42 +132,66 @@ public class Store {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        Instant expires = Instant.ofEpochMilli(System.currentTimeMillis()).plusSeconds(settings.sessionHours() * 3600L);
-        jdbc.update("DELETE FROM sessions WHERE expires_at <= ?", System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        boolean google = "google".equals(user.get("auth_provider"));
+        Long deadline = google ? now + GOOGLE_MAX_MS : null;
+        long expires = now + (google ? GOOGLE_IDLE_MS : settings.sessionHours() * 3_600_000L);
+        // The database verifies the digest of the whole credential, including the fixed deadline.
+        // Earlier tokens have no suffix and retain the expiry they were issued with.
+        if (deadline != null) token += "." + deadline;
+        jdbc.update("DELETE FROM sessions WHERE expires_at <= ?", now);
         jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at,auth_provider) VALUES (?,?,?,?)",
-                digest(token), user.get("id"), expires.toEpochMilli(), user.get("auth_provider"));
-        return Map.of("access_token", token, "token_type", "bearer", "user", user, "expires_at", expires.toString());
+                digest(token), user.get("id"), expires, user.get("auth_provider"));
+        return new ActiveSession(user, expires, deadline).response(token);
     }
 
     public Map<String, Object> authenticate(String token) {
         return activeSession(token).user();
     }
 
-    record ActiveSession(Map<String, Object> user, long expiresAt) {
+    record ActiveSession(Map<String, Object> user, long expiresAt, Long absoluteExpiresAt) {
         Map<String, Object> response(String token) {
-            return Map.of("access_token", token, "token_type", "bearer", "user", user,
-                    "expires_at", Instant.ofEpochMilli(expiresAt).toString());
+            Map<String, Object> body = new LinkedHashMap<>(Map.of("access_token", token, "token_type", "bearer",
+                    "user", user, "expires_at", Instant.ofEpochMilli(expiresAt).toString()));
+            if (absoluteExpiresAt != null) body.put("absolute_expires_at", Instant.ofEpochMilli(absoluteExpiresAt).toString());
+            return body;
         }
     }
 
     ActiveSession activeSession(String token) {
+        long now = System.currentTimeMillis();
+        String hash = digest(token);
         List<Map<String, Object>> users = jdbc.queryForList(
                 "SELECT s.expires_at,a.id,CASE WHEN s.auth_provider='google' THEN g.email ELSE a.email END AS email," +
                 "s.auth_provider,g.subject AS google_sub,g.name,g.given_name,g.family_name,g.picture " +
                 "FROM sessions s JOIN accounts a ON a.id=s.user_id LEFT JOIN google_identities g " +
                 "ON s.auth_provider='google' AND g.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?",
-                digest(token), System.currentTimeMillis());
+                hash, now);
         if (users.isEmpty()) {
             throw new ApiException("unauthorized", "로그인이 필요하거나 세션이 만료됐어요.", 401);
         }
         Map<String, Object> user = users.get(0);
         long expiresAt = ((Number) user.remove("expires_at")).longValue();
+        Long deadline = null;
         if ("google".equals(user.get("auth_provider"))) {
             if (user.get("google_sub") == null) throw new ApiException("unauthorized", "Google 계정 연결을 확인할 수 없어요.", 401);
+            int separator = token.indexOf('.');
+            if (separator >= 0) {
+                deadline = Long.parseLong(token.substring(separator + 1));
+                if (deadline <= now) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
+                long next = Math.min(deadline, now + GOOGLE_IDLE_MS);
+                if (expiresAt != next) {
+                    // A slower concurrent request must never shorten a renewed session or recreate a revoked one.
+                    int updated = jdbc.update("UPDATE sessions SET expires_at=LEAST(?,GREATEST(expires_at,?)) " +
+                            "WHERE token_hash=? AND expires_at>?", deadline, next, hash, now);
+                    if (updated == 0) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
+                    expiresAt = next;
+                }
+            }
         } else {
             user = Map.of("id", user.get("id"), "email", user.get("email"), "auth_provider", user.get("auth_provider"));
         }
-        return new ActiveSession(user, expiresAt);
+        return new ActiveSession(user, expiresAt, deadline);
     }
 
     /** Called only with a server-verified Google identity. Email alone never links an existing account. */
@@ -222,13 +248,8 @@ public class Store {
     public record SessionIdentity(String userId, String tokenHash, long expiresAt) { }
 
     public SessionIdentity authenticateSession(String token) {
-        String hash = digest(token);
-        List<SessionIdentity> rows = jdbc.query(
-                "SELECT user_id,expires_at FROM sessions WHERE token_hash=? AND expires_at>?",
-                (row, index) -> new SessionIdentity(row.getString("user_id"), hash, row.getLong("expires_at")),
-                hash, System.currentTimeMillis());
-        if (rows.isEmpty()) throw new ApiException("unauthorized", "로그인이 필요하거나 세션이 만료됐어요.", 401);
-        return rows.get(0);
+        var session = activeSession(token);
+        return new SessionIdentity((String) session.user().get("id"), digest(token), session.expiresAt());
     }
 
     public boolean sessionActive(SessionIdentity session) {
@@ -238,14 +259,13 @@ public class Store {
         return count != null && count == 1;
     }
 
-    Set<SessionIdentity> activeSessions(List<String> tokenHashes) {
+    Set<String> activeSessions(List<String> tokenHashes) {
         if (tokenHashes.isEmpty()) return Set.of();
         var jdbcByName = new NamedParameterJdbcTemplate(jdbc);
         return Set.copyOf(jdbcByName.query(
-                "SELECT user_id,token_hash,expires_at FROM sessions WHERE token_hash IN (:hashes) AND expires_at>:now",
+                "SELECT token_hash FROM sessions WHERE token_hash IN (:hashes) AND expires_at>:now",
                 Map.of("hashes", tokenHashes, "now", System.currentTimeMillis()),
-                (row, index) -> new SessionIdentity(row.getString("user_id"), row.getString("token_hash"),
-                        row.getLong("expires_at"))));
+                (row, index) -> row.getString("token_hash")));
     }
 
     public void deleteAccount(String userId) { jdbc.update("DELETE FROM accounts WHERE id=?", userId); }

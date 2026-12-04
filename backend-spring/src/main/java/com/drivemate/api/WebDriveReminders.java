@@ -137,14 +137,14 @@ class WebDriveReminders {
         uuid(action.token());
         if (!"same-origin".equals(request.getHeader("Sec-Fetch-Site")) || cookie.isBlank())
             throw new ApiException("unauthorized","다시 로그인해 주세요.",401);
-        var session = store.authenticateSession(cookie);
+        var session = store.activeSession(cookie);
+        String userId = (String) session.user().get("id");
         long now = System.currentTimeMillis();
-        if (!session.userId().equals(action.account()) || db.update(
+        if (!userId.equals(action.account()) || db.update(
                 "DELETE FROM web_drive_reminders WHERE token=? AND user_id=? AND event_at BETWEEN ? AND ?",
-                action.token(),session.userId(),now-3600000,now+600000) != 1)
+                action.token(),userId,now-3600000,now+600000) != 1)
             throw new ApiException("expired_drive_action","알림에서 다시 열거나 로그인해 주세요.",403);
-        return Map.of("access_token",cookie,"token_type","bearer","user",store.authenticate(cookie),
-                "expires_at",Instant.ofEpochMilli(session.expiresAt()).toString());
+        return session.response(cookie);
     }
 
     @PostMapping("/cancel")

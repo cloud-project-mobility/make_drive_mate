@@ -288,8 +288,15 @@ public class LocationRelay implements SessionDisconnect {
         }
         // This snapshot is bounded by the 100-connection cap and is used only for this heartbeat.
         Set<Connection> checking = Set.copyOf(due);
-        Set<Store.SessionIdentity> active = store.activeSessions(due.stream()
-                .filter(c -> c.identity.expiresAt() > tick).map(c -> c.identity.tokenHash()).distinct().toList());
+        Set<Store.SessionIdentity> active;
+        try {
+            active = store.activeSessions(due.stream().filter(c -> c.identity.expiresAt() > tick)
+                    .map(c -> c.identity.tokenHash()).distinct().toList());
+        } catch (org.springframework.dao.DataAccessException exception) {
+            LOG.warn("Location heartbeat could not validate {} due connections", due.size());
+            due.forEach(c -> close(c.socket.getId(), CloseStatus.SERVER_ERROR));
+            active = Set.of();
+        }
         for (Connection connection : inspect) {
             synchronized (lane(connection.identity.userId())) {
                 Delivery expired;

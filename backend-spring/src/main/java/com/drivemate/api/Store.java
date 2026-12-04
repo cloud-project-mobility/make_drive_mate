@@ -138,7 +138,7 @@ public class Store {
         long expires = now + (google ? GOOGLE_IDLE_MS : settings.sessionHours() * 3_600_000L);
         // The database verifies the digest of the whole credential, including the fixed deadline.
         // Earlier tokens have no suffix and retain the expiry they were issued with.
-        if (deadline != null) token += "." + deadline;
+        if (deadline != null) token += "_" + deadline;
         jdbc.update("DELETE FROM sessions WHERE expires_at <= ?", now);
         jdbc.update("INSERT INTO sessions (token_hash,user_id,expires_at,auth_provider) VALUES (?,?,?,?)",
                 digest(token), user.get("id"), expires, user.get("auth_provider"));
@@ -175,9 +175,9 @@ public class Store {
         Long deadline = null;
         if ("google".equals(user.get("auth_provider"))) {
             if (user.get("google_sub") == null) throw new ApiException("unauthorized", "Google 계정 연결을 확인할 수 없어요.", 401);
-            int separator = token.indexOf('.');
-            if (separator >= 0) {
-                deadline = Long.parseLong(token.substring(separator + 1));
+            // A 32-byte unpadded base64url nonce occupies the first 43 characters.
+            if (token.length() > 43 && token.charAt(43) == '_') {
+                deadline = Long.parseLong(token.substring(44));
                 if (deadline <= now) throw new ApiException("unauthorized", "다시 로그인해 주세요.", 401);
                 long next = Math.min(deadline, now + GOOGLE_IDLE_MS);
                 if (expiresAt != next) {

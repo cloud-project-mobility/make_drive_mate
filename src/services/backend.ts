@@ -15,9 +15,23 @@ export interface BackendUser {
 export interface BackendSession {
   access_token: string;
   token_type: 'bearer';
+  absolute_expires_at?: string;
   user: BackendUser;
   expires_at: string;
 }
+function isSession(value: unknown): value is BackendSession {
+  return (
+    object(value) &&
+    text(value.access_token, 4096) &&
+    value.token_type === 'bearer' &&
+    object(value.user) &&
+    text(value.user.id) &&
+    text(value.user.email, 254) &&
+    instant(value.expires_at) &&
+    (value.absolute_expires_at === undefined || instant(value.absolute_expires_at))
+  );
+}
+
 export interface BackendHealth {
   status: 'ok';
   provider_mode: 'mock' | 'disconnected' | 'live';
@@ -296,7 +310,13 @@ export class BackendClient {
   private async validated<T>(
     path: string,
     check: (value: unknown) => value is T,
-    options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+    options: {
+      method?: string;
+      body?: unknown;
+      signal?: AbortSignal;
+      credentials?: RequestCredentials;
+      timeoutMs?: number;
+    } = {},
   ): Promise<T> {
     const value = await this.request<unknown>(path, options);
     let valid = false;
@@ -326,21 +346,27 @@ export class BackendClient {
     );
   }
   authenticate(mode: 'register' | 'login', email: string, password: string) {
+    return this.validated(`/auth/${mode}`, isSession, {
+      method: 'POST',
+      body: { email: email.trim(), password },
+    });
+  }
+  bindBrowserSession() {
     return this.validated(
-      `/auth/${mode}`,
-      (value): value is BackendSession =>
+      '/auth/session/bind',
+      (value): value is { proof: string } =>
         object(value) &&
-        text(value.access_token, 4096) &&
-        value.token_type === 'bearer' &&
-        object(value.user) &&
-        text(value.user.id) &&
-        text(value.user.email, 254) &&
-        instant(value.expires_at),
-      {
-        method: 'POST',
-        body: { email: email.trim(), password },
-      },
+        typeof value.proof === 'string' &&
+        /^[A-Za-z0-9_-]{21}(?:_[0-9]{1,16})?$/.test(value.proof),
+      { method: 'POST', credentials: 'include', timeoutMs: 5000 },
     );
+  }
+  resumeSession(proof?: string) {
+    return this.validated('/auth/session/resume', isSession, {
+      method: 'POST',
+      timeoutMs: 5000,
+      ...(proof ? { body: { proof }, credentials: 'include' as const } : {}),
+    });
   }
   logout() {
     return this.request<void>('/auth/logout', { method: 'POST' });

@@ -19,7 +19,7 @@ async function requireFreePort() {
 }
 
 function signal(child, name) {
-  if (!child?.pid) return;
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
   try {
     if (process.platform === 'win32') child.kill(name);
     else process.kill(-child.pid, name);
@@ -32,14 +32,7 @@ async function stop(child) {
   if (!child?.pid) return;
   signal(child, 'SIGTERM');
   for (let i = 0; i < 50; i++) {
-    try {
-      if (process.platform === 'win32') {
-        if (child.exitCode !== null || child.signalCode !== null) return;
-      } else process.kill(-child.pid, 0);
-    } catch (error) {
-      if (error.code === 'ESRCH') return;
-      throw error;
-    }
+    if (child.exitCode !== null || child.signalCode !== null) return;
     await delay(100);
   }
   signal(child, 'SIGKILL');
@@ -65,6 +58,7 @@ async function runProject(playwrightArgs) {
     DRIVEMATE_PROVIDER_MODE: 'mock',
     DRIVEMATE_WEB_TEST_PORT: '18087',
     DRIVEMATE_WEB_STATIC: process.env.DRIVEMATE_WEB_STATIC === '1' ? '1' : '',
+    ...(process.env.DRIVEMATE_WEB_STATIC === '1' ? { DRIVEMATE_LOCAL_API_TARGET: url } : {}),
     DRIVEMATE_CORS_ORIGINS: 'http://localhost:18087,http://127.0.0.1:18087',
     SPRING_DATASOURCE_URL:
       'jdbc:h2:mem:e2e;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1',

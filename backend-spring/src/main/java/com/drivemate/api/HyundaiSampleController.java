@@ -16,15 +16,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class HyundaiSampleController {
     private final Auth auth;
     private final HyundaiSampleService samples;
-    private final HyundaiMockPolicy policy;
     private final AppSettings settings;
     private final HyundaiRegistrationMode registration;
 
-    public HyundaiSampleController(Auth auth, HyundaiSampleService samples, HyundaiMockPolicy policy,
+    public HyundaiSampleController(Auth auth, HyundaiSampleService samples,
             AppSettings settings, HyundaiRegistrationMode registration) {
         this.auth = auth;
         this.samples = samples;
-        this.policy = policy;
         this.settings = settings;
         this.registration = registration;
     }
@@ -32,17 +30,15 @@ public class HyundaiSampleController {
     @GetMapping("/hyundai-registration")
     public Map<String, String> registration(HttpServletRequest request) {
         Map<String, Object> user = auth.require(request);
-        String userId = (String) user.get("id");
-        return Map.of("mode", policy.eligible(user) || registration.isSample(userId) ? "sample" : "owner");
+        return Map.of("mode", registration.forSession(user, settings.providerMode()));
     }
 
     @PostMapping("/hyundai-sample")
     public Map<String, Object> refresh(@RequestParam(name = "powertrain", required = false) String powertrain,
             @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
         Map<String, Object> user = auth.requireProvider(request);
-        policy.requireOfficialSampleAccess(user, settings.providerMode());
         String userId = (String) user.get("id");
-        registration.requireSample(userId);
+        registration.requireSample(user, settings.providerMode());
         validateRequest(powertrain, body, request);
         return samples.refresh(userId, powertrain, body);
     }
@@ -52,8 +48,7 @@ public class HyundaiSampleController {
     public Map<String, Object> preview(@RequestParam(name = "powertrain", required = false) String powertrain,
             @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
         Map<String, Object> user = auth.requireProvider(request);
-        policy.requireOfficialSampleAccess(user, settings.providerMode());
-        registration.requireSample((String) user.get("id"));
+        registration.requireSample(user, settings.providerMode());
         if (body != null) throw ApiException.invalid();
         validateRequest(powertrain, null, request);
         return samples.previewRegistration((String) user.get("id"), powertrain);
@@ -76,9 +71,8 @@ public class HyundaiSampleController {
     @GetMapping("/hyundai-sample")
     public Map<String, Object> get(HttpServletRequest request) {
         Map<String, Object> user = auth.require(request);
-        policy.requireOfficialSampleAccess(user, settings.providerMode());
         String userId = (String) user.get("id");
-        registration.requireSample(userId);
+        registration.requireSample(user, settings.providerMode());
         return samples.get(userId);
     }
 }

@@ -1,3 +1,4 @@
+import catalog from '../../backend-spring/src/main/resources/vehicle-catalog/catalog.json';
 import { localBrowserNetworkOnly } from './localNetworkOnly';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -79,7 +80,9 @@ test('vehicle cards show distinct local photos, preserve selection and expose ph
       name: /^아이오닉 5 .* CC BY-SA 4.0 이용 조건 · 외부 사이트$/,
     }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: /사진 원본 · 외부 사이트$/ })).toHaveCount(11);
+  await expect(page.getByRole('link', { name: /사진 원본 · 외부 사이트$/ })).toHaveCount(
+    catalog.length,
+  );
   await expect(page.getByText(/2016 아반떼 AD 사진은 원본 그대로 표시해요/)).toBeVisible();
   await expect(
     page.getByText(/CC BY-SA로 표시한 사진의 편집본은 해당 원본과 동일한 라이선스로 제공해요/),

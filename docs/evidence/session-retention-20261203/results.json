@@ -1,0 +1,25 @@
+{
+  "verified_on": "2026-12-03",
+  "branch": "version1",
+  "tested_commit": "d6a1e02091f94144179eb0b5402de852b84fac24",
+  "pull_request": "https://github.com/cloud-project-mobility/make_drive_mate/pull/27",
+  "workflow_run": "https://github.com/cloud-project-mobility/make_drive_mate/actions/runs/47004316100",
+  "workflow_conclusion": "success",
+  "passed": {
+    "spring": 151,
+    "python": 257,
+    "frontend": 187,
+    "deploy_workflow": 4,
+    "browser_desktop": 85,
+    "browser_mobile": 85,
+    "account_switch_desktop": 4,
+    "account_switch_mobile": 4
+  },
+  "expo_sdk_compatibility": "passed",
+  "web_export": "passed",
+  "local_android_hermes_export": "passed",
+  "physical_device_cold_start_verified": false,
+  "google_browser_responses": "synthetic fixtures",
+  "production_deployed": false,
+  "new_apk_published": false
+}

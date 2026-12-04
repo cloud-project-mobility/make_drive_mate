@@ -36,6 +36,7 @@ test('closing or cancelling offline changes discards the draft and its validatio
     offline.getByRole('button', { name: '분석 조건 바꾸기', exact: true }),
   ).toBeFocused();
   await offline.getByRole('button', { name: '분석 조건 바꾸기', exact: true }).click();
+  await expect(offline.getByRole('textbox', { name: '분석 연식 (년)', exact: true })).toBeFocused();
   await expect(budget).toHaveValue('700');
   await budget.fill('');
   await offline.getByRole('button', { name: '이 조건으로 다시 비교', exact: true }).click();

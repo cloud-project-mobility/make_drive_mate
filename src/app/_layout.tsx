@@ -120,6 +120,7 @@ function RecordingBanner() {
 function AppShell() {
   const { ready, error, recoveryData, retryStorage, discardCorruptData } = useApp();
   const { canOpenGarage } = useWorkspaceAccess();
+  const { sessionReady } = useBackend();
   const [confirm, setConfirm] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
@@ -135,7 +136,7 @@ function AppShell() {
       document.title = 'DriveMate · 나의 드라이브 메이트';
     }
   }, []);
-  if (!ready)
+  if (!ready || (!error && !sessionReady))
     return (
       <View style={s.loading}>
         <ActivityIndicator size="large" color={C.primary} />

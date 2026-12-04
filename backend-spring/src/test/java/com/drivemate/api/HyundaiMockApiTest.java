@@ -102,6 +102,8 @@ class HyundaiMockApiTest {
                 .andExpect(status().isUnprocessableEntity());
         assertThat(vehicles.list(owner(token))).isEmpty();
         JsonNode result = importVehicle(token);
+        http.perform(get(PATH).header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicle.catalogId").value("avante-ad-2016"));
         assertThat(result.path("vehicle").path("catalogId").asText()).isEqualTo("avante-ad-2016");
         assertThat(result.path("vehicle").path("modelYear").asInt()).isEqualTo(2016);
         assertThat(result.path("vehicle").path("modelName").asText()).isEqualTo("아반떼");

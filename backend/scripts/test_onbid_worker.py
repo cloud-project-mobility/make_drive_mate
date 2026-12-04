@@ -2,11 +2,11 @@
 
 import hashlib
 import json
-import uuid
 import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -34,26 +34,41 @@ class WorkerBoundaryTest(unittest.TestCase):
 
     def test_strict_json_rejects_nan_duplicate_keys_and_unknown_fields(self):
         for raw in (
-            b'{"vehicle": null, "vehicle": {}}', b'{"monthly_km": NaN}',
-            b'{"model_path": "/tmp/untrusted.joblib"}', b'[]', b'\xff',
-            b' ' * 32769,
+            b'{"vehicle": null, "vehicle": {}}',
+            b'{"monthly_km": NaN}',
+            b'{"model_path": "/tmp/untrusted.joblib"}',
+            b"[]",
+            b"\xff",
+            b" " * 32769,
         ):
             with self.subTest(raw=raw[:40]), self.assertRaises(WorkerError):
                 parse_request(raw)
 
     def test_numbers_and_months_require_correct_json_types(self):
-        for field, value in (("months", [True]), ("months", [0, 0]), ("use_llm", "true"),
-                             ("monthly_km", -1), ("monthly_km", 10**400),
-                             ("monthly_upkeep_krw", True)):
+        for field, value in (
+            ("months", [True]),
+            ("months", [0, 0]),
+            ("use_llm", "true"),
+            ("monthly_km", -1),
+            ("monthly_km", 10**400),
+            ("monthly_upkeep_krw", True),
+        ):
             request = {**self.request, field: value}
             with self.subTest(field=field), self.assertRaises(WorkerError):
                 parse_request(json.dumps(request).encode())
 
     def test_cli_returns_one_json_object_and_no_diagnostic_output(self):
         result = subprocess.run(
-            [sys.executable, str(Path(__file__).with_name("onbid_worker.py")),
-             "--model-bundle", str(self.bundle_path)],
-            input=json.dumps(self.request), capture_output=True, text=True, timeout=30,
+            [
+                sys.executable,
+                str(Path(__file__).with_name("onbid_worker.py")),
+                "--model-bundle",
+                str(self.bundle_path),
+            ],
+            input=json.dumps(self.request),
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(result.stderr, "")
@@ -67,15 +82,25 @@ class WorkerBoundaryTest(unittest.TestCase):
     def test_resident_correlates_frames_and_loads_only_a_verified_bundle(self):
         ids = [str(uuid.uuid4()) for _ in range(2)]
         frames = "".join(key + "\t" + json.dumps(self.request) + "\n" for key in ids)
-        cmd = [sys.executable, str(Path(__file__).with_name("onbid_worker.py")),
-               "--resident", "--model-bundle", str(self.bundle_path), "--model-sha256"]
+        cmd = [
+            sys.executable,
+            str(Path(__file__).with_name("onbid_worker.py")),
+            "--resident",
+            "--model-bundle",
+            str(self.bundle_path),
+            "--model-sha256",
+        ]
         digest = hashlib.sha256(self.bundle_path.read_bytes()).hexdigest()
-        good = subprocess.run(cmd + [digest], input=frames, text=True, capture_output=True, timeout=40, check=True)
+        good = subprocess.run(
+            cmd + [digest], input=frames, text=True, capture_output=True, timeout=40, check=True
+        )
         rows = [json.loads(line) for line in good.stdout.splitlines()]
         self.assertEqual([r["id"] for r in rows], ids)
         self.assertTrue(all(r["body"]["ok"] for r in rows))
         self.assertEqual(rows[0]["body"]["evidence"], rows[1]["body"]["evidence"])
-        bad = subprocess.run(cmd + ["0" * 64], input=frames, text=True, capture_output=True, timeout=40)
+        bad = subprocess.run(
+            cmd + ["0" * 64], input=frames, text=True, capture_output=True, timeout=40
+        )
         self.assertNotEqual(bad.returncode, 0)
         self.assertEqual(json.loads(bad.stdout)["body"]["error"]["code"], "MODEL_UNAVAILABLE")
 
@@ -88,10 +113,17 @@ class WorkerBoundaryTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, "LLM_DISABLED")
 
     def test_alias_criteria_scoped_ranges_and_versioned_evidence(self):
-        request = {**self.request, "vehicle": {**self.request["vehicle"], "make": "HYUNDAI"},
-                   "holding_criteria": {"minimum_hold_months": 6, "target_sale_krw": 1},
-                   "monthly_km": 100000, "monthly_upkeep_krw": 150000, "months": [0, 6, 12, 24]}
-        evidence = process_request(parse_request(json.dumps(request).encode()), self.bundle)["evidence"]
+        request = {
+            **self.request,
+            "vehicle": {**self.request["vehicle"], "make": "HYUNDAI"},
+            "holding_criteria": {"minimum_hold_months": 6, "target_sale_krw": 1},
+            "monthly_km": 100000,
+            "monthly_upkeep_krw": 150000,
+            "months": [0, 6, 12, 24],
+        }
+        evidence = process_request(parse_request(json.dumps(request).encode()), self.bundle)[
+            "evidence"
+        ]
         self.assertEqual(evidence["input"]["make"], "HYUNDAI")
         self.assertEqual(evidence["status"], "supported_exploratory")
         self.assertEqual(evidence["scenarios"][0]["assumed_combined_cost_krw"], 0)
@@ -103,11 +135,19 @@ class WorkerBoundaryTest(unittest.TestCase):
         self.assertRegex(evidence["comparable_cases"][0]["source_ref"], "^[a-f0-9]{16}$")
 
     def test_foreign_model_even_if_historically_observed_and_missing_llm(self):
-        req = {**self.request, "vehicle": {**self.request["vehicle"], "make": "수입", "model": "수입모델"},
-               "use_llm": True}
-        bundle = {**self.bundle, "reference_train": self.bundle["reference_train"].assign(make="수입", model="수입모델")}
+        req = {
+            **self.request,
+            "vehicle": {**self.request["vehicle"], "make": "수입", "model": "수입모델"},
+            "use_llm": True,
+        }
+        bundle = {
+            **self.bundle,
+            "reference_train": self.bundle["reference_train"].assign(make="수입", model="수입모델"),
+        }
         with patch.dict("os.environ", {"OPENAI_API_KEY": ""}):
-            response = process_request(parse_request(json.dumps(req).encode()), bundle, allow_llm=True)
+            response = process_request(
+                parse_request(json.dumps(req).encode()), bundle, allow_llm=True
+            )
         self.assertEqual(response["explanation"]["mode"], "template")
         self.assertEqual(response["evidence"]["llm_status"], "not_configured")
         self.assertIn("unreviewed_make_model", response["evidence"]["defer_reasons"])
@@ -115,9 +155,16 @@ class WorkerBoundaryTest(unittest.TestCase):
 
     def test_missing_model_errors_do_not_include_server_path(self):
         result = subprocess.run(
-            [sys.executable, str(Path(__file__).with_name("onbid_worker.py")),
-             "--model-bundle", str(self.root / "private/missing-secret-location.joblib")],
-            input=json.dumps(self.request), capture_output=True, text=True, timeout=30,
+            [
+                sys.executable,
+                str(Path(__file__).with_name("onbid_worker.py")),
+                "--model-bundle",
+                str(self.root / "private/missing-secret-location.joblib"),
+            ],
+            input=json.dumps(self.request),
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 3)
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "MODEL_UNAVAILABLE")

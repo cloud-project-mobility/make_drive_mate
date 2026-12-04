@@ -139,7 +139,9 @@ def load_data(csv_path, *, require_event_id=False):
     if "source_record_id" in frame:
         frame["source_record_id"] = frame["source_record_id"].str.strip()
         if frame["source_record_id"].isna().any() or frame["source_record_id"].eq("").any():
-            raise ValueError("A source_record_id is required on every event when the column is supplied.")
+            raise ValueError(
+                "A source_record_id is required on every event when the column is supplied."
+            )
     invalid = (
         frame[["sold_at", "price_krw", "odometer_km", "model_year"]].isna().any(axis=1)
         | ~np.isfinite(frame[["price_krw", "odometer_km", "model_year"]]).all(axis=1)
@@ -173,14 +175,14 @@ def chronological_group_split(frame, minimum_rows=None, *, boundaries=None):
         method = "calendar_duration_60_15_10_15_purge_crossing_groups"
     else:
         edges = [pd.Timestamp(value) for value in boundaries]
-        edges = [edge.tz_localize("UTC") if edge.tzinfo is None else edge.tz_convert("UTC")
-                 for edge in edges]
+        edges = [
+            edge.tz_localize("UTC") if edge.tzinfo is None else edge.tz_convert("UTC")
+            for edge in edges
+        ]
         if len(edges) != 3 or not lower < edges[0] < edges[1] < edges[2] < upper:
             raise ValueError("Use three increasing split boundaries inside the observed period.")
         method = "explicit_calendar_boundaries_purge_crossing_groups"
-    labels = np.select(
-        [frame["sold_at"] < edge for edge in edges], SPLIT_NAMES[:3], default="test"
-    )
+    labels = np.select([frame["sold_at"] < edge for edge in edges], SPLIT_NAMES[:3], default="test")
     assigned = frame.assign(split=labels)
     group_split_counts = assigned.groupby("vehicle_group_id")["split"].nunique()
     crossing = set(group_split_counts[group_split_counts > 1].index)
@@ -193,23 +195,27 @@ def chronological_group_split(frame, minimum_rows=None, *, boundaries=None):
     }
     if insufficient:
         raise ValueError(f"Too few rows after temporal/group split: {insufficient}")
-    return splits, dropped, {
-        "method": method,
-        "start": lower.isoformat(),
-        "boundaries": [edge.isoformat() for edge in edges],
-        "end_exclusive": upper.isoformat(),
-        "excluded_crossing_groups": len(crossing),
-        "excluded_crossing_rows": len(dropped),
-        "segments": {
-            name: {
-                "rows": len(data),
-                "groups": int(data["vehicle_group_id"].nunique()),
-                "first_date": data["sold_at"].min().isoformat(),
-                "last_date": data["sold_at"].max().isoformat(),
-            }
-            for name, data in splits.items()
+    return (
+        splits,
+        dropped,
+        {
+            "method": method,
+            "start": lower.isoformat(),
+            "boundaries": [edge.isoformat() for edge in edges],
+            "end_exclusive": upper.isoformat(),
+            "excluded_crossing_groups": len(crossing),
+            "excluded_crossing_rows": len(dropped),
+            "segments": {
+                name: {
+                    "rows": len(data),
+                    "groups": int(data["vehicle_group_id"].nunique()),
+                    "first_date": data["sold_at"].min().isoformat(),
+                    "last_date": data["sold_at"].max().isoformat(),
+                }
+                for name, data in splits.items()
+            },
         },
-    }
+    )
 
 
 def make_candidates(n_estimators=200, n_jobs=-1):
@@ -239,14 +245,20 @@ def make_candidates(n_estimators=200, n_jobs=-1):
         "model_age_median": GroupMedianRegressor(min_group_size=5),
         "extra_trees_log": estimator(
             ExtraTreesRegressor(
-                n_estimators=n_estimators, min_samples_leaf=3, max_features=1.0,
-                random_state=42, n_jobs=n_jobs,
+                n_estimators=n_estimators,
+                min_samples_leaf=3,
+                max_features=1.0,
+                random_state=42,
+                n_jobs=n_jobs,
             )
         ),
         "random_forest_log": estimator(
             RandomForestRegressor(
-                n_estimators=n_estimators, min_samples_leaf=3, max_features=0.8,
-                random_state=42, n_jobs=n_jobs,
+                n_estimators=n_estimators,
+                min_samples_leaf=3,
+                max_features=0.8,
+                random_state=42,
+                n_jobs=n_jobs,
             )
         ),
     }
@@ -296,24 +308,38 @@ def assess_support(features, reference, support_ranges):
 
 def domestic_training_frame(frame):
     """Return a reviewed, normalized copy, without mutating the historical dataset."""
-    identities = [classify_make_model(make, model) for make, model in zip(frame.make, frame.model)]
-    accepted = [identity is not None and category in PASSENGER_CATEGORIES
-                for identity, category in zip(identities, frame.vehicle_category)]
+    identities = [
+        classify_make_model(make, model)
+        for make, model in zip(frame.make, frame.model, strict=True)
+    ]
+    accepted = [
+        identity is not None and category in PASSENGER_CATEGORIES
+        for identity, category in zip(identities, frame.vehicle_category, strict=True)
+    ]
     result = frame.loc[accepted].copy()
-    selected = [identity for identity, include in zip(identities, accepted) if include]
+    selected = [identity for identity, include in zip(identities, accepted, strict=True) if include]
     result["make"] = [item[0] for item in selected]
     result["model"] = [item[1] for item in selected]
-    return result, {"policy": SCOPE_VERSION, "source_rows": len(frame), "included_rows": len(result),
-                    "unreviewed_identity": sum(item is None for item in identities),
-                    "non_passenger_with_reviewed_identity": sum(
-                        item is not None and category not in PASSENGER_CATEGORIES
-                        for item, category in zip(identities, frame.vehicle_category))}
+    return result, {
+        "policy": SCOPE_VERSION,
+        "source_rows": len(frame),
+        "included_rows": len(result),
+        "unreviewed_identity": sum(item is None for item in identities),
+        "non_passenger_with_reviewed_identity": sum(
+            item is not None and category not in PASSENGER_CATEGORIES
+            for item, category in zip(identities, frame.vehicle_category, strict=True)
+        ),
+    }
 
 
 def model_bounds(values, reference):
     # A global extreme from a different nameplate is not evidence for this model.
-    return [name for name in ("age_years", "odometer_km") if not reference.empty
-            and not reference[name].min() <= values[name] <= reference[name].max()]
+    return [
+        name
+        for name in ("age_years", "odometer_km")
+        if not reference.empty
+        and not reference[name].min() <= values[name] <= reference[name].max()
+    ]
 
 
 def service_support(features, reference, ranges):
@@ -321,7 +347,7 @@ def service_support(features, reference, ranges):
     row = features.iloc[0]
     identity = classify_make_model(row["make"], row["model"])
     if identity is None or row["vehicle_category"] not in PASSENGER_CATEGORIES | {"unknown"}:
-        reason = ("unreviewed_make_model" if identity is None else "unsupported_vehicle_category")
+        reason = "unreviewed_make_model" if identity is None else "unsupported_vehicle_category"
         return [reason], [], reference.iloc[0:0]
     pairs = reference[["make", "model"]].drop_duplicates().itertuples(index=False, name=None)
     matches = [pair for pair in pairs if classify_make_model(*pair) == identity]
@@ -337,18 +363,25 @@ def service_support(features, reference, ranges):
         return [reason], [], reference.iloc[0:0]
     features.loc[:, ["make", "model"]] = pair
     reasons, warnings, peers = assess_support(features, reference, ranges)
-    reasons.extend("outside_same_model_range:" + key for key in model_bounds(features.iloc[0], peers))
+    reasons.extend(
+        "outside_same_model_range:" + key for key in model_bounds(features.iloc[0], peers)
+    )
     return reasons, warnings, peers
 
 
-def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=False,
-          split_boundaries=None):
+def train(
+    csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=False, split_boundaries=None
+):
     """Fit on train only, choose on validation, calibrate, then evaluate once on test."""
     csv_path, output_dir = Path(csv_path), Path(output_dir)
     if output_dir.exists() and any(output_dir.iterdir()):
         raise ValueError("Output directory is not empty; choose a new model run directory.")
     frame = load_data(csv_path)
-    scope = {"policy": "historical_all_passenger", "source_rows": len(frame), "included_rows": len(frame)}
+    scope = {
+        "policy": "historical_all_passenger",
+        "source_rows": len(frame),
+        "included_rows": len(frame),
+    }
     if domestic_only:
         frame, scope = domestic_training_frame(frame)
     splits, dropped, split_info = chronological_group_split(frame, boundaries=split_boundaries)
@@ -374,8 +407,13 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
         for name in ("median", "model_age_median")
     }
     importance = permutation_importance(
-        winner, validation[FEATURES], validation["price_krw"],
-        scoring="neg_mean_absolute_error", n_repeats=5, random_state=42, n_jobs=1,
+        winner,
+        validation[FEATURES],
+        validation["price_krw"],
+        scoring="neg_mean_absolute_error",
+        n_repeats=5,
+        random_state=42,
+        n_jobs=1,
     )
     importance_rows = sorted(
         [
@@ -384,10 +422,16 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
                 FEATURES, importance.importances_mean, importance.importances_std, strict=True
             )
         ],
-        key=lambda row: row["mae_increase_krw"], reverse=True,
+        key=lambda row: row["mae_increase_krw"],
+        reverse=True,
     )
     prediction_columns = [
-        "source_record_id", "vehicle_group_id", "sold_at", "make", "model", "price_krw"
+        "source_record_id",
+        "vehicle_group_id",
+        "sold_at",
+        "make",
+        "model",
+        "price_krw",
     ]
     test_predictions = test[prediction_columns].copy()
     test_predictions["prediction_krw"] = prediction
@@ -397,14 +441,18 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
     for column in ("model", "make", "vehicle_category"):
         for value, group in test.groupby(column):
             indices = test.index.get_indexer(group.index)
-            subgroup_metrics.append({
-                "group_by": column, "group": value,
-                "small_sample": len(group) < 30,
-                **regression_metrics(group["price_krw"], prediction[indices]),
-            })
+            subgroup_metrics.append(
+                {
+                    "group_by": column,
+                    "group": value,
+                    "small_sample": len(group) < 30,
+                    **regression_metrics(group["price_krw"], prediction[indices]),
+                }
+            )
     support_ranges = {
         column: {"min": float(train_frame[column].min()), "max": float(train_frame[column].max())}
-        for column in NUMERIC_FEATURES if train_frame[column].notna().any()
+        for column in NUMERIC_FEATURES
+        if train_frame[column].notna().any()
     }
     support_rule = service_support if domestic_only else assess_support
     support_reasons = [
@@ -414,7 +462,9 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
     supported = np.asarray([not reasons for reasons in support_reasons])
     support_metrics = None
     if supported.any():
-        support_metrics = regression_metrics(test["price_krw"].to_numpy()[supported], prediction[supported])
+        support_metrics = regression_metrics(
+            test["price_krw"].to_numpy()[supported], prediction[supported]
+        )
         support_metrics["empirical_interval_coverage_pct"] = float(covered[supported].mean() * 100)
     reason_counts = {}
     for reasons in support_reasons:
@@ -428,7 +478,9 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
         "created_at": datetime.now(UTC).isoformat(),
         "source_sha256": hashlib.sha256(csv_path.read_bytes()).hexdigest(),
         "versions": {
-            "sklearn": sklearn.__version__, "pandas": pd.__version__, "numpy": np.__version__
+            "sklearn": sklearn.__version__,
+            "pandas": pd.__version__,
+            "numpy": np.__version__,
         },
         "features": FEATURES,
         "split": split_info,
@@ -439,15 +491,19 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
         "test_metrics": test_metrics,
         "baseline_test_metrics": baseline_test,
         "interval": {
-            "nominal_coverage": 0.80, "absolute_radius_krw": radius,
+            "nominal_coverage": 0.80,
+            "absolute_radius_krw": radius,
             "calibration_rows": len(calibration),
             "method": "heldout_absolute_residual_order_statistic",
             "time_shift_warning": "Temporal distribution shift can invalidate nominal coverage.",
         },
         "support_ranges": support_ranges,
         "service_support_audit": {
-            "rule": (SCOPE_VERSION + "_same_model_numeric_bounds" if domestic_only else
-                     "historical_known_model_make_and_training_numeric_bounds"),
+            "rule": (
+                SCOPE_VERSION + "_same_model_numeric_bounds"
+                if domestic_only
+                else "historical_known_model_make_and_training_numeric_bounds"
+            ),
             "test_rows": len(test),
             "supported_rows": int(supported.sum()),
             "deferred_rows": int((~supported).sum()),
@@ -466,7 +522,8 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
     }
     evidence_columns = ["source_record_id", "vehicle_group_id", "sold_at", "price_krw"] + FEATURES
     bundle = {
-        "model": winner, "metadata": metadata,
+        "model": winner,
+        "metadata": metadata,
         "reference_train": train_frame[evidence_columns].copy(),
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -480,9 +537,7 @@ def train(csv_path, output_dir, n_estimators=200, n_jobs=-1, *, domestic_only=Fa
     pd.concat(splits.values())[assignment_columns].to_csv(
         output_dir / "split_assignments.csv", index=False
     )
-    dropped[assignment_columns].to_csv(
-        output_dir / "excluded_boundary_groups.csv", index=False
-    )
+    dropped[assignment_columns].to_csv(output_dir / "excluded_boundary_groups.csv", index=False)
     joblib.dump(bundle, output_dir / "model_bundle.joblib")
     return metadata
 
@@ -522,8 +577,11 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
         raise ValueError("monthly_km must be finite and non-negative.")
     if not math.isfinite(monthly_upkeep_krw) or monthly_upkeep_krw < 0:
         raise ValueError("monthly_upkeep_krw must be finite and non-negative.")
-    if (not months or any(type(month) is not int or month < 0 or month > 24 for month in months)
-            or len(set(months)) != len(months)):
+    if (
+        not months
+        or any(type(month) is not int or month < 0 or month > 24 for month in months)
+        or len(set(months)) != len(months)
+    ):
         raise ValueError("Scenario months must be integers between 0 and 24.")
     features = _vehicle_frame(vehicle)
     metadata, reference = bundle["metadata"], bundle["reference_train"]
@@ -541,14 +599,21 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
         "selected_model": metadata["selected_model"],
         "model_created_at": metadata["created_at"],
         "analysis_date": datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat(),
-        "data_as_of": (pd.Timestamp(metadata["split"]["end_exclusive"]) - pd.Timedelta(days=1)).date().isoformat(),
+        "data_as_of": (pd.Timestamp(metadata["split"]["end_exclusive"]) - pd.Timedelta(days=1))
+        .date()
+        .isoformat(),
         "data_version": metadata["source_sha256"],
         "model_version": metadata["selected_model"] + "@" + metadata["created_at"],
         "scope_policy": SCOPE_VERSION,
-        "model_dataset_scope": metadata.get("dataset_scope", {}).get("policy", "historical_all_passenger"),
+        "model_dataset_scope": metadata.get("dataset_scope", {}).get(
+            "policy", "historical_all_passenger"
+        ),
         "input": safe_input,
-        "assumptions": {"monthly_km": monthly_km, "monthly_upkeep_krw": monthly_upkeep_krw,
-                        "months": list(months)},
+        "assumptions": {
+            "monthly_km": monthly_km,
+            "monthly_upkeep_krw": monthly_upkeep_krw,
+            "months": list(months),
+        },
         "training_same_model_count": len(same_model),
         "validation_mae_krw": metadata["validation_scores"][metadata["selected_model"]]["mae_krw"],
         "test_mae_krw": metadata["test_metrics"]["mae_krw"],
@@ -562,10 +627,15 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
     }
     if reasons:
         evidence["scenarios"] = [
-            {"evidence_id": f"scenario_{month}", "months": month, "status": "deferred",
-             "age_years": float(features.iloc[0]["age_years"]) + month / 12,
-             "odometer_km": float(features.iloc[0]["odometer_km"]) + monthly_km * month,
-             "market_assumption": "held_constant_not_calendar_forecast", "defer_reasons": reasons}
+            {
+                "evidence_id": f"scenario_{month}",
+                "months": month,
+                "status": "deferred",
+                "age_years": float(features.iloc[0]["age_years"]) + month / 12,
+                "odometer_km": float(features.iloc[0]["odometer_km"]) + monthly_km * month,
+                "market_assumption": "held_constant_not_calendar_forecast",
+                "defer_reasons": reasons,
+            }
             for month in sorted(months)
         ]
         return evidence
@@ -573,24 +643,36 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
     # even if a legacy caller asks for future horizons only.
     horizons = sorted(set(months) | {0})
     base = features.iloc[0]
-    local_ranges = {key: (same_model[key].min(), same_model[key].max()) for key in ("age_years", "odometer_km")}
+    local_ranges = {
+        key: (same_model[key].min(), same_model[key].max()) for key in ("age_years", "odometer_km")
+    }
     inputs, eligible, scenarios = [], [], {}
     for month in horizons:
         row = base.copy()
         row["age_years"] += month / 12
         row["odometer_km"] += monthly_km * month
-        outside = [key for key, bounds in metadata["support_ranges"].items()
-                   if pd.notna(row[key]) and not bounds["min"] <= row[key] <= bounds["max"]]
-        outside_local = [key for key, (low, high) in local_ranges.items() if not low <= row[key] <= high]
+        outside = [
+            key
+            for key, bounds in metadata["support_ranges"].items()
+            if pd.notna(row[key]) and not bounds["min"] <= row[key] <= bounds["max"]
+        ]
+        outside_local = [
+            key for key, (low, high) in local_ranges.items() if not low <= row[key] <= high
+        ]
         scenario = {
-            "evidence_id": "scenario_" + str(month), "months": month,
-            "age_years": float(row["age_years"]), "odometer_km": float(row["odometer_km"]),
+            "evidence_id": "scenario_" + str(month),
+            "months": month,
+            "age_years": float(row["age_years"]),
+            "odometer_km": float(row["odometer_km"]),
             "market_assumption": "held_constant_not_calendar_forecast",
         }
         if outside or outside_local:
-            scenario.update(status="deferred", outside_training_range=outside,
-                            defer_reasons=["outside_training_range:" + key for key in outside]
-                            + ["outside_same_model_range:" + key for key in outside_local])
+            scenario.update(
+                status="deferred",
+                outside_training_range=outside,
+                defer_reasons=["outside_training_range:" + key for key in outside]
+                + ["outside_same_model_range:" + key for key in outside_local],
+            )
         else:
             eligible.append(month)
             inputs.append(row)
@@ -602,29 +684,42 @@ def build_evidence(bundle, vehicle, monthly_km=1000, months=(0, 6, 12), monthly_
         price = round(float(prediction))
         upkeep = round(monthly_upkeep_krw * month)
         scenarios[month].update(
-            status="conditional_scenario", prediction_krw=price,
+            status="conditional_scenario",
+            prediction_krw=price,
             interval_low_krw=round(max(0, prediction - radius)),
             interval_high_krw=round(prediction + radius),
-            depreciation_krw=current - price, assumed_upkeep_krw=upkeep,
+            depreciation_krw=current - price,
+            assumed_upkeep_krw=upkeep,
             assumed_combined_cost_krw=current - price + upkeep,
         )
         if month and price > current:
             warnings.append("non_monotonic_scenario_at_month:" + str(month))
-    evidence.update({key: scenarios[0][key] for key in ("prediction_krw", "interval_low_krw", "interval_high_krw")})
+    evidence.update(
+        {
+            key: scenarios[0][key]
+            for key in ("prediction_krw", "interval_low_krw", "interval_high_krw")
+        }
+    )
     evidence["scenarios"] = [scenarios[month] for month in sorted(months)]
     ranked = same_model.assign(
         distance=(same_model["age_years"] - features.iloc[0]["age_years"]).abs() / 3
         + (same_model["odometer_km"] - features.iloc[0]["odometer_km"]).abs() / 50000
     ).sort_values(["distance", "sold_at"])
     for rank, (_, row) in enumerate(ranked.head(3).iterrows(), 1):
-        evidence["comparable_cases"].append({
-            "evidence_id": "comparison_" + str(rank),
-            "source_ref": hashlib.sha256(str(row["source_record_id"]).encode()).hexdigest()[:16],
-            "event_date": row["sold_at"].date().isoformat(),
-            "model": row["model"], "age_years": float(row["age_years"]),
-            "odometer_km": float(row["odometer_km"]), "auction_award_krw": round(row["price_krw"]),
-            "selection": "same_model_nearest_age_and_mileage_training_only",
-        })
+        evidence["comparable_cases"].append(
+            {
+                "evidence_id": "comparison_" + str(rank),
+                "source_ref": hashlib.sha256(str(row["source_record_id"]).encode()).hexdigest()[
+                    :16
+                ],
+                "event_date": row["sold_at"].date().isoformat(),
+                "model": row["model"],
+                "age_years": float(row["age_years"]),
+                "odometer_km": float(row["odometer_km"]),
+                "auction_award_krw": round(row["price_krw"]),
+                "selection": "same_model_nearest_age_and_mileage_training_only",
+            }
+        )
     return evidence
 
 
@@ -635,16 +730,33 @@ def main():
     training.add_argument("--input", required=True)
     training.add_argument("--output-dir", required=True)
     training.add_argument("--n-estimators", type=int, default=200)
-    training.add_argument("--domestic-only", action="store_true", help="Train a separate reviewed domestic candidate")
-    training.add_argument("--split-boundaries", nargs=3, metavar="DATE",
-                          help="Validation, calibration and test start dates fixed before evaluation")
+    training.add_argument(
+        "--domestic-only", action="store_true", help="Train a separate reviewed domestic candidate"
+    )
+    training.add_argument(
+        "--split-boundaries",
+        nargs=3,
+        metavar="DATE",
+        help="Validation, calibration and test start dates fixed before evaluation",
+    )
     args = parser.parse_args()
-    metadata = train(args.input, args.output_dir, args.n_estimators, domestic_only=args.domestic_only,
-                     split_boundaries=args.split_boundaries)
-    print(json.dumps(
-        {"selected_model": metadata["selected_model"], "test_metrics": metadata["test_metrics"]},
-        ensure_ascii=False, indent=2,
-    ))
+    metadata = train(
+        args.input,
+        args.output_dir,
+        args.n_estimators,
+        domestic_only=args.domestic_only,
+        split_boundaries=args.split_boundaries,
+    )
+    print(
+        json.dumps(
+            {
+                "selected_model": metadata["selected_model"],
+                "test_metrics": metadata["test_metrics"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -149,6 +149,7 @@ function providerHarness(
       };
     if (name === '@react-native-async-storage/async-storage')
       return { __esModule: true, default: { getItem: async () => null, setItem: write } };
+    if (name === '../services/sessionPersistence') return { rememberSession: async () => {}, forgetSession: async () => {}, restoreSession: async () => null };
     if (name === '../services/backend')
       return { BackendClient: ControlledClient, BackendError, normalizeBackendUrl };
     if (name === '../services/notifications') return { logoutWebReminders: async () => {}, resumeWebPushSession: async () => null };
@@ -323,7 +324,7 @@ test('Android release uses its deployed HTTPS service and prevents local server 
     development: false,
   });
   const scope = harness.render();
-  assert.equal(scope.url, 'https://d2a3l7qimjk3ir.cloudfront.net');
+  assert.equal(scope.url, 'https://d3p5p0ti3es5d7.cloudfront.net');
   assert.equal(scope.editableServer, false);
   await assert.rejects(scope.configure('http://127.0.0.1:18085'), /자동으로 연결/);
 });

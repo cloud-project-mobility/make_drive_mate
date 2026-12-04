@@ -341,6 +341,13 @@ async function openServiceAccount(page: Page, baseURL: string, successfulRegistr
       await route.fulfill({ status: 200, json: { configured: false } });
       return;
     }
+    if (requested.pathname === '/api/v1/auth/session/bind') {
+      expect(route.request().headers().authorization).toBe(
+        'Bearer synthetic-service-session-token',
+      );
+      await route.fulfill({ status: 404, json: { error: { code: 'unsupported' } } });
+      return;
+    }
     // The public reference catalog is read on mount, independently of account actions.
     if (
       requested.pathname !== '/api/v1/vehicle-catalog' &&
@@ -516,7 +523,7 @@ test('HTTPS service account registration preserves session and logout behavior w
   await expect(page.getByText('서버 설정 준비됨 · 계정 연결 전', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Google로 계속하기', exact: true })).toBeVisible();
-  expect(calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
+  await expect.poll(() => calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
 });
 
 test('HTTPS service account password change validates confirmation and returns to login after success', async ({
@@ -599,24 +606,54 @@ test('real local account stores a revisioned backup, restores after confirmation
   );
   const storage = await page.evaluate(() => JSON.stringify(localStorage));
   expect(storage).not.toContain('access_token');
+  expect(storage).not.toContain(credentials.token);
   expect(storage).not.toContain(credentials.password);
+  const restore = page.waitForResponse((r) => r.url().endsWith('/auth/session/resume'));
   await page.reload();
-  await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '서버 설정 펼치기', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: '백엔드 서버 주소', exact: true })).toHaveValue(
-    backendUrl!,
-  );
-  await page
-    .getByRole('textbox', { name: '테스트 계정 이메일', exact: true })
-    .fill(credentials.email);
-  await page.getByLabel('테스트 계정 비밀번호', { exact: true }).fill(credentials.password);
-  await page.getByRole('button', { name: '로컬 서버 로그인', exact: true }).click();
+  expect((await restore).status()).toBe(200);
+  await expect(page.getByText(credentials.email, { exact: true })).toBeVisible();
   if ((await page.getByRole('button', { name: '서버 백업 확인', exact: true }).count()) === 0)
     await page.getByRole('button', { name: /^데이터 관리(?:\s|$)/ }).click();
   await page.getByRole('button', { name: '서버 백업 확인', exact: true }).click();
   await expect(page.getByText(/서버 버전 1 · 차량 3대/)).toBeVisible();
   await page.getByRole('button', { name: '로컬 서버 로그아웃', exact: true }).click();
   await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('@drivemate/session:v1'))).toBeNull();
+});
+
+test('another browser launch revalidates the stored account and rejects a revoked session', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  const credentials = await register(page);
+  const state = await page.context().storageState();
+  const cookie = state.cookies.find((entry) => entry.name === 'drivemate_session');
+  expect(cookie).toMatchObject({
+    httpOnly: true,
+    sameSite: 'Strict',
+    path: '/api/v1/auth/session/resume',
+  });
+  expect(cookie?.value).not.toBe(credentials.token);
+  const second = await browser.newContext({ storageState: state, baseURL });
+  try {
+    const next = await second.newPage();
+    await localBrowserNetworkOnly(second);
+    const url = page.url();
+    await next.goto(url);
+    await expect(next.getByText(credentials.email, { exact: true })).toBeVisible();
+    const revoke = await next.request.post(backendUrl + '/api/v1/auth/logout', {
+      headers: { Authorization: 'Bearer ' + credentials.token },
+    });
+    expect(revoke.ok()).toBeTruthy();
+    await next.reload();
+    await expect(next.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+    expect(await next.evaluate(() => localStorage.getItem('@drivemate/session:v1'))).toBeNull();
+  } finally {
+    await second.close();
+  }
 });
 
 test('real mock providers import timed and all-day events, calculate selected coordinates, and preserve source labels', async ({

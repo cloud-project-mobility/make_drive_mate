@@ -76,9 +76,11 @@ class HyundaiOwnerApiTest {
         store.resolveGoogleIdentity(new GoogleIdentity("mock-reserved-sub", "reserved@example.test", "Mock", null, null, null), uid);
         String google = (String) store.newGoogleSession(uid).get("access_token");
         clearInvocations(client);
+        http.perform(get("/api/v1/vehicles/hyundai-registration").header("Authorization", "Bearer " + password))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("hyundai_google_sign_in_required"));
+        http.perform(get("/api/v1/vehicles/hyundai-registration").header("Authorization", "Bearer " + google))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("sample"));
         for (String token : List.of(password, google)) {
-            http.perform(get("/api/v1/vehicles/hyundai-registration").header("Authorization", "Bearer " + token))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value(token.equals(google) ? "sample" : "owner"));
             http.perform(post(BASE + "/authorize").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
             confirm(token, "12345678").andExpect(status().isForbidden());
             http.perform(get(BASE + "/vehicles").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());

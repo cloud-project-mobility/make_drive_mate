@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class LocationWebSocketTest {
     private static final String ORIGIN = "http://localhost:8081";
     @Value("${local.server.port}") int port;
-    @Autowired Store store;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean Store store;
     @Autowired LocationRelay relay;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -165,6 +165,22 @@ class LocationWebSocketTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM snapshots WHERE user_id=?", Long.class, account.userId())).isZero();
     }
 
+    @Test void databaseFailureClosesDueSocketsAndPreservesNewlyValidatedPeers() throws Exception {
+        Login account = register();
+        Listener due = open(account.token());
+        clock.offset.addAndGet(15000);
+        Listener recent = open(loginAgain(account));
+        position(due);
+        assertThat(recent.next().path("type").asText()).isEqualTo("position");
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataAccessResourceFailureException("fixture"))
+                .when(store).activeSessions(java.util.List.of(Store.digest(account.token())));
+        clock.offset.addAndGet(6000);
+        relay.maintain();
+        assertThat(due.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1011);
+        assertThat(recent.next().path("type").asText()).isEqualTo("stopped");
+        assertThat(recent.closed).isNotDone();
+    }
+
     @Test void ticketsRequireOriginAreSingleUseAndExpireWithoutQueryCredentials() throws Exception {
         Login account = register();
         assertThat(request("/location/ticket", "POST", "invalid-token", ORIGIN).statusCode()).isEqualTo(401);
@@ -232,6 +248,19 @@ class LocationWebSocketTest {
         Listener late = open(loginAgain(account));
         assertThat(late.messages.poll(200, TimeUnit.MILLISECONDS)).isNull();
         assertThat(request("/location/ticket", "POST", account.token(), ORIGIN).statusCode()).isEqualTo(429);
+    }
+
+    @Test void heartbeatKeepsOtherDevicesWhenOneSessionIsRevoked() throws Exception {
+        Login account = register();
+        Listener expired = open(account.token());
+        Listener publisher = open(loginAgain(account));
+        Listener receiver = open(loginAgain(account));
+        jdbc.update("DELETE FROM sessions WHERE token_hash=?", Store.digest(account.token()));
+        clock.offset.addAndGet(20_001);
+        relay.maintain();
+        assertThat(expired.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4401);
+        position(publisher);
+        assertThat(receiver.next().path("type").asText()).isEqualTo("position");
     }
 
     @Test void databaseSessionExpiryIsDetectedByHeartbeat() throws Exception {

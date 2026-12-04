@@ -1,4 +1,5 @@
 """Reviewed passenger model names for DriveMate. A brand is not proof of assembly origin."""
+
 import unicodedata
 
 SCOPE_VERSION = "domestic-nameplate-v1"
@@ -14,9 +15,15 @@ BRANDS = {
     "KG모빌리티": ("KG모빌리티", "케이지모빌리티", "KGM", "쌍용", "쌍용자동차", "SsangYong"),
 }
 MODELS = {
-    "현대": "아반떼 쏘나타 그랜저 투싼 싼타페 팰리세이드 코나 베뉴 캐스퍼 엑센트 i30 i40 벨로스터 아이오닉 아이오닉5 아이오닉6 넥쏘 에쿠스 베라크루즈 맥스크루즈".split(),
+    "현대": (
+        "아반떼 쏘나타 그랜저 투싼 싼타페 팰리세이드 코나 베뉴 캐스퍼 엑센트 i30 i40 "
+        "벨로스터 아이오닉 아이오닉5 아이오닉6 넥쏘 에쿠스 베라크루즈 맥스크루즈"
+    ).split(),
     "제네시스": "G70 G80 G90 GV60 GV70 GV80 EQ900".split(),
-    "기아": "K3 K5 K7 K8 K9 EV3 EV6 EV9 레이 모닝 프라이드 니로 셀토스 스포티지 쏘렌토 모하비 스팅어 쏘울 포르테 카렌스 오피러스".split(),
+    "기아": (
+        "K3 K5 K7 K8 K9 EV3 EV6 EV9 레이 모닝 프라이드 니로 셀토스 스포티지 쏘렌토 "
+        "모하비 스팅어 쏘울 포르테 카렌스 오피러스"
+    ).split(),
     "르노코리아": "SM3 SM5 SM6 SM7 QM5 QM6 XM3".split(),
     "한국GM": "스파크 아베오 크루즈 말리부 올란도 트랙스 마티즈 라세티 토스카 윈스톰".split(),
     "KG모빌리티": "티볼리 코란도 렉스턴 토레스 액티언 카이런 체어맨".split(),

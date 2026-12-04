@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   AppState,
   Modal,
@@ -379,6 +386,24 @@ function useNavigationFix(enabled: boolean, gpsAttempt: number) {
   return { guestFix, guestError };
 }
 
+// GPS callbacks drive the map. Wake once if a visible fix expires between callbacks.
+function useFreshFix<T extends Coordinates & { timestamp: number }>(fix: T | null) {
+  const timestamp = fix?.timestamp;
+  const isFresh = useCallback(
+    () => timestamp !== undefined && Math.abs(Date.now() - timestamp) < 30_000,
+    [timestamp],
+  );
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (timestamp === undefined || !isFresh()) return () => {};
+      const timer = setTimeout(notify, Math.max(0, timestamp + 30_000 - Date.now()));
+      return () => clearTimeout(timer);
+    },
+    [timestamp, isFresh],
+  );
+  return useSyncExternalStore(subscribe, isFresh, () => false) ? fix : null;
+}
+
 function DriveMapLanding({
   onEnd,
   onDestination,
@@ -388,7 +413,6 @@ function DriveMapLanding({
 }) {
   const recorder = useTripRecorder();
   const [visible, setVisible] = useState(true);
-  const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const sync = () =>
       setVisible(
@@ -399,24 +423,17 @@ function DriveMapLanding({
     sync();
     const sub = AppState.addEventListener('change', sync);
     if (Platform.OS === 'web') document.addEventListener('visibilitychange', sync);
-    const timer = setInterval(() => setNow(Date.now()), 3000);
     return () => {
       sub.remove();
-      clearInterval(timer);
       if (Platform.OS === 'web') document.removeEventListener('visibilitychange', sync);
     };
   }, []);
   const { guestFix, guestError } = useNavigationFix(visible && !recorder.activeTrip, 0);
   const reading = recorder.activeTrip ? recorder.position : guestFix;
   const accuracy = recorder.activeTrip ? recorder.accuracy : guestFix?.accuracy;
-  const position =
-    visible &&
-    reading &&
-    accuracy != null &&
-    accuracy <= GPS_MAX_ACCURACY_METERS &&
-    Math.abs(now - reading.timestamp) < 30000
-      ? reading
-      : null;
+  const position = useFreshFix(
+    visible && reading && accuracy != null && accuracy <= GPS_MAX_ACCURACY_METERS ? reading : null,
+  );
   const data = useMemo(() => ({ geometry: emptyPath }), []);
   return (
     <>
@@ -466,7 +483,6 @@ function Guidance({
   const { client } = useBackend();
   const recorder = useTripRecorder();
   const [sound, setSound] = useState(true);
-  const [now, setNow] = useState(Date.now);
   const [foreground, setVisible] = useState(true);
   const visible = foreground && !suspended;
   const [online, setOnline] = useState(
@@ -498,9 +514,7 @@ function Guidance({
       window.addEventListener('online', network);
       window.addEventListener('offline', network);
     }
-    const timer = setInterval(() => setNow(Date.now()), 3000);
     return () => {
-      clearInterval(timer);
       sub.remove();
       if (Platform.OS === 'web') {
         document.removeEventListener('visibilitychange', sync);
@@ -512,22 +526,15 @@ function Guidance({
   }, [stopVoice]);
   const [gpsAttempt, setGpsAttempt] = useState(0);
   const { guestFix, guestError } = useNavigationFix(!vehicleId && visible, gpsAttempt);
-  const recorderFix =
-    recorder.status === 'recording' &&
-    recorder.position &&
-    recorder.accuracy !== null &&
-    recorder.accuracy <= GPS_MAX_ACCURACY_METERS &&
-    Math.abs(now - recorder.position.timestamp) < 30000
+  const readingFix = vehicleId
+    ? recorder.status === 'recording'
       ? recorder.position
-      : null;
-  const fix = vehicleId
-    ? recorderFix
-    : guestFix &&
-        guestFix.accuracy !== null &&
-        guestFix.accuracy <= GPS_MAX_ACCURACY_METERS &&
-        Math.abs(now - guestFix.timestamp) < 30_000
-      ? guestFix
-      : null;
+      : null
+    : guestFix;
+  const accuracy = vehicleId ? recorder.accuracy : guestFix?.accuracy;
+  const fix = useFreshFix(
+    visible && accuracy != null && accuracy <= GPS_MAX_ACCURACY_METERS ? readingFix : null,
+  );
   const { reading, refresh } = useGuidanceRoute(
     client,
     stops,

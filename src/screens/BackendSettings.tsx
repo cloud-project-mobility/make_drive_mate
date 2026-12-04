@@ -528,7 +528,7 @@ export default function BackendSettings({
               />
             )}
             {!mobileForm && (
-              <Text style={shared.muted}>비밀번호와 로그인 토큰은 기기에 저장하지 않아요.</Text>
+              <Text style={shared.muted}>서버 세션이 유효한 동안 이 기기에서 로그인을 유지해요. 비밀번호는 저장하지 않아요.</Text>
             )}
           </>
         )}

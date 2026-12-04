@@ -219,6 +219,37 @@ test('device sharing waits for explicit opt-in, receives peers, and stops withou
   expect(harness.mapRequests).toHaveLength(0);
 });
 
+test('each peer disappears at its own expiry without another GPS event', async ({ page }) => {
+  const harness = await prepare(page, { relayEnabled: true });
+  await page.getByTestId('connect-live-location').click();
+  await expect(page.getByText('기기 연결됨', { exact: true })).toBeVisible();
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
+  const send = (id: string, age: number) => {
+    const time = new Date(now.getTime() + 1000 - age).toISOString();
+    harness.sockets[0].send(
+      JSON.stringify({
+        type: 'position',
+        source_id: id,
+        latitude: 37.6,
+        longitude: 127.2,
+        accuracy_m: 4,
+        received_at: time,
+        observed_at: time,
+      }),
+    );
+  };
+  send('older', 25_000);
+  send('newer', 10_000);
+  await expect(page.getByTestId('peer-live-location')).toHaveCount(2);
+  await page.clock.fastForward(5000);
+  await expect(page.getByTestId('peer-live-location')).toHaveCount(1);
+  await page.clock.fastForward(15_000);
+  await expect(page.getByTestId('peer-live-location')).toHaveCount(0);
+  expect(await gps(page, 'count')).toBe(0);
+});
+
 test('permission denial, timeout and offline stop sharing and require a fresh explicit start', async ({
   page,
 }) => {

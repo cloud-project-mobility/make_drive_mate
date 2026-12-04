@@ -288,7 +288,7 @@ public class LocationRelay implements SessionDisconnect {
         }
         // This snapshot is bounded by the 100-connection cap and is used only for this heartbeat.
         Set<Connection> checking = Set.copyOf(due);
-        Set<Store.SessionIdentity> active;
+        Set<String> active;
         try {
             active = store.activeSessions(due.stream().filter(c -> c.identity.expiresAt() > tick)
                     .map(c -> c.identity.tokenHash()).distinct().toList());
@@ -310,7 +310,7 @@ public class LocationRelay implements SessionDisconnect {
                 deliver(expired);
                 if (!checking.contains(connection)) continue;
                 try {
-                    if (connection.identity.expiresAt() <= clock.millis() || !active.contains(connection.identity)) {
+                    if (connection.identity.expiresAt() <= clock.millis() || !active.contains(connection.identity.tokenHash())) {
                         close(connection.socket.getId(), UNAUTHORIZED);
                     } else if (missedPong) {
                         close(connection.socket.getId(), CloseStatus.GOING_AWAY);

@@ -96,7 +96,7 @@ python3 infra/aws/academy/release.py check --revision "$APP_REVISION" \
 
 ### GitHub에서 실행하는 검사
 
-`DriveMate CI`의 기본 경로는 Java 17로 Spring을 검증하고 그 JAR로 웹 브라우저 통합 테스트를 수행한다. 문서 전용 PR에서만 비용이 큰 일부 단계를 줄인다. 검사 대상 merge commit의 첫 번째·두 번째 부모가 PR 이벤트의 base·head와 각각 일치하고, 변경이 `README.md`, `AGENTS.md`, `docs/*.md`, `infra/aws/*.md`, `docs/implementations/**/*.md`, `docs/evidence/**`에만 있어야 한다. 이때 Spring job은 변경 범위 판정을 남기고 JDK 설치·JAR 빌드를 생략하며, web job도 건너뛴다. Python 검사는 계속 실행한다. 빈 diff, 부모 불일치, 코드가 삭제·이동한 변경, 허용 목록 밖의 실험 입력, 코드·워크플로가 섞인 PR은 전체 경로를 따른다. main push와 수동 CI의 빌드 범위는 유지된다. 로컬 분류·워크플로 테스트 7개를 통과했다. 기준 커밋 `2f252ee`까지 첫 부모 변경 31개를 PR이라고 가정한 재생에서는 6개가 단축 조건에 해당했다. 실제 Actions 실행 시간과 비용은 이 계산으로 측정하지 않았다. [기본 CI 정의](../.github/workflows/ci.yml) · [실제 Git 병합을 만드는 범위 판정 테스트](../scripts/test_ci_scope.py)
+교육용 앱 변경도 `main` 대상 PR에서 공통 CI로 검증한다. 코드 변경은 Java 17로 Spring을 검증한 후 같은 JAR로 웹 통합 검사를 수행한다. 허용된 문서·증거만 바뀐 PR은 범위 확인 후 종료한다. `main` push는 전체 산출물을 만든다. [CI 실행 조건과 배포 순서](CICD.md) · [Git 병합으로 경로를 검증하는 테스트](../scripts/test_ci_scope.py)
 
 수동 `Legacy FastAPI quality`는 브라우저 검사에 필요한 JAR를 먼저 빌드하고, 모든 플랫폼을 한 번 export한 뒤 그 정적 웹 결과로 Spring 통합 테스트를 실행한다. 이 CI 정의와 CloudShell로 수행한 Academy 배포는 실행 주체가 다르다. 운영자가 확인한 Academy 배포 근거는 AWS에서 만든 ZIP, 스택 상태 및 외부 HTTPS 검사다. [수동 품질 워크플로](../.github/workflows/quality.yml) · [배포 방식별 CI/CD 이력](CICD.md)
 

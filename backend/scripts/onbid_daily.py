@@ -1,4 +1,5 @@
 """Incremental Onbid snapshots. The head's ETag fences every write, including publication."""
+
 from __future__ import annotations
 
 import gzip
@@ -6,9 +7,9 @@ import hashlib
 import json
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.error
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -38,7 +39,9 @@ class RefreshError(RuntimeError):
 
 
 def encode(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode()
 
 
 def digest(raw):
@@ -64,16 +67,27 @@ def load_blob(store, checksum, limit):
 
 
 def source_page(key, first, last, number):
-    params = {"serviceKey": key, "resultType": "json", "pageNo": number, "numOfRows": 1000,
-              "cltrTypeCd": "0002", "prptDivCd": data.PROPERTY_CODES, "dspsMthodCd": "0001",
-              "opbdDtStart": first.strftime("%Y%m%d"), "opbdDtEnd": last.strftime("%Y%m%d")}
-    request = urllib.request.Request(data.ENDPOINT + "?" + urllib.parse.urlencode(params),
-                                     headers={"Accept": "application/json"})
+    params = {
+        "serviceKey": key,
+        "resultType": "json",
+        "pageNo": number,
+        "numOfRows": 1000,
+        "cltrTypeCd": "0002",
+        "prptDivCd": data.PROPERTY_CODES,
+        "dspsMthodCd": "0001",
+        "opbdDtStart": first.strftime("%Y%m%d"),
+        "opbdDtEnd": last.strftime("%Y%m%d"),
+    }
+    request = urllib.request.Request(
+        data.ENDPOINT + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/json"}
+    )
     try:
         with urllib.request.build_opener(data.NoRedirect()).open(request, timeout=35) as response:
             raw = response.read(PAGE_BYTES + 1)
     except urllib.error.HTTPError as error:
-        raise RefreshError("source_rate_limited" if error.code == 429 else f"source_http_{error.code}") from None
+        raise RefreshError(
+            "source_rate_limited" if error.code == 429 else f"source_http_{error.code}"
+        ) from None
     except (urllib.error.URLError, TimeoutError):
         raise RefreshError("source_connection") from None
     if len(raw) > PAGE_BYTES or key.encode() in raw:
@@ -82,12 +96,15 @@ def source_page(key, first, last, number):
 
 
 def transform_version():
-    return digest(b"".join(Path(module.__file__).read_bytes() for module in (data, domestic_scope))
-                  + Path(__file__).read_bytes())
+    return digest(
+        b"".join(Path(module.__file__).read_bytes() for module in (data, domestic_scope))
+        + Path(__file__).read_bytes()
+    )
 
 
 def unpack(store, checksum):
     from io import BytesIO
+
     packed = load_blob(store, checksum, SNAPSHOT_BYTES)
     with gzip.GzipFile(fileobj=BytesIO(packed)) as archive:
         raw = archive.read(SNAPSHOT_BYTES + 1)
@@ -108,9 +125,14 @@ def normalize(item, first, last):
     # These structural failures can turn active data into spurious tombstones.
     if not row["event_date"] or not first <= row["event_date"] <= last:
         raise RefreshError("event_outside_requested_dates")
-    if (not row["vehicle_group_id"] or not row["auction_condition_id"]
-            or "|" in row["vehicle_group_id"] or "|" in row["auction_condition_id"]
-            or not isinstance(item.get("pbctStatCd"), str) or item["pbctStatCd"] not in RESULT_CODES):
+    if (
+        not row["vehicle_group_id"]
+        or not row["auction_condition_id"]
+        or "|" in row["vehicle_group_id"]
+        or "|" in row["auction_condition_id"]
+        or not isinstance(item.get("pbctStatCd"), str)
+        or item["pbctStatCd"] not in RESULT_CODES
+    ):
         raise RefreshError("source_event_contract")
     return row
 
@@ -132,7 +154,13 @@ def build_snapshot(store, previous, delta, first, last, transform):
     snapshot_keys = ("events_sha256", "decisions_sha256", "clean_sha256", "aggregate")
     same_rules = same_rules and "decisions_sha256" in previous
     if not changed and same_rules:
-        return {field: previous[field] for field in snapshot_keys}, new, updated, cancellations, True
+        return (
+            {field: previous[field] for field in snapshot_keys},
+            new,
+            updated,
+            cancellations,
+            True,
+        )
 
     decisions = unpack(store, previous["decisions_sha256"]) if same_rules else {}
     for identity in changed if same_rules else events:
@@ -164,12 +192,25 @@ def build_snapshot(store, previous, delta, first, last, transform):
         if any(events[row["source_record_id"]]["pbctStatCd"] != "0012" for row in prior_clean):
             raise RefreshError("no_qualified_domestic_events")
     clean.sort(key=lambda row: (row["event_date"], row["source_record_id"]))
-    aggregate = {"event_count": len(events), "clean_count": len(clean),
-                 "exclusion_counts": dict(exclusions), "all_exclusion_reasons": dict(reasons),
-                 "make_counts": dict(Counter(row["make"] for row in clean))}
-    return {"events_sha256": pack(store, events), "decisions_sha256": pack(store, decisions),
+    aggregate = {
+        "event_count": len(events),
+        "clean_count": len(clean),
+        "exclusion_counts": dict(exclusions),
+        "all_exclusion_reasons": dict(reasons),
+        "make_counts": dict(Counter(row["make"] for row in clean)),
+    }
+    return (
+        {
+            "events_sha256": pack(store, events),
+            "decisions_sha256": pack(store, decisions),
             "clean_sha256": pack(store, clean),
-            "aggregate": aggregate}, new, updated, cancellations, False
+            "aggregate": aggregate,
+        },
+        new,
+        updated,
+        cancellations,
+        False,
+    )
 
 
 class Refresh:
@@ -193,7 +234,9 @@ class Refresh:
 
     def claim(self):
         day = self.day.isoformat()
-        if self.head.get("suppress_through", "") >= day or (self.active and self.active["business_date"] >= day):
+        if self.head.get("suppress_through", "") >= day or (
+            self.active and self.active["business_date"] >= day
+        ):
             return False
         prior = self.head.get("job")
         if prior and prior["lease_until"] > self.clock():
@@ -207,15 +250,24 @@ class Refresh:
         if seed and end < watermark:
             self.skipped = "before_history_watermark"
             return False
-        start = min(watermark + timedelta(days=1), end - timedelta(days=LOOKBACK_DAYS-1))
+        start = min(watermark + timedelta(days=1), end - timedelta(days=LOOKBACK_DAYS - 1))
         parts = [day, "onbid-list", start.isoformat(), end.isoformat(), SCHEMA]
         if seed:
             parts.append(seed["manifest_sha256"])
         identity = digest(encode(parts))
-        self.job = prior if prior and prior["id"] == identity else {
-            "id": identity, "business_date": day, "start": start.isoformat(), "end": end.isoformat(),
-            "calls": prior["calls"] if prior and prior["business_date"] == day else 0, "pages": [],
-            "started_at": datetime.now(data.KST).isoformat()}
+        self.job = (
+            prior
+            if prior and prior["id"] == identity
+            else {
+                "id": identity,
+                "business_date": day,
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "calls": prior["calls"] if prior and prior["business_date"] == day else 0,
+                "pages": [],
+                "started_at": datetime.now(data.KST).isoformat(),
+            }
+        )
         self.job["owner"] = self.owner
         self.head["job"] = self.job
         self.checkpoint()
@@ -231,8 +283,14 @@ class Refresh:
             if "job" in self.head:
                 # Inconsistent/empty pages must be re-observed on retry; preserve the spent budget.
                 if isinstance(error, RefreshError) and str(error) in {
-                        "changing_page_total", "wrong_page_number", "incomplete_pagination", "empty_collection",
-                        "conflicting_same_event", "no_qualified_domestic_events", "unconfirmed_outcome_change"}:
+                    "changing_page_total",
+                    "wrong_page_number",
+                    "incomplete_pagination",
+                    "empty_collection",
+                    "conflicting_same_event",
+                    "no_qualified_domestic_events",
+                    "unconfirmed_outcome_change",
+                }:
                     self.job["pages"] = []
                 self.job["lease_until"] = 0
                 self.write()
@@ -242,7 +300,11 @@ class Refresh:
         job = self.job
         seed = self.head.get("history_seed")
         basis = seed or self.active
-        previous = json.loads(load_blob(self.store, basis["manifest_sha256"], 1024*1024)) if basis else None
+        previous = (
+            json.loads(load_blob(self.store, basis["manifest_sha256"], 1024 * 1024))
+            if basis
+            else None
+        )
         start, end = date.fromisoformat(job["start"]), date.fromisoformat(job["end"])
         delta = {}
         raw_rows = 0
@@ -288,9 +350,15 @@ class Refresh:
                         raise RefreshError("conflicting_same_event")
                     delta[identity] = item
                 if not saved:
-                    self.job["pages"].append({"name": name, "sha256": blob(self.store, raw),
-                                              "bytes": len(raw), "rows": len(rows),
-                                              "observed_at": datetime.now(data.KST).isoformat()})
+                    self.job["pages"].append(
+                        {
+                            "name": name,
+                            "sha256": blob(self.store, raw),
+                            "bytes": len(raw),
+                            "rows": len(rows),
+                            "observed_at": datetime.now(data.KST).isoformat(),
+                        }
+                    )
                     self.checkpoint()
                 if count == total:
                     break
@@ -300,26 +368,57 @@ class Refresh:
         scope_start = min(job["start"], previous["scope_start"]) if previous else job["start"]
         version = transform_version()
         snapshot, new, updated, cancelled, reused = build_snapshot(
-            self.store, previous, delta, scope_start, job["end"], version)
+            self.store, previous, delta, scope_start, job["end"], version
+        )
         now = datetime.now(data.KST).isoformat()
-        manifest = {**snapshot, "schema_version": SCHEMA, "job_id": job["id"], "business_date": job["business_date"],
-                    "scope_start": scope_start, "query_start": job["start"], "query_end": job["end"],
-                    "source": data.ENDPOINT, "transform_sha256": version, "pages": job["pages"], "raw_rows": raw_rows,
-                    "download_bytes": sum(p["bytes"] for p in job["pages"]), "calls_reserved": job["calls"],
-                    "new_events": new, "changed_events": updated, "confirmed_award_cancellations": cancelled,
-                    "inferred_deletions": 0, "reused": bool(reused),
-                    "started_at": job["started_at"], "published_at": now, "production_promoted": False,
-                    "elapsed_since_first_attempt_seconds": round((datetime.fromisoformat(now) -
-                                        datetime.fromisoformat(job["started_at"])).total_seconds(), 3),
-                    "previous_manifest_sha256": self.active["manifest_sha256"] if self.active else None}
+        manifest = {
+            **snapshot,
+            "schema_version": SCHEMA,
+            "job_id": job["id"],
+            "business_date": job["business_date"],
+            "scope_start": scope_start,
+            "query_start": job["start"],
+            "query_end": job["end"],
+            "source": data.ENDPOINT,
+            "transform_sha256": version,
+            "pages": job["pages"],
+            "raw_rows": raw_rows,
+            "download_bytes": sum(p["bytes"] for p in job["pages"]),
+            "calls_reserved": job["calls"],
+            "new_events": new,
+            "changed_events": updated,
+            "confirmed_award_cancellations": cancelled,
+            "inferred_deletions": 0,
+            "reused": bool(reused),
+            "started_at": job["started_at"],
+            "published_at": now,
+            "production_promoted": False,
+            "elapsed_since_first_attempt_seconds": round(
+                (
+                    datetime.fromisoformat(now) - datetime.fromisoformat(job["started_at"])
+                ).total_seconds(),
+                3,
+            ),
+            "previous_manifest_sha256": self.active["manifest_sha256"] if self.active else None,
+        }
         if previous and "history_input_sha256" in previous:
             manifest["history_input_sha256"] = previous["history_input_sha256"]
-            manifest["history_seed_sha256"] = seed["manifest_sha256"] if seed else previous["history_seed_sha256"]
+            manifest["history_seed_sha256"] = (
+                seed["manifest_sha256"] if seed else previous["history_seed_sha256"]
+            )
         checksum = blob(self.store, encode(manifest))
-        self.head = {"schema_version": SCHEMA, "active": {
-            "business_date": job["business_date"], "source_from": scope_start, "source_through": job["end"],
-            "published_at": now, "clean_count": snapshot["aggregate"]["clean_count"],
-            "data_version": snapshot["clean_sha256"], "manifest_sha256": checksum}}
+        self.head = {
+            "schema_version": SCHEMA,
+            "active": {
+                "business_date": job["business_date"],
+                "source_from": scope_start,
+                "source_through": job["end"],
+                "published_at": now,
+                "clean_count": snapshot["aggregate"]["clean_count"],
+                "data_version": snapshot["clean_sha256"],
+                "manifest_sha256": checksum,
+            },
+        }
         self.write()
         return "published"
 
@@ -342,9 +441,14 @@ def rollback(store, expected):
         load_blob(store, manifest["decisions_sha256"], SNAPSHOT_BYTES)
     head.pop("job", None)
     head["suppress_through"] = head["active"]["business_date"]
-    head["active"] = {"business_date": manifest["business_date"], "source_from": manifest["scope_start"],
-                      "source_through": manifest["query_end"], "published_at": manifest["published_at"],
-                      "clean_count": manifest["aggregate"]["clean_count"], "data_version": manifest["clean_sha256"],
-                      "manifest_sha256": previous}
+    head["active"] = {
+        "business_date": manifest["business_date"],
+        "source_from": manifest["scope_start"],
+        "source_through": manifest["query_end"],
+        "published_at": manifest["published_at"],
+        "clean_count": manifest["aggregate"]["clean_count"],
+        "data_version": manifest["clean_sha256"],
+        "manifest_sha256": previous,
+    }
     store.cas(etag, head)
     return previous

@@ -357,7 +357,7 @@ export class BackendClient {
       (value): value is { proof: string } =>
         object(value) &&
         typeof value.proof === 'string' &&
-        /^[A-Za-z0-9_-]{21}(?:\.[0-9]{1,16})?$/.test(value.proof),
+        /^[A-Za-z0-9_-]{21}(?:_[0-9]{1,16})?$/.test(value.proof),
       { method: 'POST', credentials: 'include', timeoutMs: 5000 },
     );
   }

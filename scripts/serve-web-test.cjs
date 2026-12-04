@@ -39,11 +39,11 @@ function proxyApi(request, response, url) {
   ]) {
     if (request.headers[name]) headers[name] = request.headers[name];
   }
-  // Loopback cookies span ports. Only DriveMate's two scoped browser flows need cookies.
+  // Loopback cookies span ports. Only DriveMate's scoped browser flows need cookies.
   const cookies = (request.headers.cookie || '')
     .split(';')
     .map((part) => part.trim())
-    .filter((part) => /^(drivemate_google_binding|drivemate_push_session)=/.test(part));
+    .filter((part) => /^(drivemate_google_binding|drivemate_push_session|drivemate_session)=/.test(part));
   if (cookies.length) headers.cookie = cookies.join('; ');
   const upstream = http.request(
     {

@@ -3,23 +3,25 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  spring:
+  scope:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 3
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+          fetch-depth: 2
       - name: Check the tested pull request merge for documentation-only changes
         id: scope
         if: github.event_name == 'pull_request'
@@ -43,22 +45,30 @@ jobs:
             if [[ $diff_status == 1 ]]; then docs_only=true; fi
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+  spring:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        if: steps.scope.outputs.docs_only != 'true'
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
       - run: sh backend-spring/mvnw -f pom.xml -B verify
-        if: steps.scope.outputs.docs_only != 'true'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: steps.scope.outputs.docs_only != 'true'
         with:
           name: spring-jar
           path: backend-spring/target/drivemate-api-0.2.0.jar
           if-no-files-found: error
           retention-days: 7
   python:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -84,7 +94,6 @@ jobs:
           python -m unittest discover -s infra/containers -p 'test_*.py' -v
   web:
     needs: spring
-    if: needs.spring.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -110,7 +119,7 @@ jobs:
           path: backend-spring/target
       - run: npm ci
       - run: npm run check
-      - run: node --test scripts/test-deploy-workflow.cjs
+      - run: node --test scripts/test-{ci,deploy}-workflow.cjs
       - run: npx expo install --check
       - run: npx playwright install --with-deps chromium
       - run: npm run export:web

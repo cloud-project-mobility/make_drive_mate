@@ -76,7 +76,11 @@ export function parseGoogleLoginCompletion(value: unknown): GoogleLoginCompletio
     session.token_type !== 'bearer' ||
     typeof session.expires_at !== 'string' ||
     !Number.isFinite(Date.parse(session.expires_at)) ||
-    Date.parse(session.expires_at) <= Date.now()
+    Date.parse(session.expires_at) <= Date.now() ||
+    (session.absolute_expires_at !== undefined &&
+      (typeof session.absolute_expires_at !== 'string' ||
+        !Number.isFinite(Date.parse(session.absolute_expires_at)) ||
+        Date.parse(session.absolute_expires_at) < Date.parse(session.expires_at)))
   )
     throw invalid();
   const user = session.user;
@@ -112,6 +116,7 @@ export function parseGoogleLoginCompletion(value: unknown): GoogleLoginCompletio
       access_token: session.access_token,
       token_type: 'bearer',
       expires_at: session.expires_at,
+      ...(session.absolute_expires_at ? { absolute_expires_at: session.absolute_expires_at } : {}),
       user: {
         id: user.id,
         email: user.email,

@@ -229,20 +229,30 @@ test('mobile and desktop retain reachable controls without horizontal overflow',
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.getByRole('button', { name: '정비·소모품 기록', exact: true })).toBeVisible();
-    const overflow = await page.evaluate(
-      () =>
-        Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) -
-        window.innerWidth,
-    );
-    expect(overflow, `Garage horizontal overflow at ${width}px`).toBeLessThanOrEqual(1);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) -
+              window.innerWidth,
+          ),
+        { message: `Garage horizontal overflow at ${width}px` },
+      )
+      .toBeLessThanOrEqual(1);
     await page.getByRole('button', { name: '이 차량으로 이동 계획', exact: true }).click();
     await expect(page.getByRole('textbox', { name: '출발지', exact: true })).toBeVisible();
-    const planOverflow = await page.evaluate(
-      () =>
-        Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) -
-        window.innerWidth,
-    );
-    expect(planOverflow, `Plan horizontal overflow at ${width}px`).toBeLessThanOrEqual(1);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) -
+              window.innerWidth,
+          ),
+        { message: `Plan horizontal overflow at ${width}px` },
+      )
+      .toBeLessThanOrEqual(1);
     const save = page.getByRole('button', { name: '계획 저장하고 확인', exact: true });
     await expect(save).toBeVisible();
     const bounds = await save.boundingBox();
@@ -283,7 +293,9 @@ test('settings validate time limits, persist, and prefill the next plan with hon
   await expect(page.getByRole('textbox', { name: /API.?키|API.?Key/i })).toHaveCount(0);
   await page.getByRole('button', { name: '내 출발 알림 관리', exact: true }).click();
   await expect(page.getByRole('heading', { name: '출발 알림', exact: true })).toBeVisible();
-  await expect(page.getByText(/브라우저 알림을 허용하면 탭을 닫아도 출발 10분 전에 알려드려요/)).toBeVisible();
+  await expect(
+    page.getByText(/브라우저 알림을 허용하면 탭을 닫아도 출발 10분 전에 알려드려요/),
+  ).toBeVisible();
   await page.getByRole('button', { name: '이동 계획 만들기', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '주차 후 도보 (분)', exact: true })).toHaveValue(
     '15',

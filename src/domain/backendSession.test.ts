@@ -324,7 +324,7 @@ test('Android release uses its deployed HTTPS service and prevents local server 
     development: false,
   });
   const scope = harness.render();
-  assert.equal(scope.url, 'https://d2a3l7qimjk3ir.cloudfront.net');
+  assert.equal(scope.url, 'https://d3p5p0ti3es5d7.cloudfront.net');
   assert.equal(scope.editableServer, false);
   await assert.rejects(scope.configure('http://127.0.0.1:18085'), /자동으로 연결/);
 });

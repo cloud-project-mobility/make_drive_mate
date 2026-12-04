@@ -60,26 +60,30 @@ export function rememberSession(url: string, session: BackendSession, current: (
         JSON.stringify({
           url,
           account: session.user.id,
-          expires: session.expires_at,
+          expires: session.absolute_expires_at ?? session.expires_at,
           credential,
         } satisfies SavedLogin),
       );
   });
 }
 
+function credentialFor(token: string) {
+  return Platform.OS === 'web' ? token.slice(22) : token;
+}
+
 export function forgetSession(url: string, session: BackendSession) {
   return ordered(async () => {
     const saved = await read();
-    const credential =
-      Platform.OS === 'web' ? session.access_token.slice(22) : session.access_token;
+    const credential = credentialFor(session.access_token);
     if (saved?.url === url && saved.credential === credential) await sessionStorage.remove();
   });
 }
 
-export function restoreSession(url: string) {
+export function restoreSession(url: string, expectedToken?: string) {
   return ordered(async () => {
     const saved = await read();
     if (!saved || saved.url !== url || !recoverable(url)) return null;
+    if (expectedToken && saved.credential !== credentialFor(expectedToken)) return null;
     const browser = Platform.OS === 'web';
     try {
       const session = await new BackendClient(

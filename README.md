@@ -4,6 +4,10 @@
 
 [웹에서 열기](https://d3p5p0ti3es5d7.cloudfront.net) · [Android 내부용 APK 1.2.0](https://github.com/cloud-project-mobility/make_drive_mate/releases/download/v1.2.0-internal-20261203/drivemate-internal-release.apk) · [설치·검증 안내](docs/ANDROID-APK.md) · [단계별 개발 기록과 코드](docs/DEVELOPMENT-HISTORY.md)
 
+## 로그인 유지
+
+비밀번호 로그인은 발급한 기한(기본 12시간)까지, 새 Google 로그인은 7일 미사용 또는 최초 로그인 후 30일까지 복원할 수 있습니다. [웹·모바일 복원 방식과 만료 정책](docs/implementations/google-calendar/session-retention.md)
+
 ## 차량 분석 변경 · 2026-12-03
 
 차량 분석은 **실제 낙찰 가격 그래프 + GPT 설명**을 사용합니다. 가격 숫자·날짜·유지비 합계는 서버가 원본으로 계산하고, GPT는 확인된 근거를 설명합니다. 실제 운영 반영 여부와 소스 revision은 [배포 실행 기록](https://github.com/cloud-project-mobility/make_drive_mate/actions/workflows/deploy.yml)에서 확인할 수 있습니다.

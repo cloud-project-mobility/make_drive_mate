@@ -11,3 +11,8 @@
 - Google login uses verified OIDC subject identity and can request read-only Calendar consent in one flow. Keep Google credentials and tokens server-side; callbacks must never echo Google parameters or raw provider errors. Web completion requires the initiating browser's HttpOnly binding cookie; native completion requires the app's secret ticket plus a one-time return proof sent only to `drivemate://google-return`. Preserve `/api/v1/integrations/google/callback`, reject arbitrary redirects and email-only account linking, and follow `docs/implementations/google-calendar/README.md`.
 
 - Keep Expo SDK patch dependencies and `package-lock.json` aligned with `npx expo install --check`. Fix compatibility failures with SDK-matched patch updates; do not bypass the CI check or exclude mismatched packages.
+
+- Restore the server-validated account before opening a protected garage. Scope recovery to the issuing URL, keep the original session expiry, store native credentials in Expo SecureStore, and keep the web bearer out of Web Storage.
+- Select the Hyundai registration flow on the server from the verified session. Keep official sample preview read-only until the user saves. General accounts require owner consent for vehicle import.
+- Validate due location sessions in a bounded batch and expire positions at their deadline. Start native GPS only on user action and cancel client timers when screens or sources change.
+- Use Spring on 18085, the disposable integration API on 18086 and the static web preview on 18087 for parallel local QA. See [local launch and validation](docs/implementations/runtime-verification/README.md).

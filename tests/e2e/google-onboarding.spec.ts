@@ -14,7 +14,8 @@ test.beforeEach(async ({ context }) => {
 // These tests exercise the app's UI/state flow, not a real OAuth consent or inference call.
 test.use({ timezoneId: 'Asia/Seoul' });
 const api = 'https://google-onboarding-fixture.example.test';
-const token = 'synthetic_google_session_'.padEnd(43, 'a') + '.' + (Date.now() + 30 * 86400000);
+const deadline = Date.now() + 30 * 86400000;
+const token = 'synthetic_google_session_'.padEnd(43, 'a') + '_' + deadline;
 const ticket = 'synthetic_google_ticket_'.padEnd(43, 'b');
 const vehicle = {
   id: 'synthetic-avante-ad',
@@ -179,6 +180,7 @@ async function fixture(
         token_type: 'bearer',
         user: profile,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        absolute_expires_at: new Date(deadline).toISOString(),
       });
     }
     if (path.endsWith('/web-push/resume')) {
@@ -191,6 +193,7 @@ async function fixture(
         token_type: 'bearer',
         user: profile,
         expires_at: new Date(Date.now() + 3600000).toISOString(),
+        absolute_expires_at: new Date(deadline).toISOString(),
       });
     }
     if (path.includes('/hyundai')) calls.hyundaiRequests.push(path);
@@ -231,6 +234,7 @@ async function fixture(
           access_token: token,
           token_type: 'bearer',
           expires_at: new Date(Date.now() + 3600000).toISOString(),
+          absolute_expires_at: new Date(deadline).toISOString(),
           user: profile,
         },
         google_calendar: { connected: true },

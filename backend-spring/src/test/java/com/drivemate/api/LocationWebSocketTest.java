@@ -234,6 +234,19 @@ class LocationWebSocketTest {
         assertThat(request("/location/ticket", "POST", account.token(), ORIGIN).statusCode()).isEqualTo(429);
     }
 
+    @Test void heartbeatKeepsOtherDevicesWhenOneSessionIsRevoked() throws Exception {
+        Login account = register();
+        Listener expired = open(account.token());
+        Listener publisher = open(loginAgain(account));
+        Listener receiver = open(loginAgain(account));
+        jdbc.update("DELETE FROM sessions WHERE token_hash=?", Store.digest(account.token()));
+        clock.offset.addAndGet(20_001);
+        relay.maintain();
+        assertThat(expired.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4401);
+        position(publisher);
+        assertThat(receiver.next().path("type").asText()).isEqualTo("position");
+    }
+
     @Test void databaseSessionExpiryIsDetectedByHeartbeat() throws Exception {
         Login account = register();
         Listener listener = open(account.token());

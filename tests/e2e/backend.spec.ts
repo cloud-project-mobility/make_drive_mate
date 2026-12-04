@@ -516,7 +516,7 @@ test('HTTPS service account registration preserves session and logout behavior w
   await expect(page.getByText('서버 설정 준비됨 · 계정 연결 전', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Google로 계속하기', exact: true })).toBeVisible();
-  expect(calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
+  await expect.poll(() => calls).toEqual(['/api/v1/auth/register', '/api/v1/auth/logout']);
 });
 
 test('HTTPS service account password change validates confirmation and returns to login after success', async ({

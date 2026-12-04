@@ -33,8 +33,9 @@ export interface GoogleAuthenticationResult {
 }
 
 const persistenceNotice = '이번 로그인은 앱을 닫으면 다시 필요할 수 있어요.';
+const recoveryNotice = '저장된 로그인을 확인하지 못했어요. 연결 후 다시 시도해 주세요.';
 const URL_KEY = '@drivemate/backend-url:v1';
-const productionApi = 'https://d2a3l7qimjk3ir.cloudfront.net';
+const productionApi = 'https://d3p5p0ti3es5d7.cloudfront.net';
 const localApi = 'http://127.0.0.1:18085';
 const secureWeb =
   Platform.OS === 'web' && typeof window !== 'undefined' && window.location.protocol === 'https:';
@@ -56,6 +57,8 @@ interface BackendContextValue {
   url: string;
   editableServer: boolean;
   sessionReady: boolean;
+  sessionRetryable: boolean;
+  retrySession: () => void;
   session: BackendSession | null;
   sessionNotice: string;
   client: BackendClient;
@@ -82,6 +85,8 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
   );
   const [urlReady, setUrlReady] = useState(!editableServer);
   const [sessionReady, setSessionReady] = useState(false);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
+  const retrySession = useCallback(() => setRecoveryAttempt((attempt) => attempt + 1), []);
   const [url, setUrl] = useState(initialServer);
   const [sessionData, setSessionData] = useState<{ value: BackendSession | null; notice: string }>({
     value: null,
@@ -90,6 +95,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
   const session = sessionData.value;
   const sessionNotice = sessionData.notice;
   const generation = useRef(0);
+  const expiringLogin = useRef<{ version: number; token: string } | null>(null);
   // These refs change synchronously, before React renders the next account/server scope.
   const sessionRef = useRef<BackendSession | null>(null);
   const urlRef = useRef(url);
@@ -138,8 +144,18 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
       if (!current() || busy) return;
       busy = true;
       try {
-        const previous = await restoreSession(url);
-        if (!previous || !current()) return;
+        const expected = expiringLogin.current;
+        const previous = await restoreSession(
+          url,
+          expected?.version === version ? expected.token : undefined,
+        );
+        if (!current()) return;
+        if (!previous) {
+          setSessionData((data) =>
+            data.notice === recoveryNotice ? { value: null, notice: '' } : data,
+          );
+          return;
+        }
         await selectAccountGarage(url, previous.user.id, current);
         if (!current()) return;
         sessionRef.current = previous;
@@ -148,7 +164,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         if (current())
           setSessionData({
             value: null,
-            notice: '저장된 로그인을 확인하지 못했어요. 연결 후 다시 시도해 주세요.',
+            notice: recoveryNotice,
           });
       } finally {
         busy = false;
@@ -166,7 +182,7 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
       sub?.remove();
       if (Platform.OS === 'web') window.removeEventListener('online', resume);
     };
-  }, [ready, urlReady, url, selectAccountGarage]);
+  }, [ready, urlReady, url, selectAccountGarage, recoveryAttempt]);
   useEffect(() => {
     if (!session) return;
     const remaining = Date.parse(session.expires_at) - Date.now();
@@ -174,14 +190,21 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
       () => {
         if (sessionRef.current?.access_token !== session.access_token) return;
         generation.current += 1;
-        void forgetSession(urlRef.current, session).catch(() => undefined);
+        // Server activity may have moved a Google idle deadline since the last response.
+        // Close the garage while checking. Only a server-confirmed session can reopen it.
+        const canResume =
+          session.absolute_expires_at && Date.parse(session.absolute_expires_at) > Date.now();
+        if (canResume) {
+          expiringLogin.current = { version: generation.current, token: session.access_token };
+          retrySession();
+        } else void forgetSession(urlRef.current, session).catch(() => undefined);
         sessionRef.current = null;
         setSessionData({ value: null, notice: '서버 세션이 만료됐어요. 다시 로그인해 주세요.' });
       },
       Math.max(0, Math.min(remaining, 2_147_483_647)),
     );
     return () => clearTimeout(timer);
-  }, [session]);
+  }, [session, retrySession]);
   useEffect(() => {
     if (!ready || !sessionReady || Platform.OS !== 'web' || !secureWeb || sessionRef.current)
       return;
@@ -462,6 +485,8 @@ export function BackendProvider({ children }: { children: React.ReactNode }) {
         url,
         editableServer,
         sessionReady,
+        sessionRetryable: !session && sessionNotice === recoveryNotice,
+        retrySession,
         session,
         sessionNotice,
         client,

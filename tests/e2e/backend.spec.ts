@@ -623,6 +623,39 @@ test('real local account stores a revisioned backup, restores after confirmation
   expect(await page.evaluate(() => localStorage.getItem('@drivemate/session:v1'))).toBeNull();
 });
 
+test('another browser launch revalidates the stored account and rejects a revoked session', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  const credentials = await register(page);
+  const state = await page.context().storageState();
+  const cookie = state.cookies.find((entry) => entry.name === 'drivemate_session');
+  expect(cookie).toMatchObject({
+    httpOnly: true,
+    sameSite: 'Strict',
+    path: '/api/v1/auth/session/resume',
+  });
+  expect(cookie?.value).not.toBe(credentials.token);
+  const second = await browser.newContext({ storageState: state, baseURL });
+  try {
+    const next = await second.newPage();
+    await localBrowserNetworkOnly(second);
+    const url = page.url();
+    await next.goto(url);
+    await expect(next.getByText(credentials.email, { exact: true })).toBeVisible();
+    const revoke = await next.request.post(backendUrl + '/api/v1/auth/logout', {
+      headers: { Authorization: 'Bearer ' + credentials.token },
+    });
+    expect(revoke.ok()).toBeTruthy();
+    await next.reload();
+    await expect(next.getByRole('button', { name: '로컬 서버 로그인', exact: true })).toBeVisible();
+    expect(await next.evaluate(() => localStorage.getItem('@drivemate/session:v1'))).toBeNull();
+  } finally {
+    await second.close();
+  }
+});
+
 test('real mock providers import timed and all-day events, calculate selected coordinates, and preserve source labels', async ({
   page,
 }) => {

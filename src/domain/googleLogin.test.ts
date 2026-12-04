@@ -72,6 +72,16 @@ test('session parser requires a verified Google session and preserves permission
       }),
     BackendError,
   );
+  const deadline = new Date(Date.parse(value.session.expires_at) + 30 * 86400000).toISOString();
+  const rolling = parseGoogleLoginCompletion({
+    ...value,
+    session: {
+      ...value.session,
+      access_token: 'a'.repeat(43) + '_' + Date.parse(deadline),
+      absolute_expires_at: deadline,
+    },
+  });
+  assert.equal(rolling.status === 'complete' && rolling.session.absolute_expires_at, deadline);
   const denied = parseGoogleLoginCompletion({ ...value, google_calendar: { connected: false } });
   assert.equal(denied.status === 'complete' && denied.google_calendar.connected, false);
   const unsafePicture = parseGoogleLoginCompletion({

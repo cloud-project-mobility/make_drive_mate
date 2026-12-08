@@ -1,0 +1,52 @@
+name: DriveMate manual RAG evaluation (120 questions)
+on:
+  push:
+    branches: [qa/vehicle-manual-live-120-20261208]
+    paths: [.github/workflows/vehicle-manual-evaluation-120.yml]
+permissions:
+  contents: read
+concurrency:
+  group: vehicle-manual-live-120-20261208
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    if: github.event.before == 'bcdc315f385c9bf94dbdeeb942b99ddf0958e55e' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Validate test inputs and manual collection
+        working-directory: docs/evidence/2026-12-08/vehicle-rag/expanded
+        run: python -X utf8 run_worker_eval.py --repo "$GITHUB_WORKSPACE" --cases cases.json --out "$RUNNER_TEMP/worker-live.json" --check
+      - name: Run the consultation worker on 120 distinct questions
+        working-directory: docs/evidence/2026-12-08/vehicle-rag/expanded
+        env:
+          OPENAI_API_KEY: ${{ secrets.DRIVEMATE_OPENAI_API_KEY }}
+        run: python -X utf8 run_worker_eval.py --repo "$GITHUB_WORKSPACE" --cases cases.json --out "$RUNNER_TEMP/worker-live.json" --live
+      - name: Report measured status and citation counts
+        if: always()
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          result = Path(os.environ['RUNNER_TEMP']) / 'worker-live.json'
+          if result.is_file():
+              data = json.loads(result.read_text())
+              print('MEASURED', json.dumps({key:data.get(key) for key in ['run_status','summary','by_category']}, ensure_ascii=True))
+              if data.get('records'):
+                  last = data['records'][-1]
+                  provider = last.get('provider') or {}
+                  print('LAST_RECORD', json.dumps({'id':last['id'],'worker_error':last.get('worker_error'),'provider_status':provider.get('status'),'http':provider.get('http_status'),'code':provider.get('error_code'),'model':provider.get('returned_model')}))
+      - name: Save synthetic evaluation results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: drivemate-vehicle-rag-120
+          path: ${{ runner.temp }}/worker-live.json
+          if-no-files-found: warn
+          retention-days: 14

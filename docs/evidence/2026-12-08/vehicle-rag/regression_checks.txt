@@ -1,0 +1,103 @@
+DriveMate existing automated tests | 2026-12-08 KST
+GitHub current main and clean local source HEAD: 6b4674491ca987964b6510d5bb6fc8f16042b483
+The local source was not edited. Executions use an isolated git archive snapshot of that commit.
+Scope note: shared/private document regression tests exercise search primitives. These do not constitute public vehicle manual accuracy evidence.
+PYTHON: cd backend/scripts && python -X utf8 -m unittest -b -v test_vehicle_rag test_assistant_worker test_document_rag test_document_rag_versions
+Python 3.12: Windows cp949 default initially caused three fixture IO errors; UTF-8 mode used for all results below.
+User/provider credentials were not supplied. Live OpenAI or live PostgreSQL was not used.
+test_applicability_filters_before_embedding_and_never_guesses_fuel (test_vehicle_rag.VehicleRagTests.test_applicability_filters_before_embedding_and_never_guesses_fuel) ... ok
+test_general_guidance_does_not_invent_vehicle_specific_scope (test_vehicle_rag.VehicleRagTests.test_general_guidance_does_not_invent_vehicle_specific_scope) ... ok
+test_identity_accepts_only_known_nullable_fields_and_integer_year (test_vehicle_rag.VehicleRagTests.test_identity_accepts_only_known_nullable_fields_and_integer_year) ... ok
+test_matching_summary_retains_official_provenance_and_unknown_question_is_empty (test_vehicle_rag.VehicleRagTests.test_matching_summary_retains_official_provenance_and_unknown_question_is_empty) ... ok
+test_pgvector_queries_are_bound_to_validated_public_collection_and_eligible_ids (test_vehicle_rag.VehicleRagTests.test_pgvector_queries_are_bound_to_validated_public_collection_and_eligible_ids) ... ok
+test_pointer_checksum_path_and_counts_fail_closed (test_vehicle_rag.VehicleRagTests.test_pointer_checksum_path_and_counts_fail_closed) ... ok
+test_prepared_import_is_validated_and_does_not_embed (test_vehicle_rag.VehicleRagTests.test_prepared_import_is_validated_and_does_not_embed) ... ok
+test_private_collection_and_mixed_or_tabular_sources_are_rejected (test_vehicle_rag.VehicleRagTests.test_private_collection_and_mixed_or_tabular_sources_are_rejected) ... ok
+test_private_database_row_is_rejected_before_embedding (test_vehicle_rag.VehicleRagTests.test_private_database_row_is_rejected_before_embedding) ... ok
+test_reviewed_manuals_build_reuses_provider_vectors (test_vehicle_rag.VehicleRagTests.test_reviewed_manuals_build_reuses_provider_vectors) ... ok
+test_reviewed_manuals_match_driver_questions_within_their_scope (test_vehicle_rag.VehicleRagTests.test_reviewed_manuals_match_driver_questions_within_their_scope) ... ok
+test_shipped_manual_vectors_match_the_reviewed_registration_corpus (test_vehicle_rag.VehicleRagTests.test_shipped_manual_vectors_match_the_reviewed_registration_corpus) ... ok
+test_source_provenance_urls_and_scope_must_match (test_vehicle_rag.VehicleRagTests.test_source_provenance_urls_and_scope_must_match) ... ok
+test_disabled_missing_and_unavailable_search_keep_honest_caution (test_assistant_worker.AssistantTests.test_disabled_missing_and_unavailable_search_keep_honest_caution) ... ok
+test_document_cannot_authorize_an_unsolicited_claim_of_completed_service (test_assistant_worker.AssistantTests.test_document_cannot_authorize_an_unsolicited_claim_of_completed_service) ... ok
+test_document_instructions_are_data_and_selector_cannot_rewrite_source_fields (test_assistant_worker.AssistantTests.test_document_instructions_are_data_and_selector_cannot_rewrite_source_fields) ... ok
+test_document_selection_returns_original_summary_and_provenance_only (test_assistant_worker.AssistantTests.test_document_selection_returns_original_summary_and_provenance_only) ... ok
+test_duplicate_keys_boolean_numbers_and_unknown_fields_rejected (test_assistant_worker.AssistantTests.test_duplicate_keys_boolean_numbers_and_unknown_fields_rejected) ... ok
+test_followup_receives_bounded_question_and_answer_pairs (test_assistant_worker.AssistantTests.test_followup_receives_bounded_question_and_answer_pairs) ... ok
+test_freeform_question_reaches_provider_with_verified_fact_selection (test_assistant_worker.AssistantTests.test_freeform_question_reaches_provider_with_verified_fact_selection) ... ok
+test_history_uses_only_a_matching_user_record_and_never_calls_the_selector (test_assistant_worker.AssistantTests.test_history_uses_only_a_matching_user_record_and_never_calls_the_selector) ... ok
+test_holding_extension_uses_model_rows_even_when_no_period_meets_both_goals (test_assistant_worker.AssistantTests.test_holding_extension_uses_model_rows_even_when_no_period_meets_both_goals) ... ok
+test_model_input_never_enables_second_llm_call (test_assistant_worker.AssistantTests.test_model_input_never_enables_second_llm_call) ... ok
+test_model_names_remain_allowed_in_original_facts_not_generated_numbers (test_assistant_worker.AssistantTests.test_model_names_remain_allowed_in_original_facts_not_generated_numbers) ... ok
+test_numeric_hallucination_unknown_id_and_name_echo_abstain (test_assistant_worker.AssistantTests.test_numeric_hallucination_unknown_id_and_name_echo_abstain) ... ok
+test_optional_vehicle_identity_does_not_allow_collection_or_private_fields (test_assistant_worker.AssistantTests.test_optional_vehicle_identity_does_not_allow_collection_or_private_fields) ... ok
+test_ordinary_korean_words_are_not_numeric_claims (test_assistant_worker.AssistantTests.test_ordinary_korean_words_are_not_numeric_claims) ... ok
+test_private_context_and_client_price_are_not_accepted (test_assistant_worker.AssistantTests.test_private_context_and_client_price_are_not_accepted) ... ok
+test_question_and_safe_records_round_trip (test_assistant_worker.AssistantTests.test_question_and_safe_records_round_trip) ... ok
+test_schedule_does_not_allow_destinations_and_invalid_dates (test_assistant_worker.AssistantTests.test_schedule_does_not_allow_destinations_and_invalid_dates) ... ok
+test_unselected_or_invalid_document_answer_never_exposes_invented_citations (test_assistant_worker.AssistantTests.test_unselected_or_invalid_document_answer_never_exposes_invented_citations) ... ok
+test_upcoming_service_and_conditional_advice_still_use_the_regular_path (test_assistant_worker.AssistantTests.test_upcoming_service_and_conditional_advice_still_use_the_regular_path) ... ok
+test_worker_entry_point_skips_model_and_document_retrieval_for_service_history (test_assistant_worker.AssistantTests.test_worker_entry_point_skips_model_and_document_retrieval_for_service_history) ... ok
+test_bm25_korean_bigrams_and_rrf (test_document_rag.DocumentRagTests.test_bm25_korean_bigrams_and_rrf) ... ok
+test_changed_chunks_resume_without_reembedding_completed_batches (test_document_rag.DocumentRagTests.test_changed_chunks_resume_without_reembedding_completed_batches) ... ok
+test_model_failure_is_retrieval_only_and_does_not_invent_answer (test_document_rag.DocumentRagTests.test_model_failure_is_retrieval_only_and_does_not_invent_answer) ... ok
+test_office_locations_do_not_invent_pages_and_slide_order_is_numeric (test_document_rag.DocumentRagTests.test_office_locations_do_not_invent_pages_and_slide_order_is_numeric) ... ok
+test_production_query_reads_environment_without_an_env_file (test_document_rag.DocumentRagTests.test_production_query_reads_environment_without_an_env_file) ... ok
+test_request_rejects_injected_paths_credentials_and_duplicate_keys (test_document_rag.DocumentRagTests.test_request_rejects_injected_paths_credentials_and_duplicate_keys) ... ok
+test_secrets_fail_closed_and_personal_information_redacted (test_document_rag.DocumentRagTests.test_secrets_fail_closed_and_personal_information_redacted) ... ok
+test_selection_cannot_introduce_claims_ids_or_unproven_answerability (test_document_rag.DocumentRagTests.test_selection_cannot_introduce_claims_ids_or_unproven_answerability) ... ok
+test_unanswerable_retrieval_does_not_call_llm (test_document_rag.DocumentRagTests.test_unanswerable_retrieval_does_not_call_llm) ... ok
+test_vectors_and_corpus_hash_are_validated_before_import (test_document_rag.DocumentRagTests.test_vectors_and_corpus_hash_are_validated_before_import) ... ok
+test_conflicting_plan_and_stale_results_are_removed_before_ranking (test_document_rag_versions.RagVersionsTest.test_conflicting_plan_and_stale_results_are_removed_before_ranking) ... ok
+test_evaluation_compares_all_rankers_and_reports_llm_as_unmeasured (test_document_rag_versions.RagVersionsTest.test_evaluation_compares_all_rankers_and_reports_llm_as_unmeasured) ... ok
+test_metrics_bytes_and_model_must_match_same_manifest (test_document_rag_versions.RagVersionsTest.test_metrics_bytes_and_model_must_match_same_manifest) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 1.905s
+
+OK
+NODE FALLBACK: native node --test, TypeScript compiled through installed ts-node transpile-only; src/domain/aiConsultation.test.ts
+??analysis draft does not invent fuel, engine or upkeep from powertrain (7.9371ms)
+??safe context only contains selected vehicle summaries, never places or notes (20.1845ms)
+??vehicle retrieval identity uses catalog fields and matching confirmed fuel only (1.1563ms)
+??memory cache isolates session identity, vehicle snapshot and demo state (0.5183ms)
+??assistant response rejects generated prices but permits original numeric evidence (0.9529ms)
+??vehicle sources only accept official HTTPS manual hosts (0.319ms)
+??vehicle RAG rejects private scope, mismatched selected citations and invented metadata (0.5144ms)
+??tests 7
+??suites 0
+??pass 7
+??fail 0
+??cancelled 0
+??skipped 0
+??todo 0
+??duration_ms 3008.5267
+NODE: node node_modules/tsx/dist/cli.mjs --test src/domain/aiConsultation.test.ts
+7 tests, 7 pass, 0 fail, 0 skip. Same suite as fallback run above, counted only once.
+JAVA: Maven 3.9.16 offline, JDK 21.0.12; mvn -o -Dtest=VehicleRagTest,AssistantTest,KnowledgeServiceTest -DargLine=-javaagent:<cached-mockito-core-5.23.0.jar> test
+Explicit Mockito javaagent avoids Windows self-attach restrictions. XML results below.
+com.drivemate.api.AssistantTest: 5 tests, 0 failures, 0 errors, 0 skipped
+com.drivemate.api.KnowledgeServiceTest: 3 tests, 0 failures, 0 errors, 0 skipped
+com.drivemate.api.VehicleRagTest: 4 tests, 0 failures, 0 errors, 0 skipped
+WEB: exact source snapshot compiled by Expo export --platform web, Node modules from another local install (matching all target package entries/versions). Playwright tests/e2e/ai-consultation.spec.ts; 9 original scenarios x desktop/mobile Chromium. A loopback static server and per-test reporter were wired separately to avoid a Windows server teardown hang; no test bodies were modified. Provider, prices and session boundary mocked by the original e2e tests. Cached Chromium revision 1243 selected explicitly. Native devices or live provider responses not covered.
+Playwright original ai-consultation.spec, 2 Chromium projects, local static build
+desktop-chromium | freeform consultation transmits allowlisted records, renders a real answer contract, and clears on logout | passed | 
+desktop-chromium | new consultations isolate answers and restore their own follow-up history | passed | 
+desktop-chromium | URL question initially fills the composer without sending or logging in | passed | 
+desktop-chromium | actual award graph and GPT explanation work without an ML request and isolate changed vehicles | passed | 
+desktop-chromium | no comparable awards still permits GPT guidance without fabricated prices | passed | 
+desktop-chromium | a GPT service failure preserves the actual award graph and allows retry | passed | 
+desktop-chromium | opening the upkeep form preserves confirmed inputs for this room only | passed | 
+desktop-chromium | missing, unsupported and unused vehicle material never claims a cited manual | passed | 
+desktop-chromium | vehicle source selection clears on vehicle change and rejects unofficial source URLs | passed | 
+mobile-chromium | freeform consultation transmits allowlisted records, renders a real answer contract, and clears on logout | passed | 
+mobile-chromium | URL question initially fills the composer without sending or logging in | passed | 
+mobile-chromium | actual award graph and GPT explanation work without an ML request and isolate changed vehicles | passed | 
+mobile-chromium | no comparable awards still permits GPT guidance without fabricated prices | passed | 
+mobile-chromium | a GPT service failure preserves the actual award graph and allows retry | passed | 
+mobile-chromium | opening the upkeep form preserves confirmed inputs for this room only | passed | 
+mobile-chromium | missing, unsupported and unused vehicle material never claims a cited manual | passed | 
+mobile-chromium | vehicle source selection clears on vehicle change and rejects unofficial source URLs | passed | 
+mobile-chromium | new consultations isolate answers and restore their own follow-up history | passed | 
+OVERALL passed
+Consolidated: 83 passed, 0 failed, 0 skipped. Python 46, JUnit 12, TypeScript 7, Playwright 18 (9 x 2). The local source checkout remained clean.

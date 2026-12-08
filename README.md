@@ -38,6 +38,7 @@ python3 scripts/local-stack.py --web-port 18087
 
 ## 개발 문서
 
+- [차량 설명서 RAG 120문항 평가와 질문별 결과](docs/evidence/2026-12-08/vehicle-rag/README.md)
 - [로컬 실행과 테스트](docs/implementations/runtime-verification/README.md) · [CI와 AWS 배포](docs/CICD.md)
 - [공매 가격 예측 실험과 실제 낙찰 사례를 사용한 이유](docs/decisions/auction-evidence-20261203.md)
 - [단계별 개발 기록](docs/DEVELOPMENT-HISTORY.md) · [문서 목록](docs/README.md)

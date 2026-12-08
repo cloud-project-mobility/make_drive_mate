@@ -1,0 +1,33 @@
+name: Export recorded vehicle evaluation
+on:
+  push:
+    branches: [qa/vehicle-manual-live-120-20261208]
+    paths: ['.github/workflows/export-existing-vehicle-results.yml']
+permissions:
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: drivemate-vehicle-rag-120
+          run-id: 48024712595
+          github-token: ${{ github.token }}
+          path: recorded
+      - name: Export recorded synthetic evaluation
+        shell: python
+        run: |
+          import base64, gzip, hashlib, json
+          from pathlib import Path
+          paths = list(Path('recorded').rglob('worker-live.json'))
+          assert len(paths) == 1
+          raw = paths[0].read_bytes()
+          data = json.loads(raw)
+          assert data['fixture_sha256'] == '902ac534aff720a2f71900e345b364eaf040c152be09fe47af6ec2fde7b0fbd2'
+          assert len(data['records']) == 120 and len({r['id'] for r in data['records']}) == 120
+          print('RESULT_SHA256=' + hashlib.sha256(raw).hexdigest())
+          encoded = base64.b64encode(gzip.compress(raw,mtime=0)).decode('ascii')
+          for index, start in enumerate(range(0,len(encoded),1600)):
+              print(f'RESULT_PART_{index:03d}=' + encoded[start:start+1600])

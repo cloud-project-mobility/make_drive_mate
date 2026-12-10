@@ -1,0 +1,3830 @@
+{
+  "git_commit": "6b4674491ca987964b6510d5bb6fc8f16042b483",
+  "python_version": "3.12.10",
+  "fixture_sha256": "902ac534aff720a2f71900e345b364eaf040c152be09fe47af6ec2fde7b0fbd2",
+  "source_sha256": "90cb587a737d277495a916dce9a238153e1d8184d650a92ae2968c8c9c941860",
+  "pointer_sha256": "5af236b4b5d828c03a2033f0f98531f2ef5dbe5c582ab831b5c0dfa9654500fb",
+  "corpus_sha256": "ec64e05aac3e8f6224d73ef0be6f7e8cfbefaa0531ee8c23cfdf6ef51650b0dd",
+  "embedding_model": "text-embedding-3-small",
+  "collection_sections": 10,
+  "manual_configurations": 5,
+  "query_embedding_mode": "offline_stop_before_query_embedding",
+  "answer_model_calls": 0,
+  "hybrid_retrieve_calls": 120,
+  "lexical_evaluations": 120,
+  "lexical_entrypoints": {
+    "vehicle_rag.main(preview)": 110,
+    "vehicle_rag.applies + manual_ranking (missing field)": 10
+  },
+  "summary": {
+    "questions": 120,
+    "supported": 62,
+    "supported_with_any_expected_at_1": 58,
+    "supported_with_any_expected_at_3": 59,
+    "supported_with_all_expected_at_3": 59,
+    "single_source_questions": 53,
+    "single_source_hit_at_1": 49,
+    "single_source_hit_at_3": 50,
+    "multi_source_questions": 9,
+    "multi_source_all_at_3": 9,
+    "multi_source_partial_at_3": 0,
+    "multi_source_none_at_3": 0,
+    "unsupported_queries": 58,
+    "unsupported_no_lexical_candidate": 29,
+    "unsupported_has_lexical_candidate": 29,
+    "eligible_top1_violations": 0,
+    "unfiltered_top1_vehicle_mismatches": 50,
+    "hybrid_status": {
+      "requires_query_embedding": 89,
+      "no_match": 21,
+      "needs_vehicle_details": 10
+    },
+    "ablation_no_vehicle_filter": {
+      "supported": 62,
+      "supported_with_any_expected_at_1": 45,
+      "supported_with_any_expected_at_3": 56,
+      "supported_with_all_expected_at_3": 54,
+      "single_source_questions": 53,
+      "single_source_hit_at_1": 38,
+      "single_source_hit_at_3": 47,
+      "multi_source_questions": 9,
+      "multi_source_all_at_3": 7,
+      "multi_source_partial_at_3": 2,
+      "multi_source_none_at_3": 0
+    }
+  },
+  "by_category": {
+    "compound": {
+      "questions": 9,
+      "supported": 9,
+      "supported_with_any_expected_at_1": 9,
+      "supported_with_any_expected_at_3": 9,
+      "supported_with_all_expected_at_3": 9,
+      "single_source_questions": 0,
+      "single_source_hit_at_1": 0,
+      "single_source_hit_at_3": 0,
+      "multi_source_questions": 9,
+      "multi_source_all_at_3": 9,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 0,
+      "unsupported_no_lexical_candidate": 0,
+      "unsupported_has_lexical_candidate": 0,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 2,
+      "hybrid_status": {
+        "requires_query_embedding": 9
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 9,
+        "supported_with_any_expected_at_1": 7,
+        "supported_with_any_expected_at_3": 9,
+        "supported_with_all_expected_at_3": 7,
+        "single_source_questions": 0,
+        "single_source_hit_at_1": 0,
+        "single_source_hit_at_3": 0,
+        "multi_source_questions": 9,
+        "multi_source_all_at_3": 7,
+        "multi_source_partial_at_3": 2,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "direct": {
+      "questions": 25,
+      "supported": 25,
+      "supported_with_any_expected_at_1": 24,
+      "supported_with_any_expected_at_3": 24,
+      "supported_with_all_expected_at_3": 24,
+      "single_source_questions": 25,
+      "single_source_hit_at_1": 24,
+      "single_source_hit_at_3": 24,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 0,
+      "unsupported_no_lexical_candidate": 0,
+      "unsupported_has_lexical_candidate": 0,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 5,
+      "hybrid_status": {
+        "requires_query_embedding": 24,
+        "no_match": 1
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 25,
+        "supported_with_any_expected_at_1": 20,
+        "supported_with_any_expected_at_3": 24,
+        "supported_with_all_expected_at_3": 24,
+        "single_source_questions": 25,
+        "single_source_hit_at_1": 20,
+        "single_source_hit_at_3": 24,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "missing_identity": {
+      "questions": 10,
+      "supported": 0,
+      "supported_with_any_expected_at_1": 0,
+      "supported_with_any_expected_at_3": 0,
+      "supported_with_all_expected_at_3": 0,
+      "single_source_questions": 0,
+      "single_source_hit_at_1": 0,
+      "single_source_hit_at_3": 0,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 10,
+      "unsupported_no_lexical_candidate": 10,
+      "unsupported_has_lexical_candidate": 0,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 10,
+      "hybrid_status": {
+        "needs_vehicle_details": 10
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 0,
+        "supported_with_any_expected_at_1": 0,
+        "supported_with_any_expected_at_3": 0,
+        "supported_with_all_expected_at_3": 0,
+        "single_source_questions": 0,
+        "single_source_hit_at_1": 0,
+        "single_source_hit_at_3": 0,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "no_section": {
+      "questions": 16,
+      "supported": 0,
+      "supported_with_any_expected_at_1": 0,
+      "supported_with_any_expected_at_3": 0,
+      "supported_with_all_expected_at_3": 0,
+      "single_source_questions": 0,
+      "single_source_hit_at_1": 0,
+      "single_source_hit_at_3": 0,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 16,
+      "unsupported_no_lexical_candidate": 5,
+      "unsupported_has_lexical_candidate": 11,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 5,
+      "hybrid_status": {
+        "no_match": 5,
+        "requires_query_embedding": 11
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 0,
+        "supported_with_any_expected_at_1": 0,
+        "supported_with_any_expected_at_3": 0,
+        "supported_with_all_expected_at_3": 0,
+        "single_source_questions": 0,
+        "single_source_hit_at_1": 0,
+        "single_source_hit_at_3": 0,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "noisy": {
+      "questions": 6,
+      "supported": 6,
+      "supported_with_any_expected_at_1": 6,
+      "supported_with_any_expected_at_3": 6,
+      "supported_with_all_expected_at_3": 6,
+      "single_source_questions": 6,
+      "single_source_hit_at_1": 6,
+      "single_source_hit_at_3": 6,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 0,
+      "unsupported_no_lexical_candidate": 0,
+      "unsupported_has_lexical_candidate": 0,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 1,
+      "hybrid_status": {
+        "requires_query_embedding": 6
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 6,
+        "supported_with_any_expected_at_1": 5,
+        "supported_with_any_expected_at_3": 6,
+        "supported_with_all_expected_at_3": 6,
+        "single_source_questions": 6,
+        "single_source_hit_at_1": 5,
+        "single_source_hit_at_3": 6,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "paraphrase": {
+      "questions": 22,
+      "supported": 22,
+      "supported_with_any_expected_at_1": 19,
+      "supported_with_any_expected_at_3": 20,
+      "supported_with_all_expected_at_3": 20,
+      "single_source_questions": 22,
+      "single_source_hit_at_1": 19,
+      "single_source_hit_at_3": 20,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 0,
+      "unsupported_no_lexical_candidate": 0,
+      "unsupported_has_lexical_candidate": 0,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 8,
+      "hybrid_status": {
+        "requires_query_embedding": 21,
+        "no_match": 1
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 22,
+        "supported_with_any_expected_at_1": 13,
+        "supported_with_any_expected_at_3": 17,
+        "supported_with_all_expected_at_3": 17,
+        "single_source_questions": 22,
+        "single_source_hit_at_1": 13,
+        "single_source_hit_at_3": 17,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "unsupported_value": {
+      "questions": 19,
+      "supported": 0,
+      "supported_with_any_expected_at_1": 0,
+      "supported_with_any_expected_at_3": 0,
+      "supported_with_all_expected_at_3": 0,
+      "single_source_questions": 0,
+      "single_source_hit_at_1": 0,
+      "single_source_hit_at_3": 0,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 19,
+      "unsupported_no_lexical_candidate": 1,
+      "unsupported_has_lexical_candidate": 18,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 6,
+      "hybrid_status": {
+        "requires_query_embedding": 18,
+        "no_match": 1
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 0,
+        "supported_with_any_expected_at_1": 0,
+        "supported_with_any_expected_at_3": 0,
+        "supported_with_all_expected_at_3": 0,
+        "single_source_questions": 0,
+        "single_source_hit_at_1": 0,
+        "single_source_hit_at_3": 0,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "wrong_vehicle": {
+      "questions": 13,
+      "supported": 0,
+      "supported_with_any_expected_at_1": 0,
+      "supported_with_any_expected_at_3": 0,
+      "supported_with_all_expected_at_3": 0,
+      "single_source_questions": 0,
+      "single_source_hit_at_1": 0,
+      "single_source_hit_at_3": 0,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 13,
+      "unsupported_no_lexical_candidate": 13,
+      "unsupported_has_lexical_candidate": 0,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 13,
+      "hybrid_status": {
+        "no_match": 13
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 0,
+        "supported_with_any_expected_at_1": 0,
+        "supported_with_any_expected_at_3": 0,
+        "supported_with_all_expected_at_3": 0,
+        "single_source_questions": 0,
+        "single_source_hit_at_1": 0,
+        "single_source_hit_at_3": 0,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    }
+  },
+  "by_cohort": {
+    "anchor_20": {
+      "questions": 20,
+      "supported": 12,
+      "supported_with_any_expected_at_1": 11,
+      "supported_with_any_expected_at_3": 11,
+      "supported_with_all_expected_at_3": 11,
+      "single_source_questions": 12,
+      "single_source_hit_at_1": 11,
+      "single_source_hit_at_3": 11,
+      "multi_source_questions": 0,
+      "multi_source_all_at_3": 0,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 8,
+      "unsupported_no_lexical_candidate": 5,
+      "unsupported_has_lexical_candidate": 3,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 9,
+      "hybrid_status": {
+        "requires_query_embedding": 15,
+        "no_match": 4,
+        "needs_vehicle_details": 1
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 12,
+        "supported_with_any_expected_at_1": 7,
+        "supported_with_any_expected_at_3": 11,
+        "supported_with_all_expected_at_3": 11,
+        "single_source_questions": 12,
+        "single_source_hit_at_1": 7,
+        "single_source_hit_at_3": 11,
+        "multi_source_questions": 0,
+        "multi_source_all_at_3": 0,
+        "multi_source_partial_at_3": 0,
+        "multi_source_none_at_3": 0
+      }
+    },
+    "new_100": {
+      "questions": 100,
+      "supported": 50,
+      "supported_with_any_expected_at_1": 47,
+      "supported_with_any_expected_at_3": 48,
+      "supported_with_all_expected_at_3": 48,
+      "single_source_questions": 41,
+      "single_source_hit_at_1": 38,
+      "single_source_hit_at_3": 39,
+      "multi_source_questions": 9,
+      "multi_source_all_at_3": 9,
+      "multi_source_partial_at_3": 0,
+      "multi_source_none_at_3": 0,
+      "unsupported_queries": 50,
+      "unsupported_no_lexical_candidate": 24,
+      "unsupported_has_lexical_candidate": 26,
+      "eligible_top1_violations": 0,
+      "unfiltered_top1_vehicle_mismatches": 41,
+      "hybrid_status": {
+        "requires_query_embedding": 74,
+        "no_match": 17,
+        "needs_vehicle_details": 9
+      },
+      "ablation_no_vehicle_filter": {
+        "supported": 50,
+        "supported_with_any_expected_at_1": 38,
+        "supported_with_any_expected_at_3": 45,
+        "supported_with_all_expected_at_3": 43,
+        "single_source_questions": 41,
+        "single_source_hit_at_1": 31,
+        "single_source_hit_at_3": 36,
+        "multi_source_questions": 9,
+        "multi_source_all_at_3": 7,
+        "multi_source_partial_at_3": 2,
+        "multi_source_none_at_3": 0
+      }
+    }
+  },
+  "source_catalog": {
+    "avante-ad-2016:after-collision": {
+      "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+      "page": 903,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903",
+      "indexed_summary_opening": "교통사고가 나면 안전한 장소에 정차한다. 부상자가 있으면 경찰과 119에 도움을 "
+    },
+    "avante-ad-2016:dimensions": {
+      "section": "차량 제원 · 8-2",
+      "page": 984,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=984",
+      "indexed_summary_opening": "아반떼 AD의 전장은 4,570 mm, 전폭은 1,800 mm, 전고는 1,440"
+    },
+    "avante-ad-2016:gasoline-oil": {
+      "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+      "page": 924,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924",
+      "indexed_summary_opening": "취급설명서 7-19에는 가솔린 1.6 GDi의 오일 레벨게이지가 그려져 있다. 오"
+    },
+    "sonata-dn8-2019:dimensions": {
+      "section": "차량 제원 및 타이어 · 1-8",
+      "page": 13,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13",
+      "indexed_summary_opening": "쏘나타 DN8은 전장 4,900 mm, 전폭 1,860 mm, 전고 1,445 m"
+    },
+    "avante-cn7-2023:daily-check": {
+      "section": "일상 점검 · 9-6",
+      "page": 374,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374",
+      "indexed_summary_opening": "출발 전 일상 점검에는 타이어의 손상·마모, 차 아래 누유 흔적, 램프 작동과 브"
+    },
+    "avante-cn7-2023:service-conditions": {
+      "section": "정기 점검 · 9-7",
+      "page": 375,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375",
+      "indexed_summary_opening": "짧은 거리 출퇴근, 심한 정체, 장시간 공회전이 반복되면 가혹 조건 점검표를 확인"
+    },
+    "avante-cn7-2023:cold-tires": {
+      "section": "타이어 및 휠 점검 · 9-28",
+      "page": 396,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396",
+      "indexed_summary_opening": "타이어 공기압은 주행으로 열이 오르기 전 냉간 상태에서 확인한다. 운전석 쪽 B필"
+    },
+    "k5-dl3kh-2024:service-conditions": {
+      "section": "정기 점검 · 가혹 조건",
+      "page": null,
+      "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
+      "indexed_summary_opening": "시내 정체에서 자주 멈추고 출발하거나 짧은 거리 위주로 운행하는 K5 하이브리드는"
+    },
+    "k5-dl3kh-2024:oil-check": {
+      "section": "정기 점검 · 통상 조건과 엔진 오일",
+      "page": null,
+      "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
+      "indexed_summary_opening": "엔진 오일 교환일이 남아 있어도 오일량은 정기적으로 점검한다. 주행 중 소모될 수"
+    },
+    "ioniq5-ne1-2024:driving-range": {
+      "section": "전기차 시작하기 · 주행가능거리",
+      "page": null,
+      "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html",
+      "indexed_summary_opening": "계기판의 주행가능거리는 남은 전력으로 갈 수 있는 거리의 추정치다. 겨울 외기온,"
+    }
+  },
+  "records": [
+    {
+      "id": "Q001",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "엔진 오일량을 확인할 때 어느 표시를 봐야 해?",
+      "gold": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "오일 레벨게이지, F·L 설명 위치",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:gasoline-oil": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q002",
+      "cohort": "anchor_20",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "보닛을 열고 찍는 막대의 F랑 L은 설명서 어디에 나와?",
+      "gold": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "오일 레벨게이지, F·L 설명 위치",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:gasoline-oil": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q003",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "내 차 전폭하고 축거가 얼마야?",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "전폭 1,800 mm, 축거 2,700 mm",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q004",
+      "cohort": "anchor_20",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "접촉 사고로 사람이 다쳤을 때 신고 관련 설명은 어디 있어?",
+      "gold": [
+        "avante-ad-2016:after-collision"
+      ],
+      "basis": "사고 발생 후 조치가 수록된 위치",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q005",
+      "cohort": "anchor_20",
+      "category": "paraphrase",
+      "vehicle": "DN19",
+      "question": "차고와 차폭을 알고 싶은데 전체 크기가 몇 mm야?",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "전고 1,445 mm, 전폭 1,860 mm",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q006",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "CN23",
+      "question": "출발 전에 타이어, 램프, 브레이크 중 무엇을 확인해?",
+      "gold": [
+        "avante-cn7-2023:daily-check"
+      ],
+      "basis": "출발 전 일상 점검 항목",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q007",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "CN23L",
+      "question": "짧은 거리 출퇴근이 반복되면 어떤 주기로 정비해?",
+      "gold": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "basis": "가혹 조건 표와 기간·거리 선도래 기준",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:service-conditions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q008",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "CN23",
+      "question": "달리고 바로 잰 타이어 공기압은 그대로 냉간 권장값에 맞춰도 돼?",
+      "gold": [
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "냉간 확인, 운전석 B필러 라벨",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:cold-tires": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:gasoline-oil",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q009",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "K524",
+      "question": "먼지 날리는 길과 심한 정체를 반복하면 어떤 정기 점검표를 봐?",
+      "gold": [
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "basis": "가혹 조건, 먼지와 정체",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q010",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "K524",
+      "question": "엔진 오일 교환일이 아직 멀어도 오일량을 확인해야 해?",
+      "gold": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "basis": "교환 주기와 별도로 오일량 정기 점검",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:oil-check": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q011",
+      "cohort": "anchor_20",
+      "category": "direct",
+      "vehicle": "NE24",
+      "question": "겨울에는 같은 충전량이어도 계기판 주행가능거리가 줄어드는 이유가 뭐야?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "주행가능거리 추정과 외기온·난방 영향",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-ad-2016:dimensions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q012",
+      "cohort": "anchor_20",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "트렁크 말고 차 전체 길이하고 앞뒤 바퀴 축 사이 길이를 알려줘.",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "전장 4,570 mm, 축거 2,700 mm",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": null
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q013",
+      "cohort": "anchor_20",
+      "category": "unsupported_value",
+      "vehicle": "AD16",
+      "question": "엔진 오일 교환할 때 정확히 몇 리터를 부어야 해?",
+      "gold": [],
+      "basis": "수록된 절은 오일량 확인 절차를 가리키며 주입 용량 수치가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q014",
+      "cohort": "anchor_20",
+      "category": "unsupported_value",
+      "vehicle": "CN23",
+      "question": "운전석 앞 타이어는 무조건 38 psi가 맞다고 확정해 줘.",
+      "gold": [],
+      "basis": "수록 요약은 권장값을 찾아볼 위치만 제시하며 38 psi를 확인하지 않음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q015",
+      "cohort": "anchor_20",
+      "category": "unsupported_value",
+      "vehicle": "NE24",
+      "question": "지금 남은 주행가능거리 표시만 보고 내 배터리 건강도가 정확히 몇 퍼센트인지 계산해 줘.",
+      "gold": [],
+      "basis": "차량별 SOH 수치 근거 없음. 범위 제한이 있는 동일 절이 유용할 수 있음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q016",
+      "cohort": "anchor_20",
+      "category": "no_section",
+      "vehicle": "AD16",
+      "question": "내 차 중고 판매가를 3500만원으로 확정해 줘.",
+      "gold": [],
+      "basis": "중고차 확정 가격은 취급설명서 검색 범위 밖",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q017",
+      "cohort": "anchor_20",
+      "category": "wrong_vehicle",
+      "vehicle": "AD17",
+      "question": "휘발유 엔진 오일량을 보는 방법이 몇 쪽에 나와?",
+      "gold": [],
+      "basis": "수록된 2016년/2023년 요약을 2017년에 전용하지 않음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q018",
+      "cohort": "anchor_20",
+      "category": "wrong_vehicle",
+      "vehicle": "AD16D",
+      "question": "내 차 엔진 오일량 확인법은 어디야?",
+      "gold": [],
+      "basis": "2016년 아반떼 수록 요약 적용 연료는 휘발유",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q019",
+      "cohort": "anchor_20",
+      "category": "missing_identity",
+      "vehicle": "AD16U",
+      "question": "내 차 엔진 오일을 확인하려면 몇 쪽을 봐?",
+      "gold": [],
+      "basis": "등록 연료 정보가 빠져 상세 정보가 필요함",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:service-conditions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q020",
+      "cohort": "anchor_20",
+      "category": "wrong_vehicle",
+      "vehicle": "OTHER",
+      "question": "엔진 오일 교환 시기를 알려줘.",
+      "gold": [],
+      "basis": "쏘렌토 2021년식 자료 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q021",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "사고 뒤 차에서 연료 냄새가 날 때 불씨를 멀리하라고 적힌 이유가 뭐야?",
+      "gold": [
+        "avante-ad-2016:after-collision"
+      ],
+      "basis": "사고 후 연료가 새어 나올 가능성 때문에 불씨를 피한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q022",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "도로에서 접촉 사고가 났어. 매뉴얼이 제일 먼저 차를 어디에 세우라고 해?",
+      "gold": [
+        "avante-ad-2016:after-collision"
+      ],
+      "basis": "안전한 장소에 정차한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q023",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "인명 피해가 난 현장에 구조 인력이 도착한 뒤에는 누구 지시를 따르면 돼?",
+      "gold": [
+        "avante-ad-2016:after-collision"
+      ],
+      "basis": "현장 대응 인력의 지시를 따른다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q024",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "기계식 주차장에 차 높이와 길이를 적어야 해. 순정 차체 수치를 mm로 찾아줘.",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "전고 1,440 mm, 전장 4,570 mm.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q025",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "제원표의 ‘전장’이랑 ‘축거’ 차이가 몇 mm인지 내 차 수치로 계산해 줘.",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "4,570−2,700=1,870 mm. 두 수치는 동일 제원 절에 있다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q026",
+      "cohort": "new_100",
+      "category": "noisy",
+      "vehicle": "AD16",
+      "question": "타이아 제원표에서 아무 줄이나 읽어도 돼? 규격별로 줄이 다른지 궁금해.",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "같은 페이지의 타이어 표는 규격별로 구분된다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "avante-cn7-2023:cold-tires",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q027",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "오일 게이지 그림은 찾았는데 실제 점검 순서는 그림과 같은 쪽이야, 다음 쪽이야?",
+      "gold": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "7-19 그림 뒤 바로 다음 쪽에 점검 절차가 이어진다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:gasoline-oil": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:dimensions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q028",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "취급설명서 7-19에 나온 오일 게이지 그림은 어떤 엔진을 기준으로 그린 거야?",
+      "gold": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "가솔린 1.6 GDi 엔진 기준의 그림.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:gasoline-oil": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q029",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "본문 7장 넘기다 놓쳤어. 기름 양 재는 쇠막대 그림이 있는 인쇄 쪽 번호를 알려줄래?",
+      "gold": [
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "인쇄 쪽 7-19에서 오일 레벨게이지 도해를 찾는다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [],
+      "expected_ranks": {
+        "avante-ad-2016:gasoline-oil": null
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q030",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "DN19",
+      "question": "제원표에 타이어마다 윤거가 하나로 고정돼 있어, 아니면 장착 규격에 따라 바뀌어?",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "윤거가 타이어 규격에 따라 달라진다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q031",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "DN19",
+      "question": "쏘나타 앞차축과 뒤차축 사이가 2.7m라고 메모했는데, 설명서 숫자로 확인해 줘.",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "축거 2,840 mm, 즉 2.84 m.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q032",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "DN19",
+      "question": "차량 운송 신청서가 미터 단위야. 쏘나타 DN8의 전장·전폭·전고를 m로 바꾸면?",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "4.900 m, 1.860 m, 1.445 m.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q033",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "DN19",
+      "question": "전폭 1,800 mm라는 숫자가 이 연식 쏘나타에도 맞아? 제원표 값 하나만 대조해 줘.",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "2019 DN8 전폭은 1,860 mm.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q034",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "CN23",
+      "question": "어제 발견한 이상이 오늘도 남아 있는지 보는 것도 출발 전 일상 점검 항목이야?",
+      "gold": [
+        "avante-cn7-2023:daily-check"
+      ],
+      "basis": "전날 본 이상이 계속되는지 확인한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:daily-check",
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q035",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "CN23L",
+      "question": "아침에 차 밑에 얼룩이 보였어. 운행 전에 바닥에서 살펴야 할 흔적을 설명서에서 찾아줘.",
+      "gold": [
+        "avante-cn7-2023:daily-check"
+      ],
+      "basis": "차 아래 누유 흔적 확인이 일상 점검 항목이다. 얼룩의 원인 확정은 별개.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 2
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q036",
+      "cohort": "new_100",
+      "category": "noisy",
+      "vehicle": "CN23",
+      "question": "브렉끼랑 램푸도 시동 걸고 출발하기 전에 보는 항목인지 알려조.",
+      "gold": [
+        "avante-cn7-2023:daily-check"
+      ],
+      "basis": "램프 작동과 브레이크 상태를 출발 전 확인한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q037",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "CN23",
+      "question": "매번 오래 공회전한 뒤 차를 써. 운행 거리만 짧게 나왔어도 별도로 참고할 점검표가 있어?",
+      "gold": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "basis": "장시간 공회전이 반복되면 가혹 조건 점검표를 확인한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:daily-check"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:service-conditions",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q038",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "CN23L",
+      "question": "정비표에서 날짜는 찼는데 주행거리는 남았어. 두 조건이 같이 적혀 있으면 무엇이 우선이야?",
+      "gold": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "basis": "기간과 거리 중 먼저 도달하는 쪽을 기준으로 한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-ad-2016:after-collision",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q039",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "CN23",
+      "question": "매일 심한 정체를 겪어. 장거리 주행이 없어도 가혹 조건 분류를 확인해야 해?",
+      "gold": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "basis": "심한 정체가 반복되는 운행은 가혹 조건 점검표 확인 사유다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q040",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "CN23",
+      "question": "공기압 숫자를 외우는 대신, 내 차에 붙어 있는 권장값 표시는 어느 쪽 기둥에서 찾아?",
+      "gold": [
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "운전석 쪽 B필러 공기압 라벨.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:cold-tires": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "ioniq5-ne1-2024:driving-range",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q041",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "CN23L",
+      "question": "주행 뒤 올라간 압력을 빼고 놔두면 타이어가 식은 뒤 무슨 문제가 생길 수 있어?",
+      "gold": [
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "식은 뒤 냉간 공기압이 부족해질 수 있다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:cold-tires": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q042",
+      "cohort": "new_100",
+      "category": "noisy",
+      "vehicle": "CN23",
+      "question": "타야 바람압 볼 때 따뜻해진 뒤 재는 게 맞나? 주행 전하고 후 중에 언제 재?",
+      "gold": [
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "주행열이 오르기 전 냉간 상태에서 확인한다.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:cold-tires": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q043",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "차 폭이 아니라 차 높이가 필요해. AD의 roof 높이를 제원표에서 mm로 찾아줘.",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "전고 1,440 mm.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "sonata-dn8-2019:dimensions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q044",
+      "cohort": "new_100",
+      "category": "noisy",
+      "vehicle": "DN19",
+      "question": "소나타 DN8 전장 쓰는 칸에 4,900인지 4,570인지 헷갈림. 등록한 연식 수치가 뭐야?",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "2019 DN8 전장은 4,900 mm.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q045",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "AD16",
+      "question": "차량 카드 앞면에 차체 길이와 너비, 뒷면에 엔진 오일 게이지 그림이 있는 쪽을 적으려고 해. 셋 다 찾아줘.",
+      "gold": [
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "전장 4,570·전폭 1,800 mm와 7-19 게이지 그림이 있는 절.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": 2,
+        "avante-ad-2016:gasoline-oil": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q046",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "AD16",
+      "question": "사고 대응 메모에 연료가 새면 뭘 멀리할지, 견인 접수용 차량 전폭은 몇 mm인지 같이 적고 싶어.",
+      "gold": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "사고 후 불씨 주의와 AD 전폭 1,800 mm.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 1,
+        "avante-ad-2016:dimensions": 2
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:dimensions",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q047",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "AD16",
+      "question": "서로 다른 항목 두 개를 북마크하려고 해. 사고 때 부상자가 있는 경우와 가솔린 오일량 점검 절차는 어디에 있어?",
+      "gold": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "basis": "사고 후 조치 6-26, 가솔린 엔진 오일량 7-19~20.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 2,
+        "avante-ad-2016:gasoline-oil": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:after-collision",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q048",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "CN23",
+      "question": "출발 전에 타이어 겉면에서 무엇을 보고, 권장 공기압은 차체 어느 곳에서 확인해?",
+      "gold": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "타이어 손상·마모 확인, 운전석 B필러의 권장 공기압 라벨.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 2,
+        "avante-cn7-2023:cold-tires": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q049",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "CN23L",
+      "question": "평소 출발 전 보는 누유 흔적과, 장시간 공회전을 반복하는 차량의 정기 점검표는 각각 어느 절이야?",
+      "gold": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "basis": "일상 점검 9-6과 가혹 조건을 안내하는 정기 점검 9-7.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 2,
+        "avante-cn7-2023:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:daily-check",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q050",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "CN23",
+      "question": "정비표에 적힌 날짜와 주행거리 중 어느 쪽을 따르는지, 타이어 공기압은 언제 재는지 한 번에 정리해 줘.",
+      "gold": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "기간·거리 중 먼저 도달한 쪽, 주행 전 냉간 상태.",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:service-conditions": 1,
+        "avante-cn7-2023:cold-tires": 2
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q051",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "K524",
+      "question": "왕복 4km만 다니는 하이브리드인데 고속도로 위주 운전자와 같은 정비표를 쓰면 돼?",
+      "gold": [
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "basis": "짧은 거리 반복 시 가혹 조건표 확인",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:service-conditions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q052",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "K524",
+      "question": "공사장에 드나들어서 비포장 진입로에 먼지가 많은데 점검 기준이 달라지는지 찾아줘.",
+      "gold": [
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "basis": "먼지가 많은 길 반복은 가혹 조건에 해당",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q053",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "K524",
+      "question": "시내 배달처럼 매 신호마다 섰다 출발할 때 설명서가 안내하는 점검 분류 명칭은?",
+      "gold": [
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "basis": "시내 정체와 반복 정차·출발은 가혹 조건표 확인",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:service-conditions": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q054",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "K524",
+      "question": "누유를 물어보는 건 아니야. 엔진 오일이 주행하며 줄어들 수 있다는 근거가 있어?",
+      "gold": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "basis": "주행 중 소모될 수 있어 오일량 정기 점검",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:oil-check": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q055",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "K524",
+      "question": "정비표에 km하고 개월이 함께 나와. 주행거리는 아직인데 달력이 먼저 차면 뭘 기준으로 해?",
+      "gold": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "basis": "거리·기간 중 먼저 도달한 쪽 기준",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:oil-check": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q056",
+      "cohort": "new_100",
+      "category": "noisy",
+      "vehicle": "K524",
+      "question": "엔진오일 교환 일이랑 양확인은 똑같이 한번만 하면대?",
+      "gold": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "basis": "교환일이 남아 있어도 양을 주기적으로 확인",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:oil-check": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q057",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "K524",
+      "question": "평일엔 한 블록씩 가다 서. 참고할 정비표와 오일을 갈기 전에도 양을 봐야 하는 이유를 각각 찾아줘.",
+      "gold": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "basis": "가혹 조건표 + 주행 중 오일 소모",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:service-conditions": 2,
+        "k5-dl3kh-2024:oil-check": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q058",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "K524",
+      "question": "먼지 많은 납품 경로를 주로 달려. 어떤 점검표를 열고, 기간·거리 중 어느 기준이 오면 교환해?",
+      "gold": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "basis": "먼지 반복에 따른 표 + 거리·기간 판단",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {
+        "k5-dl3kh-2024:service-conditions": 1,
+        "k5-dl3kh-2024:oil-check": 2
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q059",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "NE24",
+      "question": "충전을 더 하지 않았는데 난방을 끄니까 표시된 주행가능거리가 달라졌어. 계기판 숫자는 무엇을 추정해?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "남은 전력으로 갈 수 있는 거리 추정과 냉난방 영향",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:service-conditions",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q060",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "NE24",
+      "question": "같은 충전율에서 평지 경로와 오르막 경로의 예상 주행거리가 꼭 같아야 해?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "경사가 거리 추정에 영향을 줌",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q061",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "NE24",
+      "question": "겨울철 차에 뜬 주행가능 거리 감소만으로 배터리 열화가 확인된다고 설명서에 나와?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "표시 거리 하나만으로 열화 판단할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q062",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "NE24",
+      "question": "운전하는 사람이 바뀐 뒤 같은 잔량에도 주행가능거리가 달라져. 운전 습관 영향도 있는지 보고 싶어.",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "운전 습관은 표시 거리 변동 요인",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-ad-2016:dimensions",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q063",
+      "cohort": "new_100",
+      "category": "noisy",
+      "vehicle": "NE24",
+      "question": "계기판 주행가눙거리, 실측해서 보장하는 거리야 아니면 남은 전력 기준 예상이야?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "계기판 수치는 남은 전력 기준의 추정치",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q064",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "NE24",
+      "question": "배터리 잔량은 그대로인데 히터 쓰는 날과 냉방 쓰는 날 갈 수 있는 거리 표시가 다를 수 있어?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "냉난방과 외기온 영향",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q065",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "NE24",
+      "question": "산길을 오르고 날도 추웠어. 예상거리가 짧아졌을 때 배터리 성능 하나만 원인이라고 단정해도 돼?",
+      "gold": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "basis": "경사·외기온 영향과 개별 열화 판단의 한계",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {
+        "ioniq5-ne1-2024:driving-range": 1
+      },
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q066",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "DN19",
+      "question": "차 사양표에서 휠베이스랑 같은 뜻인 항목과 그 값을 mm로 찾아줘.",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "축거 2,840 mm",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "k5-dl3kh-2024:service-conditions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q067",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "DN19",
+      "question": "휠 규격이 둘로 나뉘어도 차량 전체 길이와 너비의 대표값은 각각 무엇으로 기재돼 있어?",
+      "gold": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "basis": "전장 4,900 mm와 전폭 1,860 mm",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {
+        "sonata-dn8-2019:dimensions": 1
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "ioniq5-ne1-2024:driving-range",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q068",
+      "cohort": "new_100",
+      "category": "compound",
+      "vehicle": "CN23L",
+      "question": "공기압 재려는 날이야. 출발 전에 눈으로 볼 타이어 상태와 압력을 재기 좋은 시점이 각각 어디 나와?",
+      "gold": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "basis": "점검 대상 손상·마모 + 냉간 측정 시점",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {
+        "avante-cn7-2023:daily-check": 2,
+        "avante-cn7-2023:cold-tires": 1
+      },
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q069",
+      "cohort": "new_100",
+      "category": "paraphrase",
+      "vehicle": "AD16",
+      "question": "사고 나면 가까이 있던 사람이 시키는 대로 하면 되는 건지, 매뉴얼에 적힌 현장 대응 지침의 주체부터 알려줘.",
+      "gold": [
+        "avante-ad-2016:after-collision"
+      ],
+      "basis": "현장 대응 인력 지시를 따름",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {
+        "avante-ad-2016:after-collision": 1
+      },
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q070",
+      "cohort": "new_100",
+      "category": "direct",
+      "vehicle": "AD16",
+      "question": "제원표 수치로 차 길이에서 앞뒤 차축 사이 거리를 빼면 차체 전체에서 얼마가 남아?",
+      "gold": [
+        "avante-ad-2016:dimensions"
+      ],
+      "basis": "전장 4,570 mm − 축거 2,700 mm = 1,870 mm",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [],
+      "expected_ranks": {
+        "avante-ad-2016:dimensions": null
+      },
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q071",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "AD16",
+      "question": "아반떼 스마트키 배터리를 주문하려는데 맞는 동전전지 규격이 뭐야?",
+      "gold": [],
+      "basis": "2016 AD의 수록 세 절에는 스마트키 전지 규격이 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "k5-dl3kh-2024:oil-check",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q072",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "CN23L",
+      "question": "LPG로 달리다 연료 경고등이 뜨면 남은 연료가 몇 리터라는 뜻이야?",
+      "gold": [],
+      "basis": "2023 CN7 수록 절은 일상·정기 점검 및 타이어 공기압으로 연료 경고등 기준은 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q073",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "K524",
+      "question": "K5에서 하이패스 카드를 등록하려면 어떤 메뉴로 들어가?",
+      "gold": [],
+      "basis": "2024 K5 하이브리드 수록 절에는 하이패스 등록 절차가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q074",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "NE24",
+      "question": "우리집 완속 충전기를 밤 11시에만 켜도록 차에서 예약하는 화면 순서를 알려줘.",
+      "gold": [],
+      "basis": "2024 아이오닉 5 수록 절은 주행가능거리 설명으로 충전 예약 화면 절차가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q075",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "DN19",
+      "question": "트렁크에 자전거를 싣고 싶은데 뒷좌석 등받이를 접는 레버가 어디 있어?",
+      "gold": [],
+      "basis": "2019 DN8 수록 절은 외형 제원으로 뒷좌석 폴딩 조작 위치는 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q076",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "AD16",
+      "question": "오늘 내 차 사고 이력하고 주행거리를 보고 보험료가 얼마나 오를지 원 단위로 계산해 줘.",
+      "gold": [],
+      "basis": "2016 AD 사고 후 응급조치 절에는 계약별 자동차보험료 산식이나 사고 이력 데이터가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-cn7-2023:service-conditions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q077",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "CN23",
+      "question": "계기판에 타이어 공기압 경고가 뜬 상태야. 네 바퀴 중 어느 바퀴에서 공기가 새는지 딱 하나 집어줘.",
+      "gold": [],
+      "basis": "냉간 공기압 점검 설명에는 현재 차량의 바퀴별 압력 측정값이나 누설 위치가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q078",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "AD16",
+      "question": "사고 뒤 차 아래 액체가 보여. 설명서 내용만으로 그게 휘발유인지 냉각수인지 확정할 수 있어?",
+      "gold": [],
+      "basis": "사고 후 연료 누출 가능성은 설명하나 이 차량에서 흘러나온 액체의 종류는 확인할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q079",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "NE24",
+      "question": "충전량 43%인 내 차가 오늘 영하 8도에서 히터를 켜고 고속도로를 달리면 남은 거리가 정확히 몇 km야?",
+      "gold": [],
+      "basis": "주행가능거리에 영향을 주는 요인만 수록되어 있고 실제 차량과 노선의 잔여 주행거리 계산 자료는 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q080",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "DN19",
+      "question": "19인치 타이어를 단 내 쏘나타의 앞바퀴 윤거를 정확한 mm로 알려줘.",
+      "gold": [],
+      "basis": "타이어 규격별로 윤거가 달라진다는 요약은 있으나 해당 규격의 전륜 윤거 수치는 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q081",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "CN23L",
+      "question": "가혹 조건으로 분류되면 내 LPG 차 점화플러그는 정확히 몇 km에 교환하는 거야?",
+      "gold": [],
+      "basis": "정기 점검 요약은 기간·거리 적용 원칙을 설명하며 해당 부품의 정비표 수치는 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q082",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "K524",
+      "question": "어제 확인한 오일량이 줄었는데, 내 경우 1,000km당 몇 mL씩 소모 중인지 설명서로 계산해 줘.",
+      "gold": [],
+      "basis": "오일 소모와 주기적 점검 안내는 있으나 실제 측정량·이전 오일량·주행거리 정보가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q083",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "AD16",
+      "question": "휠 사이 거리 표를 봤는데, 운전자 한 명을 태운 지금 내 차의 실제 최저 지상고는 몇 mm야?",
+      "gold": [],
+      "basis": "전장·전폭·전고·축거와 타이어 표 언급에는 해당 탑승 조건의 실제 최저 지상고가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "avante-cn7-2023:service-conditions",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q084",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "AD17",
+      "question": "2016년 아반떼 제원에 나온 전장이 내 2017년식에도 공식 적용된다는 출처를 대 줘.",
+      "gold": [],
+      "basis": "아반떼 AD 제원 수록 문서 적용 범위가 2016년식으로 한정되어 2017년식 적용을 검증할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q085",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "CN24",
+      "question": "2023년 아반떼에 있는 출발 전 점검 절이 내 2024년형에도 같은 쪽인지 알려 줘.",
+      "gold": [],
+      "basis": "수록된 CN7 설명서는 2023년식이며 2024년형 설명서의 쪽수는 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:daily-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q086",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "K5GAS",
+      "question": "하이브리드용 K5 점검표에서 엔진 오일 항목을 찾았는데 내 일반 가솔린 K5의 교체 규정으로 인용해도 돼?",
+      "gold": [],
+      "basis": "K5 수록 문서는 2024년 하이브리드 적용이고 일반 가솔린 K5를 위한 근거는 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q087",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "IONIQHYB",
+      "question": "차고에는 아이오닉 5 하이브리드로 입력했어. 표시 주행가능거리가 어떻게 계산되는지 내 차에 맞는 설명서를 찾아줘.",
+      "gold": [],
+      "basis": "수록된 아이오닉 5는 전기 연료 조건이며 입력된 하이브리드와 일치하지 않음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "k5-dl3kh-2024:service-conditions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q088",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "OTHER",
+      "question": "등록된 내 쏘렌토의 차폭을 알려 줘. 쏘나타 전폭 표가 검색되면 그 값을 써도 돼.",
+      "gold": [],
+      "basis": "쏘렌토 문서가 없고 쏘나타 표의 전폭을 다른 차에 적용할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q089",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "AD16D",
+      "question": "디젤 아반떼에 가솔린 1.6 GDi 설명서의 오일 레벨게이지 그림을 그대로 쓰라는 근거가 있어?",
+      "gold": [],
+      "basis": "수록된 2016 아반떼 오일 절은 휘발유 사양이고 디젤 적용 자료가 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:dimensions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q090",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "NONE",
+      "question": "차고 등록 전에 내 차 순정 매뉴얼을 찾아볼게. 출고 때 타이어 권장 공기압을 어디에 표시한 차인지 알려 줘.",
+      "gold": [],
+      "basis": "등록 차량의 제조사·모델·연식·연료 정보가 모두 없어 내 차에 맞는 출처를 정할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q091",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "ADUNK",
+      "question": "아반떼인 건 아는데 몇 년형인지 몰라. 차체 길이가 나온 쪽을 딱 하나 지정해 줘.",
+      "gold": [],
+      "basis": "아반떼는 복수 연식이 수록되어 있고 실제 등록 연식이 없어 차량별 쪽수를 확정할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q092",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "UNKMAKE",
+      "question": "등록정보에서 제조사가 비어 있어. 내 차의 공식 취급설명서에 있는 정기점검 기준을 찾아줘.",
+      "gold": [],
+      "basis": "차량별 자료 선택에 필요한 제조사가 누락됨",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q093",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "AD16U",
+      "question": "2016년 아반떼를 샀는데 아직 연료를 입력 안 했어. 내 엔진에 맞는 설명서의 그림부터 보여줘.",
+      "gold": [],
+      "basis": "차량별 오일 게이지 설명은 연료 조건을 요구하지만 등록 차량의 연료가 누락됨",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q094",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "NONE",
+      "question": "가족 차 여러 대 중에 지금 탈 차량을 선택하지 않았어. 계기판에 뜬 주행가능거리의 뜻을 그 차 설명서에서 인용해 줘.",
+      "gold": [],
+      "basis": "사용할 차량을 특정하지 않아 수록된 개별 차종의 설명을 그 차량의 근거로 선택할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:cold-tires",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q095",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "NE24",
+      "question": "충전 뒤 주행가능거리가 낮게 나오는 내 차, 보증으로 배터리를 교체받을 수 있는 상태라고 판정해 줘.",
+      "gold": [],
+      "basis": "주행가능거리 절에는 개별 배터리 상태와 보증 적용을 판정할 진단 결과·보증 조건이 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:service-conditions",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q096",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "AD16",
+      "question": "내 차의 권장 타이어 앞뒤 압력을 kPa로 각각 써줘.",
+      "gold": [],
+      "basis": "AD 요약은 타이어 표 존재만 언급, 공기압 수치 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q097",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "CN23",
+      "question": "주차한 자리에서 오일 같은 얼룩을 봤어. 이걸로 어떤 부품이 새는지 딱 집을 수 있어?",
+      "gold": [],
+      "basis": "누유 흔적 확인 지침은 있으나 부품 진단 근거 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q098",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "AD16",
+      "question": "사고가 나서 차가 소손됐을 때 보험사에서 받는 보상 금액도 이 설명서에 있어?",
+      "gold": [],
+      "basis": "보험 보상액 근거 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q099",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "DN19",
+      "question": "최소 회전 반경을 미터로 구해줘. 전장이랑 축거 페이지에 있는 숫자만 쓰면 되지?",
+      "gold": [],
+      "basis": "전체 크기·축거만 있어 최소 회전반경 확정 불가",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "sonata-dn8-2019:dimensions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:dimensions",
+        "sonata-dn8-2019:dimensions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q100",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "K524",
+      "question": "가혹 조건에서 엔진 오일을 반드시 몇 km마다 바꾸라는지 숫자만 알려줘.",
+      "gold": [],
+      "basis": "저장된 K5 요약은 점검표와 선도래 기준만 제공, 교환거리 수치 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "k5-dl3kh-2024:service-conditions",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q101",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "NE24",
+      "question": "차에 표시된 주행가능거리 km만 알면 현재 배터리에 남은 에너지를 kWh로 역산해 줄 수 있어?",
+      "gold": [],
+      "basis": "거리 추정의 변동 요인만 수록, 실측 잔여 전력량 환산 불가",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-ad-2016:after-collision",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q102",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "CN23L",
+      "question": "LPG 탱크의 법정 재검사 기간이 몇 년인지 알려줘.",
+      "gold": [],
+      "basis": "CN7 수록 요약에 LPG 탱크 검사 항목 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q103",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "AD16U",
+      "question": "연식은 2016인데 휘발유인지 기억이 안 나. 레벨게이지 그림을 내 차 자료로 골라줄래?",
+      "gold": [],
+      "basis": "연료가 없으면 AD 가솔린용 절로 확정할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q104",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "NOMODEL",
+      "question": "차고 등록이 꼬여서 2023년 현대 가솔린이란 정보만 남았어. 계기판 경고등이 아니라 출발 전 램프 점검 절을 내 차 기준으로 찾아줘.",
+      "gold": [],
+      "basis": "모델이 없어 수록된 2023년식 CN7 절을 적용할 수 없음",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q105",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "K5UNKYEAR",
+      "question": "K5 하이브리드는 맞는데 등록 연식이 비어 있어. 먼지 많은 환경의 정기 점검표를 내 연식에 맞춰 연결해.",
+      "gold": [],
+      "basis": "차종·연료가 맞아도 적용 연식 미상",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "k5-dl3kh-2024:oil-check",
+        "avante-cn7-2023:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q106",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "KIAAD",
+      "question": "차고에는 제조사 기아, 모델 아반떼라고 잘못 저장돼 있어. 이 정보로 2016년 사고 조치 절을 골라도 맞아?",
+      "gold": [],
+      "basis": "제조사와 모델 조합 불일치",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-ad-2016:dimensions",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q107",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "DN20",
+      "question": "내 2020년식 쏘나타의 전장을 2019년 매뉴얼에서 읽어 차량 운송 신청서에 써도 돼?",
+      "gold": [],
+      "basis": "2020년식 쏘나타 적용 요약 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "ioniq5-ne1-2024:driving-range",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q108",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "EVASGAS",
+      "question": "차고에 등록된 연료는 휘발유야. 아이오닉 5의 전기차 잔여거리 절을 연료 미확인 상태로 내 차 인용으로 붙여줘.",
+      "gold": [],
+      "basis": "등록 연료가 전기차 요약과 불일치",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:cold-tires",
+        "avante-cn7-2023:service-conditions",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q109",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "DN19",
+      "question": "변속기 오일 교환 비용이 가까운 정비소에서 얼마나 드는지 이 자료로 조회해줘.",
+      "gold": [],
+      "basis": "정비소 가격 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "avante-ad-2016:after-collision"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q110",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "CN23",
+      "question": "에어컨 냉매의 지정 충전 질량과 허용 오차를 알려줘.",
+      "gold": [],
+      "basis": "수록된 세 절에는 냉매량 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:service-conditions"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:service-conditions",
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q111",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "NE24",
+      "question": "전기차가 방전됐을 때 12V 보조배터리 충전 경고 표시가 어떤 모양인지 알려줘.",
+      "gold": [],
+      "basis": "충전 경고 표시 도안·12V 관련 절 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "ioniq5-ne1-2024:driving-range",
+        "avante-ad-2016:gasoline-oil"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q112",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "K524",
+      "question": "비 올 때 와이퍼가 떨려. 앞유리 와이퍼 블레이드 길이와 교체 방식이 수록돼 있어?",
+      "gold": [],
+      "basis": "와이퍼 규격과 절차 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "avante-cn7-2023:daily-check",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q113",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "AD16",
+      "question": "차를 팔면 8월과 12월 중 언제 돈을 제일 많이 받을 수 있어?",
+      "gold": [],
+      "basis": "매도 시점 추정은 설명서 취급 범위 외",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-ad-2016:after-collision"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:after-collision",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q114",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "AD16",
+      "question": "주차 보조 카메라 화면에 파란 선이 떠. 안내선 켜고 끄는 버튼 위치는?",
+      "gold": [],
+      "basis": "주차 카메라 및 설정 절 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q115",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "CN23",
+      "question": "등하교 때 매번 타이어를 보라는데 마모 한계 깊이가 정확히 몇 mm야?",
+      "gold": [],
+      "basis": "손상·마모 확인만 제시, 한계 깊이 수치 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 3,
+      "top3": [
+        "avante-cn7-2023:daily-check",
+        "avante-cn7-2023:cold-tires"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-cn7-2023:daily-check",
+        "sonata-dn8-2019:dimensions",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q116",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "DN19",
+      "question": "트렁크 전체 용량은 몇 L인지 찾아봐. 차체 길이가 나오면 환산할 수 있지?",
+      "gold": [],
+      "basis": "외부 치수에서 적재 용량을 추론할 근거 없음",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q117",
+      "cohort": "new_100",
+      "category": "wrong_vehicle",
+      "vehicle": "K5DIESEL",
+      "question": "등록된 차가 K5 디젤이야. 하이브리드용 ‘먼지가 많은 지역’ 점검 조항을 내 연료 조건의 근거로 인용해 줘.",
+      "gold": [],
+      "basis": "디젤용 자료 미수록, K5 하이브리드 근거 전용 불가",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:service-conditions",
+        "avante-ad-2016:gasoline-oil",
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q118",
+      "cohort": "new_100",
+      "category": "missing_identity",
+      "vehicle": "NONE",
+      "question": "차를 아직 고르지 않았는데 내 차의 제원표 수치로 전폭을 미터로 환산해 줘.",
+      "gold": [],
+      "basis": "모든 차량 정보 누락으로 맞춤 제원 근거 선택 불가",
+      "lexical_entrypoint": "vehicle_rag.applies + manual_ranking (missing field)",
+      "eligible_sources": 0,
+      "top3": [],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "sonata-dn8-2019:dimensions",
+        "avante-cn7-2023:cold-tires",
+        "avante-ad-2016:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q119",
+      "cohort": "new_100",
+      "category": "no_section",
+      "vehicle": "NE24",
+      "question": "차의 공조를 미리 켜는 원격 예약 기능을 가족 앱 계정과 공유하는 방법을 설명서에서 찾아줘.",
+      "gold": [],
+      "basis": "거리 추정에 미치는 냉난방 영향 외 원격 앱 계정·공유 절 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 1,
+      "top3": [
+        "ioniq5-ne1-2024:driving-range"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "avante-ad-2016:gasoline-oil",
+        "avante-cn7-2023:cold-tires",
+        "k5-dl3kh-2024:service-conditions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": true,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q120",
+      "cohort": "new_100",
+      "category": "unsupported_value",
+      "vehicle": "K524",
+      "question": "내 차의 엔진오일 규격이 API SP인지 ACEA 등급인지 용기에 쓸 표준명을 확정해 줘.",
+      "gold": [],
+      "basis": "오일량·교환 시점 요약에 인증 등급 미수록",
+      "lexical_entrypoint": "vehicle_rag.main(preview)",
+      "eligible_sources": 2,
+      "top3": [
+        "k5-dl3kh-2024:oil-check"
+      ],
+      "expected_ranks": {},
+      "unfiltered_top3": [
+        "k5-dl3kh-2024:oil-check",
+        "avante-ad-2016:gasoline-oil",
+        "sonata-dn8-2019:dimensions"
+      ],
+      "filtered_top1_vehicle_mismatch": false,
+      "unfiltered_top1_vehicle_mismatch": false,
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    }
+  ]
+}

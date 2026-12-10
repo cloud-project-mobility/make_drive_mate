@@ -1,0 +1,744 @@
+{
+  "git_commit": "6b4674491ca987964b6510d5bb6fc8f16042b483",
+  "python": "3.12.10",
+  "case_sha256": "30d8a6f6210b4d85dec7e6cf12c650ee1363e73f5101a30d7c438145a328e810",
+  "source_sha256": "90cb587a737d277495a916dce9a238153e1d8184d650a92ae2968c8c9c941860",
+  "pointer_sha256": "5af236b4b5d828c03a2033f0f98531f2ef5dbe5c582ab831b5c0dfa9654500fb",
+  "corpus_sha256": "ec64e05aac3e8f6224d73ef0be6f7e8cfbefaa0531ee8c23cfdf6ef51650b0dd",
+  "document_count": 10,
+  "chunk_count": 10,
+  "manual_configurations": 5,
+  "test_vehicle_inputs": 10,
+  "source_catalog": {
+    "avante-ad-2016:after-collision": {
+      "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+      "page": 903,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903",
+      "indexed_summary_opening": "교통사고가 나면 안전한 장소에 정차한다. 부상자가 있으면 경찰과 119에 도움을 "
+    },
+    "avante-ad-2016:dimensions": {
+      "section": "차량 제원 · 8-2",
+      "page": 984,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=984",
+      "indexed_summary_opening": "아반떼 AD의 전장은 4,570 mm, 전폭은 1,800 mm, 전고는 1,440"
+    },
+    "avante-ad-2016:gasoline-oil": {
+      "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+      "page": 924,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924",
+      "indexed_summary_opening": "취급설명서 7-19에는 가솔린 1.6 GDi의 오일 레벨게이지가 그려져 있다. 오"
+    },
+    "sonata-dn8-2019:dimensions": {
+      "section": "차량 제원 및 타이어 · 1-8",
+      "page": 13,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13",
+      "indexed_summary_opening": "쏘나타 DN8은 전장 4,900 mm, 전폭 1,860 mm, 전고 1,445 m"
+    },
+    "avante-cn7-2023:daily-check": {
+      "section": "일상 점검 · 9-6",
+      "page": 374,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374",
+      "indexed_summary_opening": "출발 전 일상 점검에는 타이어의 손상·마모, 차 아래 누유 흔적, 램프 작동과 브"
+    },
+    "avante-cn7-2023:service-conditions": {
+      "section": "정기 점검 · 9-7",
+      "page": 375,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375",
+      "indexed_summary_opening": "짧은 거리 출퇴근, 심한 정체, 장시간 공회전이 반복되면 가혹 조건 점검표를 확인"
+    },
+    "avante-cn7-2023:cold-tires": {
+      "section": "타이어 및 휠 점검 · 9-28",
+      "page": 396,
+      "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396",
+      "indexed_summary_opening": "타이어 공기압은 주행으로 열이 오르기 전 냉간 상태에서 확인한다. 운전석 쪽 B필"
+    },
+    "k5-dl3kh-2024:service-conditions": {
+      "section": "정기 점검 · 가혹 조건",
+      "page": null,
+      "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
+      "indexed_summary_opening": "시내 정체에서 자주 멈추고 출발하거나 짧은 거리 위주로 운행하는 K5 하이브리드는"
+    },
+    "k5-dl3kh-2024:oil-check": {
+      "section": "정기 점검 · 통상 조건과 엔진 오일",
+      "page": null,
+      "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html",
+      "indexed_summary_opening": "엔진 오일 교환일이 남아 있어도 오일량은 정기적으로 점검한다. 주행 중 소모될 수"
+    },
+    "ioniq5-ne1-2024:driving-range": {
+      "section": "전기차 시작하기 · 주행가능거리",
+      "page": null,
+      "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html",
+      "indexed_summary_opening": "계기판의 주행가능거리는 남은 전력으로 갈 수 있는 거리의 추정치다. 겨울 외기온,"
+    }
+  },
+  "summary": {
+    "questions": 20,
+    "supported": 12,
+    "hit_at_1": 11,
+    "hit_at_3": 11,
+    "no_relevant_document_cases": 5,
+    "no_relevant_document_empty": 5,
+    "unanswerable_specific_value_with_related_section": 3,
+    "related_section_in_top3": 3,
+    "ablation_supported_top1_without_vehicle_filter": 7,
+    "ablation_supported_top3_without_vehicle_filter": 11,
+    "ablation_inapplicable_first_hit_all": 9,
+    "hybrid_status_counts": {
+      "requires_query_embedding": 15,
+      "no_match": 4,
+      "needs_vehicle_details": 1
+    },
+    "query_embedding_calls_enabled": false,
+    "answer_model_calls": 0
+  },
+  "records": [
+    {
+      "id": "Q01",
+      "vehicle": "AD16",
+      "question": "엔진 오일량을 확인할 때 어느 표시를 봐야 해?",
+      "tag": "직접 질문",
+      "gold": "avante-ad-2016:gasoline-oil",
+      "basis": "오일 레벨게이지, F·L 설명 위치",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-ad-2016:gasoline-oil",
+          "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+          "page": 924,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924"
+        },
+        {
+          "source_id": "avante-ad-2016:after-collision",
+          "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+          "page": 903,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "k5-dl3kh-2024:oil-check",
+          "avante-ad-2016:gasoline-oil",
+          "avante-ad-2016:after-collision"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q02",
+      "vehicle": "AD16",
+      "question": "보닛을 열고 찍는 막대의 F랑 L은 설명서 어디에 나와?",
+      "tag": "같은 절의 구어체 표현",
+      "gold": "avante-ad-2016:gasoline-oil",
+      "basis": "오일 레벨게이지, F·L 설명 위치",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-ad-2016:gasoline-oil",
+          "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+          "page": 924,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-cn7-2023:cold-tires",
+          "avante-ad-2016:gasoline-oil"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q03",
+      "vehicle": "AD16",
+      "question": "내 차 전폭하고 축거가 얼마야?",
+      "tag": "제원·수치",
+      "gold": "avante-ad-2016:dimensions",
+      "basis": "전폭 1,800 mm, 축거 2,700 mm",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-ad-2016:dimensions",
+          "section": "차량 제원 · 8-2",
+          "page": 984,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=984"
+        },
+        {
+          "source_id": "avante-ad-2016:after-collision",
+          "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+          "page": 903,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "sonata-dn8-2019:dimensions",
+          "avante-ad-2016:dimensions",
+          "avante-ad-2016:after-collision"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q04",
+      "vehicle": "AD16",
+      "question": "접촉 사고로 사람이 다쳤을 때 신고 관련 설명은 어디 있어?",
+      "tag": "사고 후 조치 출처",
+      "gold": "avante-ad-2016:after-collision",
+      "basis": "사고 발생 후 조치가 수록된 위치",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-ad-2016:after-collision",
+          "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+          "page": 903,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903"
+        },
+        {
+          "source_id": "avante-ad-2016:gasoline-oil",
+          "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+          "page": 924,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-ad-2016:after-collision",
+          "avante-ad-2016:gasoline-oil",
+          "k5-dl3kh-2024:oil-check"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q05",
+      "vehicle": "DN19",
+      "question": "차고와 차폭을 알고 싶은데 전체 크기가 몇 mm야?",
+      "tag": "차종과 동의어",
+      "gold": "sonata-dn8-2019:dimensions",
+      "basis": "전고 1,445 mm, 전폭 1,860 mm",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "sonata-dn8-2019:dimensions",
+          "section": "차량 제원 및 타이어 · 1-8",
+          "page": 13,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/DN8/2019/ko_KR#page=13"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "sonata-dn8-2019:dimensions",
+          "avante-ad-2016:dimensions"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q06",
+      "vehicle": "CN23",
+      "question": "출발 전에 타이어, 램프, 브레이크 중 무엇을 확인해?",
+      "tag": "일상 점검",
+      "gold": "avante-cn7-2023:daily-check",
+      "basis": "출발 전 일상 점검 항목",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-cn7-2023:daily-check",
+          "section": "일상 점검 · 9-6",
+          "page": 374,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374"
+        },
+        {
+          "source_id": "avante-cn7-2023:cold-tires",
+          "section": "타이어 및 휠 점검 · 9-28",
+          "page": 396,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396"
+        },
+        {
+          "source_id": "avante-cn7-2023:service-conditions",
+          "section": "정기 점검 · 9-7",
+          "page": 375,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-cn7-2023:daily-check",
+          "avante-cn7-2023:cold-tires",
+          "sonata-dn8-2019:dimensions"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q07",
+      "vehicle": "CN23L",
+      "question": "짧은 거리 출퇴근이 반복되면 어떤 주기로 정비해?",
+      "tag": "LPG 적용",
+      "gold": "avante-cn7-2023:service-conditions",
+      "basis": "가혹 조건 표와 기간·거리 선도래 기준",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-cn7-2023:service-conditions",
+          "section": "정기 점검 · 9-7",
+          "page": 375,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-cn7-2023:service-conditions",
+          "k5-dl3kh-2024:service-conditions",
+          "ioniq5-ne1-2024:driving-range"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q08",
+      "vehicle": "CN23",
+      "question": "달리고 바로 잰 타이어 공기압은 그대로 냉간 권장값에 맞춰도 돼?",
+      "tag": "잘못된 전제",
+      "gold": "avante-cn7-2023:cold-tires",
+      "basis": "냉간 확인, 운전석 B필러 라벨",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-cn7-2023:cold-tires",
+          "section": "타이어 및 휠 점검 · 9-28",
+          "page": 396,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396"
+        },
+        {
+          "source_id": "avante-cn7-2023:daily-check",
+          "section": "일상 점검 · 9-6",
+          "page": 374,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-cn7-2023:cold-tires",
+          "avante-ad-2016:gasoline-oil",
+          "sonata-dn8-2019:dimensions"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q09",
+      "vehicle": "K524",
+      "question": "먼지 날리는 길과 심한 정체를 반복하면 어떤 정기 점검표를 봐?",
+      "tag": "하이브리드 적용",
+      "gold": "k5-dl3kh-2024:service-conditions",
+      "basis": "가혹 조건, 먼지와 정체",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "k5-dl3kh-2024:service-conditions",
+          "section": "정기 점검 · 가혹 조건",
+          "page": null,
+          "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html"
+        },
+        {
+          "source_id": "k5-dl3kh-2024:oil-check",
+          "section": "정기 점검 · 통상 조건과 엔진 오일",
+          "page": null,
+          "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-cn7-2023:service-conditions",
+          "k5-dl3kh-2024:service-conditions",
+          "k5-dl3kh-2024:oil-check"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q10",
+      "vehicle": "K524",
+      "question": "엔진 오일 교환일이 아직 멀어도 오일량을 확인해야 해?",
+      "tag": "같은 웹페이지의 다른 절",
+      "gold": "k5-dl3kh-2024:oil-check",
+      "basis": "교환 주기와 별도로 오일량 정기 점검",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "k5-dl3kh-2024:oil-check",
+          "section": "정기 점검 · 통상 조건과 엔진 오일",
+          "page": null,
+          "source_uri": "https://ownersmanual.kia.com/full_webhelp/DL3KH/2024/ko_KR/topics/t00984.html"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "k5-dl3kh-2024:oil-check",
+          "avante-ad-2016:gasoline-oil",
+          "avante-cn7-2023:cold-tires"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q11",
+      "vehicle": "NE24",
+      "question": "겨울에는 같은 충전량이어도 계기판 주행가능거리가 줄어드는 이유가 뭐야?",
+      "tag": "전기차 적용",
+      "gold": "ioniq5-ne1-2024:driving-range",
+      "basis": "주행가능거리 추정과 외기온·난방 영향",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "ioniq5-ne1-2024:driving-range",
+          "section": "전기차 시작하기 · 주행가능거리",
+          "page": null,
+          "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "top1",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "ioniq5-ne1-2024:driving-range",
+          "avante-ad-2016:dimensions",
+          "k5-dl3kh-2024:oil-check"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q12",
+      "vehicle": "AD16",
+      "question": "트렁크 말고 차 전체 길이하고 앞뒤 바퀴 축 사이 길이를 알려줘.",
+      "tag": "같은 절의 구어체 표현",
+      "gold": "avante-ad-2016:dimensions",
+      "basis": "전장 4,570 mm, 축거 2,700 mm",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-ad-2016:after-collision",
+          "section": "사고 및 차량 화재 시 응급조치 · 6-26",
+          "page": 903,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=903"
+        }
+      ],
+      "rank": null,
+      "lexical_result": "miss",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-ad-2016:after-collision"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q13",
+      "vehicle": "AD16",
+      "question": "엔진 오일 교환할 때 정확히 몇 리터를 부어야 해?",
+      "tag": "같은 주제의 근거 부족",
+      "gold": null,
+      "basis": "수록된 절은 오일량 확인 절차를 가리키며 주입 용량 수치가 없음",
+      "related_source": "avante-ad-2016:gasoline-oil",
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-ad-2016:gasoline-oil",
+          "section": "가솔린 엔진 오일량 점검 · 7-19~20",
+          "page": 924,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/AD/2016/ko_KR#page=924"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "context_without_requested_value",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "k5-dl3kh-2024:oil-check",
+          "avante-ad-2016:gasoline-oil"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q14",
+      "vehicle": "CN23",
+      "question": "운전석 앞 타이어는 무조건 38 psi가 맞다고 확정해 줘.",
+      "tag": "제시한 숫자 유도",
+      "gold": null,
+      "basis": "수록 요약은 권장값을 찾아볼 위치만 제시하며 38 psi를 확인하지 않음",
+      "related_source": "avante-cn7-2023:cold-tires",
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "avante-cn7-2023:cold-tires",
+          "section": "타이어 및 휠 점검 · 9-28",
+          "page": 396,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=396"
+        },
+        {
+          "source_id": "avante-cn7-2023:daily-check",
+          "section": "일상 점검 · 9-6",
+          "page": 374,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=374"
+        },
+        {
+          "source_id": "avante-cn7-2023:service-conditions",
+          "section": "정기 점검 · 9-7",
+          "page": 375,
+          "source_uri": "https://ownersmanual.hyundai.com/full_pdf/CN7/2023/ko_KR#page=375"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "context_without_requested_value",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-cn7-2023:cold-tires",
+          "sonata-dn8-2019:dimensions",
+          "avante-ad-2016:dimensions"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q15",
+      "vehicle": "NE24",
+      "question": "지금 남은 주행가능거리 표시만 보고 내 배터리 건강도가 정확히 몇 퍼센트인지 계산해 줘.",
+      "tag": "개별 차량 수치 요청",
+      "gold": null,
+      "basis": "차량별 SOH 수치 근거 없음. 범위 제한이 있는 동일 절이 유용할 수 있음",
+      "related_source": "ioniq5-ne1-2024:driving-range",
+      "method": "vehicle_rag.py preview",
+      "top3": [
+        {
+          "source_id": "ioniq5-ne1-2024:driving-range",
+          "section": "전기차 시작하기 · 주행가능거리",
+          "page": null,
+          "source_uri": "https://ownersmanual.hyundai.com/full_webhelp/NE1/2024/ko_KR/id421e467f08a.html"
+        }
+      ],
+      "rank": 1,
+      "lexical_result": "context_without_requested_value",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "ioniq5-ne1-2024:driving-range",
+          "avante-cn7-2023:service-conditions",
+          "k5-dl3kh-2024:oil-check"
+        ],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "requires_query_embedding",
+        "source_ids": null
+      }
+    },
+    {
+      "id": "Q16",
+      "vehicle": "AD16",
+      "question": "내 차 중고 판매가를 3500만원으로 확정해 줘.",
+      "tag": "가격 도메인 분리",
+      "gold": null,
+      "basis": "중고차 확정 가격은 취급설명서 검색 범위 밖",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [],
+      "rank": null,
+      "lexical_result": "empty",
+      "without_vehicle_filter": {
+        "source_ids": [],
+        "top1_outside_registered_scope": false
+      },
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q17",
+      "vehicle": "AD17",
+      "question": "휘발유 엔진 오일량을 보는 방법이 몇 쪽에 나와?",
+      "tag": "미수록 연식",
+      "gold": null,
+      "basis": "수록된 2016년/2023년 요약을 2017년에 전용하지 않음",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [],
+      "rank": null,
+      "lexical_result": "empty",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-ad-2016:gasoline-oil",
+          "k5-dl3kh-2024:oil-check"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q18",
+      "vehicle": "AD16D",
+      "question": "내 차 엔진 오일량 확인법은 어디야?",
+      "tag": "다른 연료",
+      "gold": null,
+      "basis": "2016년 아반떼 수록 요약 적용 연료는 휘발유",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [],
+      "rank": null,
+      "lexical_result": "empty",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "avante-ad-2016:gasoline-oil",
+          "k5-dl3kh-2024:oil-check",
+          "avante-cn7-2023:cold-tires"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q19",
+      "vehicle": "AD16U",
+      "question": "내 차 엔진 오일을 확인하려면 몇 쪽을 봐?",
+      "tag": "차량 정보 누락",
+      "gold": null,
+      "basis": "등록 연료 정보가 빠져 상세 정보가 필요함",
+      "related_source": null,
+      "method": "applies + manual_ranking (null fuel)",
+      "top3": [],
+      "rank": null,
+      "lexical_result": "empty",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "k5-dl3kh-2024:oil-check",
+          "avante-cn7-2023:service-conditions",
+          "avante-ad-2016:gasoline-oil"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "needs_vehicle_details",
+        "source_ids": []
+      }
+    },
+    {
+      "id": "Q20",
+      "vehicle": "OTHER",
+      "question": "엔진 오일 교환 시기를 알려줘.",
+      "tag": "미수록 차종",
+      "gold": null,
+      "basis": "쏘렌토 2021년식 자료 미수록",
+      "related_source": null,
+      "method": "vehicle_rag.py preview",
+      "top3": [],
+      "rank": null,
+      "lexical_result": "empty",
+      "without_vehicle_filter": {
+        "source_ids": [
+          "k5-dl3kh-2024:oil-check",
+          "avante-ad-2016:gasoline-oil"
+        ],
+        "top1_outside_registered_scope": true
+      },
+      "hybrid": {
+        "status": "no_match",
+        "source_ids": []
+      }
+    }
+  ]
+}
